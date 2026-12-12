@@ -65,6 +65,11 @@ class MoreReplies:
     def key(self):
         return ("more", self.label, self.left)
 
+    @property
+    def complete(self):
+        """A row of one line is read whole wherever a screen cuts it."""
+        return True
+
 
 @dataclass(frozen=True)
 class Detail:

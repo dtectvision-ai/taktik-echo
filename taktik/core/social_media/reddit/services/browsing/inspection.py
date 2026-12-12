@@ -9,11 +9,16 @@ next call needs `recover()` (docs/reddit-plan.md, "Visit-and-return actions").
 
 import io
 from functools import partial
+from operator import attrgetter
 
 from taktik.core.shared.phone_interaction import Result
 from taktik.core.shared.ui.geometry import intersection
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
-from taktik.core.social_media.reddit.ui.detail import placed_replies
+from taktik.core.social_media.reddit.ui.detail import (
+    Comment,
+    MoreReplies,
+    placed_replies,
+)
 from taktik.core.social_media.reddit.ui.posts import SEPARATOR
 from taktik.core.social_media.reddit.ui.screen import VISITS
 
@@ -155,14 +160,17 @@ def merged(seen, shown, key=lambda value: value):
         0,
     )
     repeated = [
-        newer if newer_complete(newer, older) else older
+        fuller(older, newer)
         for older, newer in zip(seen[len(seen) - overlap :], shown[:overlap])
     ]
     return [*seen[: len(seen) - overlap], *repeated, *shown[overlap:]]
 
 
-def newer_complete(newer, older):
-    return getattr(newer, "complete", True) or not getattr(older, "complete", True)
+def fuller(older, newer):
+    """The newer copy of an item two screens show, unless only the older one is a whole comment."""
+    if isinstance(older, Comment) and older.complete and not newer.complete:
+        return older
+    return newer
 
 
 def scroll(app, screen, travel=None):
@@ -197,36 +205,28 @@ def read_thread(app, screen, item, *, max_posts, max_scrolls):
         if moved.detail == screen.detail:
             break
         screen = moved
-        rows = merged(rows, screen.detail.rows, row_key)
+        rows = merged(rows, screen.detail.rows, attrgetter("key"))
     else:
         stopped = "max_posts"
     # One screen may show too few comments to place a row of more replies that another placed.
-    entries = [thread_entry(row) for row in placed_replies(rows) if row_complete(row)]
+    entries = [thread_entry(row) for row in placed_replies(rows) if row.complete]
     return {
         "title": detail.title,
         "comments": within(entries, max_posts),
-        "partial_comments": sum(not row_complete(row) for row in rows),
+        "partial_comments": sum(not row.complete for row in rows),
         "scrolls": scrolls,
         "stopped": stopped,
     }
 
 
-def row_key(row):
-    return row.key
-
-
-def row_complete(row):
-    return getattr(row, "complete", True)
-
-
 def comments_in(rows):
-    return sum(row.key[0] == "comment" and row_complete(row) for row in rows)
+    return sum(isinstance(row, Comment) and row.complete for row in rows)
 
 
 def thread_travel(screen):
     """How far to scroll so that the first comment the screen cuts starts at the top, where its
     whole body shows if it fits; None scrolls as far as a gesture may."""
-    pending = next((row for row in screen.detail.rows if not row_complete(row)), None)
+    pending = next((row for row in screen.detail.rows if not row.complete), None)
     lead = screen.size[1] * COMMENT_LEAD
     top = screen.viewport[1]
     if pending is None or pending.top - top <= lead:
@@ -235,7 +235,7 @@ def thread_travel(screen):
 
 
 def thread_entry(row):
-    if row.key[0] == "more":
+    if isinstance(row, MoreReplies):
         return {
             "kind": "more_replies",
             "count": row.count,
