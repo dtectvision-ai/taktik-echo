@@ -62,6 +62,12 @@ class SampleApp(NativeAppBrowser):
     def _profile_handle(self):
         return "sample.user"
 
+    def reveal_share_buttons(self, view, observation):
+        return []
+
+    def close_caption(self):
+        self.caption_open = False
+
     def start(self, account, workflow, target=""):
         pass
 
@@ -180,3 +186,28 @@ def test_frames_are_shrunk_into_the_frame_box(app):
 def test_frames_are_taken_the_interval_apart(device, app):
     app.capture_frames((0, 0, *SIZE), 3, 0.5)
     assert device.now == pytest.approx(1.0)
+
+
+def test_a_native_app_browser_must_provide_the_evidence_capture_hooks(sample, device):
+    class WithoutEvidenceHooks(SampleApp):
+        reveal_share_buttons = NativeAppBrowser.reveal_share_buttons
+        close_caption = NativeAppBrowser.close_caption
+
+    with pytest.raises(TypeError) as refusal:
+        WithoutEvidenceHooks(device.phone)
+    assert "close_caption" in str(refusal.value)
+    assert "reveal_share_buttons" in str(refusal.value)
+
+
+def test_a_copied_link_resolves_to_the_canonical_post_url_of_the_platform(
+    app, monkeypatch
+):
+    monkeypatch.setattr(
+        "taktik.core.shared.native_app_browser.post_link_in",
+        lambda platform, value: f"{platform}:{value}",
+    )
+    assert app.resolve_copied_link("copied") == "sample:copied"
+
+
+def test_an_app_has_no_share_sheet_ids_of_its_own_by_default():
+    assert SampleApp.share_sheet_resource_ids == ()

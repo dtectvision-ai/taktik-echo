@@ -13,7 +13,6 @@ from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
 from taktik.core.shared.browsing import ActionResult, PlatformError
-from taktik.core.shared.browsing_evidence import verify_current
 from taktik.core.shared.phone_interaction import Phone, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.tiktok.services.browsing.browser import TikTok
@@ -148,5 +147,5 @@ def test_a_workflow_outside_the_registry_is_refused_at_construction(feed):
 
 def test_evidence_capture_finds_the_observed_posts_one_share_control(browser):
     observation = browser.observe(0, 1.0)
-    view = verify_current(browser, observation)
-    assert len(browser._share_buttons(view, observation)) == 1
+    view = browser.observed_view(observation)
+    assert len(browser.reveal_share_buttons(view, observation)) == 1
