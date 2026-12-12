@@ -7,6 +7,9 @@ from unit.social_media.reddit.home import SIZES
 from unit.social_media.reddit.inspection import in_community, on_home, thread_replay
 from unit.social_media.reddit.replay import xml
 
+from taktik.core.social_media.reddit.services.browsing.inspection import COMMENT_LEAD
+from taktik.core.social_media.reddit.ui.detail import Comment
+
 
 def kinds(report):
     return [entry["kind"] for entry in report["comments"]]
@@ -83,6 +86,38 @@ def test_a_row_of_more_replies_keeps_the_depth_an_earlier_screen_placed_it_at():
 
     more = [e["depth"] for e in report["comments"] if e["kind"] == "more_replies"]
     assert more == [6, 5, 4]
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_comment_the_screen_cuts_is_scrolled_to_the_top_of_the_viewport(size):
+    _replay, reddit = on_home(thread_replay(size))
+    scrolls = []
+    scroll_up = reddit.browser._scroll_up
+
+    def recorded(screen, travel=None):
+        scrolls.append((screen, travel))
+        scroll_up(screen, travel)
+
+    reddit.browser._scroll_up = recorded
+
+    reddit.inspect_thread(reddit.observe(), max_posts=20, max_scrolls=8)
+
+    cut = [
+        (screen, travel, first_cut(screen))
+        for screen, travel in scrolls
+        if first_cut(screen)
+    ]
+    assert len(cut) == 2
+    for screen, travel, comment in cut:
+        lead = screen.size[1] * COMMENT_LEAD
+        assert travel == comment.top - screen.viewport[1] - lead
+
+
+def first_cut(screen):
+    return next(
+        (r for r in screen.detail.rows if isinstance(r, Comment) and not r.complete),
+        None,
+    )
 
 
 def test_the_end_of_what_the_detail_loaded_stops_the_reading():
