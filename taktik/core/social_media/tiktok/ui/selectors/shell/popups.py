@@ -291,9 +291,7 @@ class PopupSelectors:
     # === The For You appropriateness survey ("Is this video appropriate for TikTok?") ===
     # A Compose panel of TikTok's own; each answer is a button whose only text is its label.
     survey_panels: List[str] = field(default_factory=lambda: [
-        '//*[@package="com.zhiliaoapp.musically"]'
-        '[@class="androidx.compose.ui.platform.ComposeView"'
-        " or self::androidx.compose.ui.platform.ComposeView]/*",
+        '//androidx.compose.ui.platform.ComposeView[@package="com.zhiliaoapp.musically"]/*',
     ])
 
     @staticmethod
