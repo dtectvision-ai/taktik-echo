@@ -64,17 +64,20 @@ def test_each_fixture_shows_the_pinned_app_on_the_captured_screen(name):
 
 
 @pytest.mark.parametrize("name", CAPTURES)
-def test_the_account_is_a_fixture_value(name):
+def test_the_account_and_every_user_named_by_u_are_fixture_values(name):
     accounts = [
         value
         for value in values(name, "content-desc") + values(name, "text")
-        if value.endswith(" account") or value.startswith("u/")
+        # The post menu offers to block the post's author, a label that names no account.
+        if value.endswith(" account") and value != "Block account"
     ]
-    assert set(accounts) <= {
-        "fixture_account account",
-        "u/fixture_account",
-        "u/fixture_author_one",
-    }
+    users = [
+        value
+        for value in values(name, "content-desc") + values(name, "text")
+        if value.startswith("u/")
+    ]
+    assert set(accounts) <= {"fixture_account account"}
+    assert all(re.fullmatch(r"u/fixture_(account|author_[a-z]+)", u) for u in users)
 
 
 def test_the_profile_names_the_fixture_account():
@@ -86,7 +89,12 @@ def posts(name):
 
 
 def search_results(name):
-    return [v for v in values(name, "content-desc") if ", Posted in r/" in v]
+    """The result cards; a post detail's header names its community the same way."""
+    return [
+        v
+        for v in values(name, "content-desc")
+        if ", Posted in r/" in v and not v.startswith("Posted by ")
+    ]
 
 
 @pytest.mark.parametrize("name", CAPTURES)
@@ -108,7 +116,26 @@ def test_every_community_author_and_advertiser_is_a_fixture_value(name):
             assert re.fullmatch(r"r/\ufeff?fixture_sub_\w+", community)
 
 
-WITHOUT_POSTS = {
+@pytest.mark.parametrize("name", CAPTURES)
+def test_every_detail_header_comment_author_and_advertiser_is_a_fixture_value(name):
+    described = values(name, "content-desc")
+    for header in (v for v in described if v.startswith("Posted by ")):
+        assert re.match(
+            r"Posted by u/fixture_author_[a-z]+, Posted in r/fixture_sub_\d+, ", header
+        )
+    for comment in (v for v in described if v.startswith("Level ")):
+        assert re.match(r"Level \d+ comment by fixture_author_[a-z]+(,|$)", comment)
+    for ad in (v for v in described if v.startswith("Ad from ")):
+        assert re.match(r"Ad from fixture_brand_\d+, Promoted, ", ad)
+
+
+# The screens an inspection visits show one post, or a user, and no feed of posts.
+VISITS = {
+    name
+    for name in CAPTURES
+    if name.startswith(("detail", "thread", "viewer-")) or name == "post-menu.xml"
+}
+WITHOUT_POSTS = VISITS | {
     "home-loading.xml",
     "profile.xml",
     "following.xml",
