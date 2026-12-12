@@ -34,6 +34,7 @@ OVERLAYS = {"community_menu", "media_viewer", "post_menu", "unknown"}
 # Screens an inspection opens from a post, which browsing leaves through their Back control.
 VISITS = {"post_detail", "user_profile"}
 SYSTEM_NAVIGATION = "com.android.systemui:id/navigation_bar_frame"
+STATUS_BAR = "com.android.systemui:id/status_bar"
 COMMUNITY_MENU = "com.reddit.frontpage:id/community_drawer_container"
 TOP_BAR = "home_revamp_m1_app_bar"
 DETAIL_BAR = "post_detail_app_bar"
@@ -202,7 +203,12 @@ def read_screen(xml, size):
     if kind == "user_profile":
         return replace(screen, user=read_user_profile(ids))
     if kind == "media_viewer":
-        return replace(screen, viewer=read_viewer(root, ids))
+        bars = [
+            bounds(ids[bar])
+            for bar in (STATUS_BAR, SYSTEM_NAVIGATION)
+            if shown(ids.get(bar))
+        ]
+        return replace(screen, viewer=read_viewer(root, ids, bars))
     if kind == "post_detail":
         return replace(
             screen,

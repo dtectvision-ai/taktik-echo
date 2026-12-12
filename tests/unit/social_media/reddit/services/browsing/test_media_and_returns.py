@@ -26,6 +26,10 @@ def formats(frames):
     return [Image.open(io.BytesIO(frame)).format for frame in frames]
 
 
+def sizes(frames):
+    return [Image.open(io.BytesIO(frame)).size for frame in frames]
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_the_gallery_opens_the_viewer_for_one_frame_of_its_image(size):
     replay, reddit = on_home(media_replay(size))
@@ -38,6 +42,16 @@ def test_the_gallery_opens_the_viewer_for_one_frame_of_its_image(size):
     assert formats(report["frames"]) == ["JPEG"]
     assert report["returned"] == "same_post"
     assert replay.screen == "home-album"
+
+
+def test_a_frame_shows_only_the_part_of_the_content_no_overlay_covers():
+    _replay, reddit = on_home(media_replay())
+
+    report = reddit.inspect(reddit.observe())
+
+    # The capture of `viewer-album`, (0, 142, 607, 1157), within the 1024 pixel box.
+    assert sizes(report["frames"]) == [(607, 1015)]
+    assert report["partial"] is True
 
 
 def test_the_media_of_the_selected_post_is_what_opens_the_viewer():

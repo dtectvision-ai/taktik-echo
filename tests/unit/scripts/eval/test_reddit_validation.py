@@ -470,7 +470,12 @@ def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
         "link": "share",
         "retained": True,
     }
-    assert (steps["media"]["viewer_media"], steps["media"]["frames"]) == ("image", 1)
+    media = steps["media"]
+    assert (media["viewer_media"], media["frames"], media["partial"]) == (
+        "image",
+        1,
+        True,
+    )
     assert (tmp_path / "run" / "media-frame-1.jpg").is_file()
 
 

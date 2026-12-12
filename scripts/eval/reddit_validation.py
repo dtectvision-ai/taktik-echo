@@ -364,6 +364,7 @@ def media_inspected(run, reddit):
         "advances": advances,
         "viewer_media": report["media_type"],
         "frames": len(reddit.observe().frames),
+        "partial": report["partial"],
     }
 
 

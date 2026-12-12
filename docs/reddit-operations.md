@@ -95,7 +95,7 @@ Each inspection is a visit: it opens a screen from the selected post, reads it, 
 | `read_more(observation, *, max_scrolls=4)` | `read_more` | the post detail, from the post's title | the body in whole paragraphs, whether it reached the counts row, the scrolls |
 | `inspect_thread(observation, *, max_posts=10, max_scrolls=4)` | `inspect_thread` | the post detail | comments in thread order, collapsed comments and rows of more replies, why the reading stopped |
 | `visit_profile(observation)` | `inspect_profile` | the author's profile, from the author line of the post detail | username, display name, karma, contributions, account age, communities active in |
-| `inspect(observation, *, frame_count=1, interval=1.0)` | `inspect` | the media viewer, from the post's media | the viewer's media type, its title, body and author, and JPEG frames |
+| `inspect(observation, *, frame_count=1, interval=1.0)` | `inspect` | the media viewer, from the post's media | the viewer's media type, its title, body and author, JPEG frames, and whether overlays covered part of them |
 | `copy_link(observation)` | - | the post detail, then its Post menu | a `PostLink` with the canonical URL and the native ID |
 
 Use case flow, for one visit:
@@ -117,6 +117,9 @@ Comments carry their depth, author, age, score and body; a comment longer than h
 Collapsed comments and rows of more replies are reported, with their depth, and never tapped, and the report never claims the whole thread.
 The body keeps whole paragraphs; list bullets are left out, because Reddit draws each as its own node, which may scroll off while its item still shows.
 A video gives `frame_count` frames, at most 10, `interval` seconds apart; an image or an album gives one, of the image the viewer shows.
+The viewer's content spans the screen under its header, its author line, its title, its action rail and the status bar, and no node gives the bounds of the image itself.
+So each frame shows the largest part of the content that no control, label or system bar covers, read once when the viewer opens, and the report's `partial` says whether overlays covered part of the content then.
+The overlays hide a few seconds after the viewer opens, but waiting for that would depend on Reddit's timer, so frames do not wait.
 
 Copy link puts a new share link on the clipboard each time, so a copy counts only when the clipboard changed.
 `canonicalize("reddit", url)` in `taktik/core/shared/post_urls.py` keeps a share link as `https://www.reddit.com/r/<community>/s/<token>`, with no native ID, and turns a comments link into `https://www.reddit.com/r/<community>/comments/<id>/`, with `<id>` as the native ID.
@@ -194,7 +197,7 @@ The log names neither the community nor the queries.
 The inspection run selects Taktik Keyboard first, starts on the community `--community`, and runs `read_more`, `inspect_thread`, `visit_profile` and `copy_link` on its first post, each of which must come back to that post.
 It then transitions to Home and runs `inspect` on the first post with media, within `--advances` advances.
 It snapshots each visited screen right before the visit leaves it, as `<n>-<step>-visit.xml` and `.png`, and saves the frames as `media-frame-<n>.jpg`.
-The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, and the frames.
+The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, and the frames and whether they were partial.
 
 ## Screen sizes
 

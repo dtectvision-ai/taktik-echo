@@ -340,34 +340,36 @@ def read_media(app, screen, item, *, frame_count, interval):
     shown = item.post.title + (SEPARATOR + item.post.body if item.post.body else "")
     if viewer.title is not None and not shown.startswith(viewer.title):
         raise RedditError("Reddit opened the media of another post.")
-    if viewer.content is None:
+    if viewer.capture is None:
         raise RedditError("The Reddit media viewer shows no content to capture.")
     count = frame_count if viewer.media == "video" else 1
-    frames = capture(app, viewer.content, count, interval)
+    frames = capture(app, viewer.capture, count, interval)
     return {
         "media_type": viewer.media,
         "title": viewer.title,
         "body": viewer.body,
         "author": viewer.author,
         "frames": frames,
+        # Overlays still covered part of the content when the viewer was read.
+        "partial": viewer.capture != viewer.content,
     }
 
 
-def capture(app, content, count, interval):
-    """JPEG frames of the viewer's content, `interval` seconds apart."""
+def capture(app, area, count, interval):
+    """JPEG frames of `area` of the viewer, `interval` seconds apart."""
     frames = []
     for index in range(count):
         if index:
             app.phone.wait(interval, purpose="frame")
-        frames.append(jpeg(app, content))
+        frames.append(jpeg(app, area))
     return frames
 
 
-def jpeg(app, content):
+def jpeg(app, area):
     image = app.phone.read("screenshot")
     if image.size != tuple(app.phone.read("size")):
         raise RedditError("The Reddit screenshot does not match the screen size.")
-    frame = image.crop(content).convert("RGB")
+    frame = image.crop(area).convert("RGB")
     frame.thumbnail(FRAME_BOX)
     encoded = io.BytesIO()
     frame.save(encoded, format="JPEG", quality=FRAME_QUALITY)

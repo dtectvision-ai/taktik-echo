@@ -2,16 +2,18 @@
 its thread, the post menu, another user's profile and the media viewer."""
 
 import pytest
+from lxml import etree
 from unit.shared.rescaled_screens import rescale
 from unit.social_media.reddit.home import SIZES
 from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
 
+from taktik.core.shared.ui.geometry import bounds, intersection
 from taktik.core.social_media.reddit.ui.detail import Comment, MoreReplies
 from taktik.core.social_media.reddit.ui.screen import read_screen
 
 
-def screen(name, size=CAPTURED_SIZE):
-    captured = xml(name)
+def screen(name, size=CAPTURED_SIZE, captured=None):
+    captured = captured or xml(name)
     if size != CAPTURED_SIZE:
         captured = rescale(captured, CAPTURED_SIZE, size)
     return read_screen(captured, size)
@@ -161,6 +163,64 @@ def test_the_media_viewer_names_its_content_and_the_post(name, media, author):
     assert (viewer.media, viewer.author) == (media, author)
     assert viewer.content[3] > CAPTURED_SIZE[1] // 2
     assert viewer.title
+
+
+# What the viewer draws over its content, each a control, a label or a bar.
+OVERLAID = (
+    "com.android.systemui:id/status_bar",
+    "fbp_header",
+    "creditBar_avatar",
+    "creditBar_primary_nameplate",
+    "upvote_button",
+    "share_button",
+    "gallery_indicator",
+    "bottom_controls",
+)
+
+
+def overlaid(captured):
+    root = etree.fromstring(captured.encode("utf-8"))
+    return [bounds(n) for n in root.iter("node") if n.get("resource-id") in OVERLAID]
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("name", ["viewer-album", "viewer-video", "viewer-image"])
+def test_frames_of_the_viewer_leave_out_its_overlays_and_the_status_bar(name, size):
+    viewer = screen(name, size).viewer
+    drawn = overlaid(rescale(xml(name), CAPTURED_SIZE, size))
+
+    assert intersection(viewer.capture, viewer.content) == viewer.capture
+    assert not any(intersection(viewer.capture, o) for o in drawn)
+    assert viewer.capture != viewer.content
+
+
+def test_frames_take_the_largest_part_of_the_content_no_overlay_covers():
+    viewer = screen("viewer-album").viewer
+
+    assert viewer.content == (0, 43, 720, 1382)
+    # Left of the action rail, between the header and the author line.
+    assert viewer.capture == (0, 142, 607, 1157)
+
+
+def without_overlays(name):
+    """The viewer a few seconds after it opened, once its overlays hid."""
+    root = etree.fromstring(xml(name).encode("utf-8"))
+    content = next(
+        n for n in root.iter("node") if n.get("resource-id") == "content_video_view"
+    )
+    content.set("content-desc", "Video, overlays hidden")
+    for node in list(content) + [
+        n for n in root.iter("node") if n.get("resource-id") == "fbp_header"
+    ]:
+        node.getparent().remove(node)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_frames_of_a_viewer_whose_overlays_hid_take_its_whole_content():
+    viewer = screen("viewer-video", captured=without_overlays("viewer-video")).viewer
+
+    assert viewer.media == "video"
+    assert viewer.capture == viewer.content == (0, 43, 720, 1382)
 
 
 @pytest.mark.parametrize("size", SIZES)
