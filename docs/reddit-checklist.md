@@ -866,32 +866,39 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 
 The run is `scripts/eval/reddit_validation.py --workflow inspection --community cats`.
 It is one capture session on the Galaxy A06 of milestone 1 (SM-A065F, Android 16), on the pinned build: the keyboard step, start on the community, `read_more`, `inspect_thread`, `visit_profile` and `copy_link` on its first post, a transition to Home, and `inspect` on the first post with media.
-Screenshots, hierarchies, the media frame and the run log are local, under `tests/smoke/reddit-plan/4-inspection/run-01/`.
+Screenshots, hierarchies, the media frame and the run log are local, under `tests/smoke/reddit-plan/4-inspection/run-04/`; runs 01 to 03 are kept next to it.
 The log names each post by the first 12 hex digits of a hash of its content key, and names neither the community nor any author.
 
 - [x] `validated on device` Start on the community selects its pinned text post, whose body the feed cuts.
-  Run 01, on 2026-12-12, step `start` (`step-02-start.png`).
+  Run 04, on 2026-12-12, commit a86fefea, step `start` (`step-02-start.png`).
 - [x] `validated on device` `read_more` reads the whole body in the detail, over two scrolls, and comes back to the same post.
-  Run 01, step `read-more` (`000-read-more-visit.png`, `step-03-read-more.png`): 17 paragraphs, complete, `retained: true`.
+  Run 04, step `read-more` (`000-read-more-visit.png`, `step-03-read-more.png`): 17 paragraphs, complete, `retained: true`.
 - [x] `validated on device` `inspect_thread` reads nested comments and comes back to the same post.
-  Run 01, step `thread` (`001-thread-visit.png`, `step-04-thread.png`): 7 comments at depths 1 and 2, stopped by the 4 scrolls.
+  Run 04, step `thread` (`001-thread-visit.png`, `step-04-thread.png`): 7 comments at depths 1 and 2 and one comment cut by the comment field, stopped by the 4 scrolls.
 - [x] `validated on device` `visit_profile` opens the author's profile from the author line and comes back.
-  Run 01, step `profile` (`002-profile-visit.png`, `step-05-profile.png`): the author matched, all five highlights read.
+  Run 04, step `profile` (`002-profile-visit.png`, `step-05-profile.png`): the author matched, all five highlights read.
 - [x] `validated on device` `copy_link` copies a fresh share link of the post's community and comes back.
-  Run 01, step `copy-link` (`003-copy-link-visit.png`, `step-06-copy-link.png`): a share link, retained as `post_url`.
-- [x] `validated on device` `inspect` opens the viewer of an album post on Home, captures its frame and comes back.
-  Run 01, steps `home` and `media` (`004-media-visit.png`, `step-08-media.png`, `media-frame-1.jpg`): `image` content, one frame.
+  Run 04, step `copy-link` (`003-copy-link-visit.png`, `step-06-copy-link.png`): a share link, retained as `post_url`.
+- [x] `validated on device` `inspect` opens the viewer of an image post on Home, captures a frame without the viewer's overlays, and comes back.
+  Run 04, steps `home` and `media` (`004-media-visit.png`, `step-07-home.png`, `step-08-media.png`, `media-frame-1.jpg`): `image` content, one frame, `partial: true`.
 - [x] `validated on device` The session closes clean and the locks are released.
-  Run 01: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 127.8 s.
+  Run 04: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 126.5 s.
 
-Not encountered in run 01, with replay evidence only: frames of a video, rows of more replies and collapsed comments, a visit that comes back to another post or to no feed, and a search result.
+Not encountered in run 04, with replay evidence only: frames of a video, rows of more replies and collapsed comments, a visit that comes back to another post or to no feed, and a search result.
 The captures of 2026-12-11 and 2026-12-12 show each of them on the device, and the replay tests play those captures.
+
+Runs that ran an earlier commit:
+
+- Run 01 passed on uncommitted code of this branch.
+- Run 02, commit 74cdd593, passed, but its frame showed the whole screen: the status bar, the viewer's header, its action rail and its author line over the image; frames now leave the overlays out.
+- Run 03, commit 0f60dcd2, passed, but read the viewer while it still slid in, so its frame showed the action rail; frames now wait until the viewer is at rest.
 
 ### What the device runs showed
 
 - The comments of the pinned post reached depth 2 within the default 4 scrolls; deeper nesting and rows of more replies show in the captures, which the replay tests read with larger budgets.
-- Every visit came back to the post it started from: Back from the detail, the profile and the viewer returned to the feed with the post still on screen, and Copy link closed the post menu itself, leaving its toast over the detail (`003-copy-link-visit.png`).
+- Every visit came back to the post it started from: after `read_more`, `inspect_thread`, `visit_profile` and `copy_link`, the community feed was the same as at start, pixel for pixel below the status bar, and Copy link closed the post menu itself, leaving its toast over the detail (`003-copy-link-visit.png`).
 - Back from the profile needed two moves, the profile's Back control and then the detail's, within the budget of three.
+- The media viewer slides in from the right; run 03 read it once on its way, its content starting 138 pixels from the left edge.
 
 ### Not covered by this milestone
 
