@@ -6,7 +6,8 @@ The [Reddit plan](reddit-plan.md) is the specification, and the [Reddit checklis
 Milestone 1 (foundation) is in place: the pinned build, its version guard, the app catalog entry, the capture script, the device-run driver, the fixtures and their replay.
 Milestone 2 adds read-only browsing of the Home feed: the `home` workflow with the actions `skip` and `watch`.
 Milestone 3 adds read-only browsing of a search and of a community's own feed: the `search` and `subreddit` workflows, and `transition` between the three.
-Inspection and engagement come with milestones 4 and 5.
+Milestone 4 adds inspection: visits that read the selected post's full body, its comments, its author's profile, its media and its link, and come back.
+Engagement comes with milestone 5.
 
 ## Pinned build
 
@@ -33,7 +34,7 @@ A new session builds a new guard, which checks again from the start.
 ## Home browsing
 
 `RedditBrowser` (`taktik/core/social_media/reddit/services/browsing/browser.py`) is the `PlatformBrowser` named `reddit`, and `Reddit` (`navigation.py`, next to it) is its navigator.
-Its workflows are `home`, `search` and `subreddit`, and its only actions are `skip` and `watch`, which send no input: browsing is read-only.
+Its workflows are `home`, `search` and `subreddit`, and its actions are `skip` and `watch`, which send no input, and the visits of [Inspection](#inspection): browsing is read-only.
 Any other workflow is refused with "Reddit supports Home, Search and Subreddit.", and any other action is unsupported before the screen is read.
 
 Use case flow, for one Home session:
@@ -84,6 +85,51 @@ Use case flow, for one search or community session:
 10. `recover()` starts the same workflow and target again, so a search or a community comes back from its top.
     After a failed transition, that is the feed the transition chose, and observations name it.
 
+## Inspection
+
+Each inspection is a visit: it opens a screen from the selected post, reads it, and comes back.
+`inspection.py` holds the visits and `links.py` the copied link; the navigator runs each one as one operation.
+
+| Call | Action | Opens | Reports |
+| --- | --- | --- | --- |
+| `read_more(observation, *, max_scrolls=4)` | `read_more` | the post detail, from the post's title | the body in whole paragraphs, whether it reached the counts row, the scrolls |
+| `inspect_thread(observation, *, max_posts=10, max_scrolls=4)` | `inspect_thread` | the post detail | comments in thread order, collapsed comments and rows of more replies, why the reading stopped |
+| `visit_profile(observation)` | `inspect_profile` | the author's profile, from the author line of the post detail | username, display name, karma, contributions, account age, communities active in |
+| `inspect(observation, *, frame_count=1, interval=1.0)` | `inspect` | the media viewer, from the post's media | the viewer's media type, its title, body and author, and JPEG frames |
+| `copy_link(observation)` | - | the post detail, then its Post menu | a `PostLink` with the canonical URL and the native ID |
+
+Use case flow, for one visit:
+
+1. The call checks that `observation` is of the selected post and that its budgets are counts, before any input.
+2. It taps where the selected post shows its title, its media, or for a search result the middle of the card's title band, and waits for the post detail or the media viewer.
+3. It checks that the opened screen names the same post: the community and title of the detail, the author where the feed names one, or the title on the viewer while its overlays show.
+4. It reads, scrolling down at most `max_scrolls` times; nothing on the visited screen is tapped other than the author line, Post menu and Copy link.
+5. It presses the Back control of the visited screen, or the Back key where it shows none, at most three times, until the screen is no visited one.
+6. It reads the feed it landed on, and the report's `returned` names the outcome:
+   - `same_post`: the post is still selected, and later observations of it carry the report;
+   - `other_post`: another post is selected as a new occurrence, what was retained is dropped, and `act` returns `ActionResult(advanced=True)`;
+   - `off_feed`: no feed shows, the report is still returned, and the next call needs `recover()`.
+
+Later observations of the same post carry the reports in `post_context` as `text_inspection`, `thread_inspection`, `profile_inspection` and `media_inspection`, the media frames as `frames`, and the link as `post_url` and `native_post_id`.
+An advance, a transition, a start or a recovery drops them.
+
+Comments carry their depth, author, age, score and body; a comment longer than half a screen is scrolled to the top before it is read whole.
+Collapsed comments and rows of more replies are reported, with their depth, and never tapped, and the report never claims the whole thread.
+The body keeps whole paragraphs; list bullets are left out, because Reddit draws each as its own node, which may scroll off while its item still shows.
+A video gives `frame_count` frames, at most 10, `interval` seconds apart; an image or an album gives one, of the image the viewer shows.
+
+Copy link puts a new share link on the clipboard each time, so a copy counts only when the clipboard changed.
+`canonicalize("reddit", url)` in `taktik/core/shared/post_urls.py` keeps a share link as `https://www.reddit.com/r/<community>/s/<token>`, with no native ID, and turns a comments link into `https://www.reddit.com/r/<community>/comments/<id>/`, with `<id>` as the native ID.
+A link of another community than the post's is refused.
+
+What is refused, as `UNSUPPORTED`:
+
+- a visit to a post whose title is off screen, a media inspection of a post without media, and `inspect` on a search result, whose card shows no media: before any input;
+- a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back.
+
+A refusal leaves browsing valid when it lands on a feed.
+Any other failure ends browsing until `recover()`, which leaves a post detail, a post menu or a profile with their Back controls.
+
 ## Captures and fixtures
 
 `scripts/lab/reddit_capture.py` is the capture session for the pinned build, on the shared `scripts/lab/pinned_capture.py` that Facebook also uses.
@@ -125,7 +171,7 @@ The local configuration is a JSON file under ignored storage, such as `tests/smo
 
 `LocalConfig` refuses a configuration without a reservation database, so a run never skips the controller check.
 The check reads the controller's `personas` and `jobs` tables read-only, and a driver of any platform passes it to its capture session as `partial(check_reservations, databases=config.reservation_databases)`.
-The `home` and `subreddit-search` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
+The `home`, `subreddit-search` and `inspection` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
 The file holds exactly these keys, so the account never comes from the command line or the log.
 
 Run it from the repository root into a new run folder:
@@ -134,6 +180,7 @@ Run it from the repository root into a new run folder:
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --output tests/smoke/reddit-plan/1-foundation/run-05
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow home --advances 12 --output tests/smoke/reddit-plan/2-home/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --output tests/smoke/reddit-plan/4-inspection/run-01
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
@@ -143,6 +190,11 @@ A start on another account fails the run, and nothing more runs.
 The community and search run selects Taktik Keyboard first, starts on the community `--community`, advances `--advances` times, transitions to the search `--query` and advances as often, presses the Home key, recovers the search, transitions to `--empty-query` and expects `FeedEmpty` from both observe and advance, and ends with a transition to Home.
 The empty query is a quoted made-up word by default, because Reddit's search corrects a bare one into results.
 The log names neither the community nor the queries.
+
+The inspection run selects Taktik Keyboard first, starts on the community `--community`, and runs `read_more`, `inspect_thread`, `visit_profile` and `copy_link` on its first post, each of which must come back to that post.
+It then transitions to Home and runs `inspect` on the first post with media, within `--advances` advances.
+It snapshots each visited screen right before the visit leaves it, as `<n>-<step>-visit.xml` and `.png`, and saves the frames as `media-frame-<n>.jpg`.
+The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, and the frames.
 
 ## Screen sizes
 
