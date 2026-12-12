@@ -164,6 +164,7 @@ class ProfileWorkflow(GridWorkflow):
 class Instagram(NativeAppBrowser):
     name = "instagram"
     display_name = "Instagram"
+    error_type = PlatformError
     package = PACKAGE
     unavailable_workflows = "Unavailable Instagram workflow."
     selector_platforms = ("instagram",)
@@ -374,9 +375,6 @@ class Instagram(NativeAppBrowser):
         return PlatformError(
             "The observed post is no longer on screen; action discarded."
         )
-
-    def _unsupported_action_error(self, action):
-        return PlatformError("Unsupported consumption action.")
 
     def read_more(self, observation):
         view = self._current(observation)

@@ -13,7 +13,7 @@ from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
 from taktik.core.shared.browsing import ActionResult, PlatformError
-from taktik.core.shared.phone_interaction import Phone, Status
+from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.tiktok.services.browsing.browser import TikTok
 from taktik.core.social_media.tiktok.ui.selectors.domains import CATALOGUES
@@ -49,14 +49,20 @@ def test_tiktok_is_a_platform_browser():
     assert issubclass(TikTok, PlatformBrowser)
 
 
-def test_an_action_outside_the_registry_is_refused_before_the_screen_is_read(
-    feed, browser
+def test_an_unsupported_action_is_refused_as_unsupported_without_a_screen_read(
+    feed, browser, proof_flow
 ):
+    flow = proof_flow("tiktok-unsupported-action-refusal", actor="Browsing session")
+    flow.spy(feed, "Android device (fake)", "dump_hierarchy", "click")
+    flow.spy(browser.phone, "Phone", "read", "command", "tap")
+    flow.spy(browser, "TikTok browser", "observe", "act")
     observation = browser.observe(0, 1.0)
     reads = feed.reads
-    with pytest.raises(PlatformError, match="Unsupported TikTok action.") as refused:
+    with pytest.raises(PlatformError) as refused:
         browser.act("downvote", observation)
-    assert refused.value.result.status == Status.FAILED
+    assert flow.record_outcome(refused.value.result) == Result(
+        Status.UNSUPPORTED, detail="Unsupported TikTok action: downvote."
+    )
     assert feed.reads == reads
     assert feed.inputs == []
 
