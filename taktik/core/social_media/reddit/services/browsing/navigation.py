@@ -4,6 +4,7 @@ of Home, the Posts results of a search, or a community's own feed."""
 from contextlib import contextmanager
 
 from taktik.core.shared.device.apps import APPS
+from taktik.core.social_media.reddit.services.browsing import inspection, links
 from taktik.core.social_media.reddit.services.browsing.feeds import HomeFeed, feed_of
 from taktik.core.social_media.reddit.services.browsing.version import (
     RedditError,
@@ -14,6 +15,7 @@ from taktik.core.social_media.reddit.ui.labels import BACK, FOR_YOU, HOME, YOU
 from taktik.core.social_media.reddit.ui.screen import (
     OVERLAYS,
     SEARCH_SCREENS,
+    VISITS,
     account_name,
     read_screen,
 )
@@ -26,8 +28,9 @@ SCROLL_SECONDS = 0.5
 MAX_SCROLLS = 8
 # Home, For You, and one spare move for a tab that opened slowly.
 ROUTE_MOVES = 3
-# A community opened from the search suggestions returns to them, and they return to Home.
-LEAVE_MOVES = 3
+# An author's profile returns to the post detail and the detail to its feed; a community opened
+# from the search suggestions returns to them, and they return to Home.
+LEAVE_MOVES = 5
 # Hidden bars come back on a downward flick. On the Galaxy A06 a controlled downward scroll right
 # after Reddit resumed left them hidden in most tries, and a flick brought them back in each try;
 # the spare flicks cover a flick that lands while the feed still settles.
@@ -112,6 +115,30 @@ class Reddit:
                 raise RedditError("Reddit shows no selectable post.")
             self._selected = item.key
             return item.post
+
+    def read_more(self, *, max_scrolls):
+        """The full body of the selected post, read in its post detail."""
+        return inspection.read_more(self, max_scrolls=max_scrolls)
+
+    def inspect_thread(self, *, max_posts, max_scrolls):
+        """The comments of the selected post, read in its post detail."""
+        return inspection.inspect_thread(
+            self, max_posts=max_posts, max_scrolls=max_scrolls
+        )
+
+    def visit_profile(self):
+        """The profile of the selected post's author, opened from its post detail."""
+        return inspection.visit_profile(self)
+
+    def inspect_media(self, *, frame_count, interval):
+        """Frames of the selected post's media, captured in the media viewer."""
+        return inspection.inspect_media(
+            self, frame_count=frame_count, interval=interval
+        )
+
+    def copy_link(self):
+        """The link of the selected post, copied from the menu of its post detail."""
+        return links.copy_link(self)
 
     def passed_before(self, key):
         """The kinds of items the last movement passed to reach the post of `key`."""
@@ -224,13 +251,13 @@ class Reddit:
         return self._settled()
 
     def _leave_search(self, screen):
-        """Leave the search and the communities opened from it through their own Back control, so
-        that Home shows its For You feed again. An overlay may cover one of them, so it gets its
-        Back first."""
+        """Leave an inspection's visits, the search and the communities opened from it through
+        their own Back control, so that Home shows its For You feed again. An overlay may cover one
+        of them, so it gets its Back first."""
         return self._route(
             screen,
-            lambda s: s.kind not in SEARCH_SCREENS | OVERLAYS,
-            self._tap_back,
+            lambda s: s.kind not in SEARCH_SCREENS | OVERLAYS | VISITS,
+            self._back_out,
             "leave the search",
             LEAVE_MOVES,
         )
@@ -282,10 +309,17 @@ class Reddit:
             return False
         return True
 
-    def _tap_back(self, screen):
-        if BACK not in screen.controls:
+    def _back_out(self, screen):
+        """Leave `screen` through its Back control, or a visit that shows none with the Back key.
+        An overlay gets its one Back from `_route` instead."""
+        if screen.kind in OVERLAYS:
             return False
-        self._tap(screen, BACK)
+        if BACK in screen.controls:
+            self._tap(screen, BACK)
+        elif screen.kind in VISITS:
+            self._back()
+        else:
+            return False
         return True
 
     def _reddit_in_front(self):
@@ -320,6 +354,9 @@ class Reddit:
         target = screen.controls.get(label)
         if target is None:
             raise RedditError.unsupported(f"Reddit shows no {label} control.")
+        self._press(target)
+
+    def _press(self, target):
         self.guard.check()
         self.phone.tap(target).require()
         self.phone.wait(INPUT_SECONDS, purpose="readiness")
@@ -332,6 +369,14 @@ class Reddit:
     def _scroll(self, screen, previous):
         region = self._scroll_region(screen)
         self._gesture("scroll", region, "up", scroll_travel(screen, region, previous))
+
+    def _scroll_up(self, screen, travel=None):
+        """Scroll the screen's content up by `travel`, by as far as one gesture may go when
+        None."""
+        region = self._scroll_region(screen)
+        wanted = region[3] - region[1] if travel is None else travel
+        shortest = screen.size[1] * MIN_TRAVEL
+        self._gesture("scroll", region, "up", max(shortest, fitted(wanted, region)))
 
     def _reveal_bars(self, screen):
         """Flick the feed down to bring its hidden bars back, and tell whether it could: only the
