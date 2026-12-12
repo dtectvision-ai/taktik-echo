@@ -38,6 +38,7 @@ from taktik.core.social_media.tiktok.ui.selectors.domains import CATALOGUES
 class TikTok(NativeAppBrowser):
     name = "tiktok"
     display_name = "TikTok"
+    error_type = PlatformError
     package = PACKAGE
     unavailable_workflows = "Unavailable TikTok workflow."
     share_sheet_resource_ids = (":id/fxs",)
@@ -157,9 +158,6 @@ class TikTok(NativeAppBrowser):
 
     def _post_changed_error(self):
         return PlatformError("The TikTok post changed before the action.")
-
-    def _unsupported_action_error(self, action):
-        return PlatformError("Unsupported TikTok action.")
 
     def _current(self, observation, *, expanded=False):
         view = super()._current(observation, expanded=expanded)

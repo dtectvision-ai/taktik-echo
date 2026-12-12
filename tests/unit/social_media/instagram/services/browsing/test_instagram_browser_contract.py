@@ -14,7 +14,7 @@ from unit.shared.captured_screen_phone import CapturedScreenPhone
 from taktik.core.compat.selectors import platforms
 from taktik.core.shared import browsing_evidence
 from taktik.core.shared.browsing import PlatformError
-from taktik.core.shared.phone_interaction import Phone, Status
+from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.instagram.services.browsing.browser import Instagram
 from taktik.core.social_media.instagram.ui.selectors.domains import CATALOGUES
@@ -66,11 +66,11 @@ def test_an_action_outside_the_registry_is_refused_before_the_screen_is_read(
 ):
     observation = browser.observe(0, 1.0)
     reads = feed.reads
-    with pytest.raises(
-        PlatformError, match="Unsupported consumption action."
-    ) as refused:
+    with pytest.raises(PlatformError) as refused:
         browser.act("downvote", observation)
-    assert refused.value.result.status == Status.FAILED
+    assert refused.value.result == Result(
+        Status.UNSUPPORTED, detail="Unsupported Instagram action: downvote."
+    )
     assert feed.reads == reads
     assert feed.inputs == []
 
@@ -78,7 +78,7 @@ def test_an_action_outside_the_registry_is_refused_before_the_screen_is_read(
 def test_an_action_outside_the_registry_leaves_an_open_caption_open(feed, browser):
     observation = browser.observe(0, 1.0)
     browser.caption_open = True
-    with pytest.raises(PlatformError, match="Unsupported consumption action."):
+    with pytest.raises(PlatformError, match="Unsupported Instagram action: downvote."):
         browser.act("downvote", observation)
     assert browser.caption_open
     assert feed.inputs == []

@@ -21,7 +21,7 @@ A browser class that registers catalogues without naming them, or names them wit
 A named platform that nobody registered fails the connection with an error that names it.
 A browser with catalogues refuses a phone whose connection did not match them, so a session never runs on the baseline selectors of an app version that moved on.
 A consumer that opens the Phone itself for `Instagram` or `TikTok` therefore calls `register_selector_catalogues()` on that class, then passes its `selector_platforms` to `Phone.connect`.
-An action outside `PLATFORM_ACTIONS` is refused before the screen is read.
+An action outside `PLATFORM_ACTIONS` is refused before the screen is read, with `Status.UNSUPPORTED` and the refusal message as its `detail` on every platform.
 An action runs only while the post on screen has the content of the observation it was decided on; otherwise that one action is discarded and browsing continues.
 By default the post on screen is a fresh observation, and it matches when its platform and content key are those of the decided observation.
 The same comparison refuses a further frame of `observe(previous=...)` once the screen shows another post.
