@@ -481,7 +481,8 @@ def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
     assert record["status"] == "passed", record
     assert outcomes(record) == dict.fromkeys(INSPECTION, "passed")
     assert steps["read-more"]["complete"] and steps["read-more"]["retained"]
-    assert steps["thread"]["entries"] == {"comment": 7}
+    # The run's thread budgets reach the collapsed comments further down the captured thread.
+    assert steps["thread"]["entries"] == {"collapsed": 2, "comment": 17}
     assert steps["profile"]["author_matched"]
     assert steps["copy-link"] == {
         **steps["copy-link"],

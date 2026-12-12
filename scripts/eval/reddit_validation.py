@@ -65,6 +65,10 @@ REPORTS = {
 }
 VIDEO_FRAMES = 3
 FRAME_SECONDS = 1.0
+# Budgets that reach past the first screens of a long thread, where its rarer rows show: rows of
+# more replies and collapsed comments.
+THREAD_POSTS = 60
+THREAD_SCROLLS = 16
 # A quoted made-up word: Reddit's search corrects a bare one into results.
 EMPTY_QUERY = '"xqzvjkwpfhqzbt"'
 
@@ -257,15 +261,23 @@ def empty(operation):
 def inspection(run):
     """Inspect a post of a community, the first result of a search, then posts with media on
     Home, read-only: the full body, the comments, the author's profile and the copied link of the
-    community's post, the full body of the result, frames of the first post with media, and frames
-    of the first video within the advances. Each visit must come back to the post it started from.
+    community's post, the full body of the result, frames of the first post with media, then of
+    the next video post within the advances. Each visit must come back to the post it started from.
     """
     reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
     select_keyboard(run)
     run.step("start", lambda: started(reddit, run.account, run.targets.community))
     for name, inspect, summary in (
         ("read-more", reddit.read_more, read_summary),
-        ("thread", reddit.inspect_thread, thread_summary),
+        (
+            "thread",
+            partial(
+                reddit.inspect_thread,
+                max_posts=THREAD_POSTS,
+                max_scrolls=THREAD_SCROLLS,
+            ),
+            thread_summary,
+        ),
         ("profile", reddit.visit_profile, profile_summary),
         ("copy-link", reddit.copy_link, link_summary),
     ):
