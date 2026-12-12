@@ -1,9 +1,10 @@
 """Proof flows of milestone 4: the full body through read_more, nested comments, the author's
-profile, the frames of a video, the copied link, and visits that come back to another post or to
-no feed."""
+profile, the frames of a video, the copied share and comments links, and visits that come back to
+another post or to no feed."""
 
 import pytest
 from unit.social_media.reddit.inspection import (
+    COMMUNITY,
     SHARE_LINK,
     THREAD_ORDER,
     in_community,
@@ -173,6 +174,28 @@ def test_copy_link_gives_the_fresh_share_link_of_the_post(proof_flow):
         {"url": later.post_url, "native_post_id": later.native_post_id}
     ) == {"url": SHARE_LINK, "native_post_id": None}
     assert link.returned == "same_post"
+
+
+def test_copy_link_turns_a_comments_link_into_its_canonical_url_and_native_id(
+    proof_flow,
+):
+    flow = proof_flow("reddit-copy-comments-link", actor="Platform code")
+    replay, reddit = in_community()
+    replay.copies["post-menu", "Copy link"] = (
+        f"https://reddit.com/r/{COMMUNITY}/comments/1abc2de/fixture_title/?share_id=x"
+    )
+    observation = reddit.observe()
+    spy_components(flow, replay, reddit, reads=True)
+
+    reddit.copy_link(observation)
+
+    later = reddit.observe()
+    assert flow.record_outcome(
+        {"url": later.post_url, "native_post_id": later.native_post_id}
+    ) == {
+        "url": f"https://www.reddit.com/r/{COMMUNITY}/comments/1abc2de/",
+        "native_post_id": "1abc2de",
+    }
 
 
 def test_a_visit_that_comes_back_to_another_post_advances(proof_flow):
