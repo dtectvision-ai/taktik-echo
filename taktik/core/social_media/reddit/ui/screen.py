@@ -8,22 +8,37 @@ from lxml import etree
 
 from taktik.core.shared.ui.geometry import bounds, free_regions, intersection
 from taktik.core.social_media.reddit.ui.constants import PACKAGE
+from taktik.core.social_media.reddit.ui.detail import Detail, read_detail
 from taktik.core.social_media.reddit.ui.labels import (
     ACCOUNT_PREFIX,
     BACK,
     COMMUNITY_PREFIX,
     INVISIBLE,
+    JOIN_CONVERSATION,
+    NEXT_COMMENT,
+    POST_MENU,
     SEND,
     YOU,
 )
 from taktik.core.social_media.reddit.ui.posts import APP_POST, Post, read_item
 from taktik.core.social_media.reddit.ui.results import read_result
+from taktik.core.social_media.reddit.ui.visits import (
+    UserProfile,
+    Viewer,
+    read_user_profile,
+    read_viewer,
+)
 
 # Kinds that browsing leaves with one Back: they cover the feed instead of replacing a tab.
-OVERLAYS = {"community_menu", "media_viewer", "unknown"}
+OVERLAYS = {"community_menu", "media_viewer", "post_menu", "unknown"}
+# Screens an inspection opens from a post, which browsing leaves through their Back control.
+VISITS = {"post_detail", "user_profile"}
 SYSTEM_NAVIGATION = "com.android.systemui:id/navigation_bar_frame"
 COMMUNITY_MENU = "com.reddit.frontpage:id/community_drawer_container"
 TOP_BAR = "home_revamp_m1_app_bar"
+DETAIL_BAR = "post_detail_app_bar"
+MENU_ITEM = "action_item"
+MENU_ITEM_TITLE = "action_item_title"
 BOTTOM_BAR = "bottom_nav"
 NAV_BUTTON = "bottom_nav_button"
 NAV_LABEL = "bottom_nav_button_label"
@@ -37,6 +52,13 @@ EMPTY_RESULTS = "adjust_empty_results"
 COMMUNITY_TITLES = ("subreddit_header_title", "subreddit_toolbar_title")
 # Screens of the search and of a community, which browsing leaves through their own Back control.
 SEARCH_SCREENS = {"search_entry", "search_results", "subreddit"}
+# The controls a screen offers by their description, besides its navigation and its tabs.
+DESCRIBED_CONTROLS = {
+    **dict.fromkeys(SEARCH_SCREENS, (BACK, SEND)),
+    "post_detail": (BACK, POST_MENU),
+    "user_profile": (BACK,),
+    "media_viewer": (BACK,),
+}
 # The surface of each screen that shows a feed; until its feed column shows, it is loading.
 SURFACES = {
     "home_screen_surface": "feed",
@@ -61,6 +83,12 @@ class FeedEntry(Protocol):
     @property
     def description_top(self) -> int | None: ...
 
+    @property
+    def title_bounds(self) -> tuple | None: ...
+
+    @property
+    def media_bounds(self) -> tuple | None: ...
+
     def starts_within(self, top: int, bottom: int) -> bool: ...
 
     def starts_above(self, top: int, bottom: int) -> bool: ...
@@ -70,15 +98,20 @@ class FeedEntry(Protocol):
 class Screen:
     """`kind` is `feed` (the For You feed), `loading`, `following`, `profile` (the own profile),
     `inbox`, `community_menu`, `media_viewer`, `search_entry` (the search field and its
-    suggestions), `search_results`, `subreddit` (a community's own feed) or `unknown`.
+    suggestions), `search_results`, `subreddit` (a community's own feed), `post_detail`,
+    `post_menu` (the menu of a post detail), `user_profile` (another user's profile) or
+    `unknown`.
 
     `controls` maps the label of each clickable control browsing may use to its bounds: the
     bottom navigation, the Home tabs, the search bar, the search tabs, the suggested communities as
-    `r/<name>`, and the Back and Send controls of the search and community screens.
+    `r/<name>`, the Back and Send controls of the search and community screens, the Back control
+    of a visit and of the media viewer, the Post menu of a post detail, and the entries of its menu.
     `query` is the text of the search field, `tab` the selected search tab, `community` the
     community whose feed shows, and `empty` whether the search found nothing.
-    `viewport` is the part of the feed that no bar covers, and `interactive` the bounds of the
-    posts that take their own touches.
+    `viewport` is the part of a feed or a post detail that no bar covers, and `interactive` the
+    bounds of the posts and the buttons that take their own touches there.
+    `detail`, `user` and `viewer` hold what a post detail, another user's profile and the media
+    viewer show.
     """
 
     kind: str
@@ -92,6 +125,9 @@ class Screen:
     items: tuple[FeedEntry, ...] = ()
     viewport: tuple | None = None
     interactive: tuple = ()
+    detail: Detail | None = None
+    user: UserProfile | None = None
+    viewer: Viewer | None = None
 
     def posts_within(self, items=None):
         """The posts whose header the viewport shows, in feed order."""
@@ -163,6 +199,19 @@ def read_screen(xml, size):
     if kind == "profile":
         name = account_name(ids["profile_username_text"].get("text", ""))
         return replace(screen, account=name or None)
+    if kind == "user_profile":
+        return replace(screen, user=read_user_profile(ids))
+    if kind == "media_viewer":
+        return replace(screen, viewer=read_viewer(root, ids))
+    if kind == "post_detail":
+        return replace(
+            screen,
+            detail=read_detail(ids["feed_lazy_column"]),
+            viewport=detail_viewport(root, ids, size),
+            interactive=tuple(
+                bounds(n) for n in described_controls(root, (NEXT_COMMENT,))
+            ),
+        )
     if kind in ("search_entry", "search_results"):
         screen = replace(
             screen,
@@ -191,8 +240,12 @@ def screen_kind(root, ids):
         return "community_menu"
     if "fbp_screen" in ids:
         return "media_viewer"
+    if "action_item_list" in ids:
+        return "post_menu"
+    if "post_detail_scaffold" in ids:
+        return "post_detail" if "feed_lazy_column" in ids else "loading"
     if "profile_username_text" in ids:
-        return "profile" if own_profile(ids) else "unknown"
+        return "profile" if own_profile(ids) else "user_profile"
     if "inbox_screen" in ids:
         return "inbox"
     following = ids.get("home_tab_following")
@@ -238,9 +291,10 @@ def controls(root, ids, kind):
         add_control(found, tab, label_of(tab))
     for suggestion in nodes_with_id(root, SUGGESTION):
         add_control(found, suggestion, label_of(suggestion, SUGGESTION_LABEL))
-    if kind in SEARCH_SCREENS:
-        for control in described_controls(root, (BACK, SEND)):
-            add_control(found, control, described(control))
+    for item in nodes_with_id(root, MENU_ITEM):
+        add_control(found, item, label_of(item, MENU_ITEM_TITLE))
+    for control in described_controls(root, DESCRIBED_CONTROLS.get(kind, ())):
+        add_control(found, control, described(control))
     return found
 
 
@@ -322,13 +376,21 @@ def feed_items(column, kind, community):
     return tuple(item for child in column.iterchildren("node") if (item := read(child)))
 
 
-def viewport(ids, size):
+def viewport(ids, size, top_bar=TOP_BAR):
     """The part of the feed that no bar covers."""
     screen = (0, 0, *size)
     left, top, right, bottom = intersection(bounds(ids["feed_lazy_column"]), screen)
-    if shown(ids.get(TOP_BAR)):
-        top = max(top, bounds(ids[TOP_BAR])[3])
+    if shown(ids.get(top_bar)):
+        top = max(top, bounds(ids[top_bar])[3])
     for lower in (BOTTOM_BAR, SYSTEM_NAVIGATION):
         if shown(ids.get(lower)):
             bottom = min(bottom, bounds(ids[lower])[1])
+    return left, top, right, bottom
+
+
+def detail_viewport(root, ids, size):
+    """The part of a post detail that neither its app bar nor its comment field covers."""
+    left, top, right, bottom = viewport(ids, size, DETAIL_BAR)
+    for field_ in described_controls(root, (JOIN_CONVERSATION,)):
+        bottom = min(bottom, bounds(field_)[1])
     return left, top, right, bottom
