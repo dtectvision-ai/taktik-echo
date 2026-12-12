@@ -209,13 +209,14 @@ class Reddit:
                 return screen, following, passed
         raise RedditError(f"No next Reddit post within {MAX_SCROLLS} scrolls.")
 
-    def _frame(self, screen, item):
-        """Scroll a post that the screen cuts before its body or its media up toward the top of the
-        viewport, until both are drawn or the post starts at the top."""
+    def _frame(self, screen, item, framed=lambda screen, item: item.post.content_known):
+        """Scroll a post up toward the top of the viewport until `framed` accepts it on the screen,
+        by default once its body and its media are drawn, or until it starts at the top. The screen
+        and the post as the scrolling left them."""
         for _ in range(MAX_SCROLLS):
             travel = frame_travel(screen, item)
-            if item.post.content_known or travel < screen.size[1] * MIN_TRAVEL:
-                return
+            if framed(screen, item) or travel < screen.size[1] * MIN_TRAVEL:
+                return screen, item
             region = self._scroll_region(screen)
             self._gesture("scroll", region, "up", fitted(travel, region))
             screen = self._feed_after_scroll()

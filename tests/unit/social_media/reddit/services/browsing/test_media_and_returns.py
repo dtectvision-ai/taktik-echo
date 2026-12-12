@@ -4,6 +4,7 @@ of three outcomes: the same post selected again, another post selected, or no fe
 import io
 
 import pytest
+from lxml import etree
 from PIL import Image
 from unit.social_media.reddit.home import SIZES
 from unit.social_media.reddit.inspection import (
@@ -19,6 +20,7 @@ from unit.social_media.reddit.inspection import (
     thread_replay,
     title_label,
 )
+from unit.social_media.reddit.replay import xml
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
@@ -118,6 +120,30 @@ def test_an_advance_drops_what_the_inspection_retained():
     later = reddit.observe()
     assert later.frames == []
     assert "media_inspection" not in later.post_context
+
+
+def without_first_post(name):
+    """The feed capture `name` without its first post, so that the post below it, whose media
+    the bottom bar covers, is the first one the feed starts."""
+    root = etree.fromstring(xml(name).encode("utf-8"))
+    column = next(
+        n for n in root.iter("node") if n.get("resource-id") == "feed_lazy_column"
+    )
+    column.remove(next(column.iterchildren("node")))
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_media_drawn_below_the_viewport_is_scrolled_into_view_before_it_opens():
+    replay = media_replay()
+    replay.variants["home-album"] = without_first_post("home-album")
+    _replay, reddit = on_home(replay)
+    observation = reddit.observe()
+
+    report = reddit.inspect(observation, frame_count=2)
+
+    assert observation.media_type == "video"
+    assert (report["media_type"], len(report["frames"])) == ("video", 2)
+    assert report["returned"] == "same_post"
 
 
 def test_a_post_without_media_is_unsupported_before_any_input():

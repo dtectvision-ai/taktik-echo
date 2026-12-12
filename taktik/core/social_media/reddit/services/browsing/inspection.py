@@ -88,8 +88,19 @@ def visible(rect, screen):
     return intersection(rect, screen.viewport) if rect is not None else None
 
 
+def shown_target(app, screen, item, target_of):
+    """The part of `target_of(item)` the viewport shows, once the post is scrolled up where the
+    target is drawn below the viewport; None for a post that draws no such target."""
+    if target_of(item) is None:
+        return None
+    screen, item = app._frame(
+        screen, item, lambda s, i: visible(target_of(i), s) is not None
+    )
+    return visible(target_of(item), screen)
+
+
 def open_detail(app, screen, item):
-    target = visible(item.title_bounds, screen)
+    target = shown_target(app, screen, item, attrgetter("title_bounds"))
     if target is None:
         raise Refusal("Reddit does not show the title that opens the post detail.")
     app._press(target)
@@ -306,7 +317,7 @@ def inspect_media(app, *, frame_count, interval):
 
 
 def open_viewer(app, screen, item):
-    target = visible(item.media_bounds, screen)
+    target = shown_target(app, screen, item, attrgetter("media_bounds"))
     if target is None:
         raise Refusal("The selected Reddit post shows no media that opens the viewer.")
     app._press(target)
