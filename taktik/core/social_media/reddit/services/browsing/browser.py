@@ -1,6 +1,7 @@
 """Read-only Reddit observations of Home, a search or a community, guarded by content comparison,
 with inspections that visit the post's detail, its author or its media and come back."""
 
+from contextlib import contextmanager
 from datetime import datetime
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ from taktik.core.shared.browsing import (
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.shared.ui.post_time import UTC, post_time_utc
 from taktik.core.social_media.reddit.services.browsing.feeds import SEARCH_TAB
+from taktik.core.social_media.reddit.services.browsing.inspection import Refusal
 from taktik.core.social_media.reddit.services.browsing.navigation import Reddit
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
@@ -156,7 +158,10 @@ class RedditBrowser(PlatformBrowser):
     def read_more(self, observation, *, max_scrolls=INSPECTION_SCROLLS):
         """The post's full body, read in its post detail."""
         self._current(observation)
-        report = self.browser.read_more(max_scrolls=bounded(max_scrolls, "max_scrolls"))
+        with self._landing(observation):
+            report = self.browser.read_more(
+                max_scrolls=bounded(max_scrolls, "max_scrolls")
+            )
         self._retain(observation, report["returned"], text_inspection=report)
         return report
 
@@ -165,17 +170,19 @@ class RedditBrowser(PlatformBrowser):
     ):
         """Up to `max_posts` comments of the post, read in its post detail."""
         self._current(observation)
-        report = self.browser.inspect_thread(
-            max_posts=bounded(max_posts, "max_posts", least=1),
-            max_scrolls=bounded(max_scrolls, "max_scrolls"),
-        )
+        with self._landing(observation):
+            report = self.browser.inspect_thread(
+                max_posts=bounded(max_posts, "max_posts", least=1),
+                max_scrolls=bounded(max_scrolls, "max_scrolls"),
+            )
         self._retain(observation, report["returned"], thread_inspection=report)
         return report
 
     def visit_profile(self, observation):
         """The profile of the post's author, opened from its post detail."""
         self._current(observation)
-        report = self.browser.visit_profile()
+        with self._landing(observation):
+            report = self.browser.visit_profile()
         self._retain(observation, report["returned"], profile_inspection=report)
         return report
 
@@ -187,7 +194,10 @@ class RedditBrowser(PlatformBrowser):
             raise ValueError(f"Reddit captures at most {MAX_FRAMES} frames.")
         if not isinstance(interval, int | float) or interval < 0:
             raise ValueError("Reddit frames need a non-negative interval.")
-        report = self.browser.inspect_media(frame_count=frame_count, interval=interval)
+        with self._landing(observation):
+            report = self.browser.inspect_media(
+                frame_count=frame_count, interval=interval
+            )
         frames = report["frames"]
         self._retain(
             observation,
@@ -200,9 +210,19 @@ class RedditBrowser(PlatformBrowser):
     def copy_link(self, observation):
         """The post's link, copied from the menu of its post detail."""
         self._current(observation)
-        link = self.browser.copy_link()
+        with self._landing(observation):
+            link = self.browser.copy_link()
         self._retain(observation, link.returned, link=link)
         return link
+
+    @contextmanager
+    def _landing(self, observation):
+        """A visit refused once it opened came back too, and lands like any visit."""
+        try:
+            yield
+        except Refusal as refusal:
+            self._retain(observation, refusal.returned)
+            raise
 
     def _retain(self, observation, returned, frames=None, link=None, **reports):
         """Keep what an inspection read for the later observations of its post, when browsing

@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 from unit.social_media.reddit.home import SIZES
 from unit.social_media.reddit.inspection import (
+    DETAIL_ORDER,
     TEXT_QUERY,
     THREAD_ORDER,
     in_community,
@@ -16,10 +17,12 @@ from unit.social_media.reddit.inspection import (
     selected,
     sliding_in,
     thread_replay,
+    title_label,
 )
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
+from taktik.core.social_media.reddit.services.browsing.navigation import LEAVE_MOVES
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
 
@@ -29,6 +32,10 @@ def formats(frames):
 
 def sizes(frames):
     return [Image.open(io.BytesIO(frame)).size for frame in frames]
+
+
+def occurrence(observation):
+    return int(observation.identity.split(":")[2])
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -175,6 +182,78 @@ def test_coming_back_to_no_feed_returns_the_report_and_needs_recover():
     replay.transitions["profile", "Home"] = "home-thread"
     reddit.recover()
     assert reddit.observe().title == selected("home-thread").post.title
+
+
+def test_a_visit_refused_once_open_still_lands_on_another_post_as_a_new_occurrence():
+    replay = media_replay()
+    replay.transitions["home-album", title_label("home-album")] = "viewer-album"
+    replay.transitions["viewer-album", "Back"] = "home-video"
+    _replay, reddit = on_home(replay)
+    observation = reddit.observe()
+
+    with pytest.raises(RedditError) as refused:
+        reddit.act("read_more", observation)
+
+    assert refused.value.result.status == Status.UNSUPPORTED
+    assert refused.value.returned == "other_post"
+    later = reddit.observe()
+    assert later.media_type == "video"
+    assert occurrence(later) == occurrence(observation) + 1
+    assert reddit.browsing_valid
+
+
+def test_a_screen_without_a_back_control_is_left_with_the_back_key():
+    replay, reddit = in_community()
+    replay.transitions["post-menu", "Copy link"] = "post-menu"
+    replay.returns["post-menu"] = "detail"
+
+    link = reddit.copy_link(reddit.observe())
+
+    assert replay.keys == ["back"]
+    assert link.returned == "same_post"
+    assert replay.screen == "subreddit-pinned"
+
+
+def test_a_back_control_that_leaves_nothing_gives_way_to_the_back_key():
+    replay, reddit = on_home(media_replay())
+    replay.transitions["viewer-album", "Back"] = "viewer-album"
+    replay.returns["viewer-album"] = "home-album"
+
+    report = reddit.inspect(reddit.observe())
+
+    assert replay.keys == ["back"]
+    assert report["returned"] == "same_post"
+    assert reddit.browsing_valid
+
+
+def test_a_visit_that_cannot_leave_still_returns_its_report_and_needs_recover():
+    replay, reddit = in_community()
+    for shown in DETAIL_ORDER:
+        replay.transitions[shown, "Back"] = shown
+        replay.returns[shown] = shown
+
+    report = reddit.read_more(reddit.observe())
+
+    assert report["complete"]
+    assert report["returned"] == "off_feed"
+    assert not reddit.browsing_valid
+
+
+def test_leaving_stops_after_its_moves_on_no_feed():
+    replay, reddit = in_community()
+    for shown in DETAIL_ORDER:
+        replay.transitions[shown, "Back"] = "user-profile"
+    taps = len(replay.taps)
+
+    report = reddit.read_more(reddit.observe())
+
+    assert replay.taps[taps:] == [
+        title_label("subreddit-pinned"),
+        *["Back"] * LEAVE_MOVES,
+    ]
+    assert replay.screen == "user-profile"
+    assert report["returned"] == "off_feed"
+    assert not reddit.browsing_valid
 
 
 @pytest.mark.parametrize("visit", ["detail-3", "post-menu", "user-profile"])

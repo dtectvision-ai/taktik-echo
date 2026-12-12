@@ -28,8 +28,8 @@ SCROLL_SECONDS = 0.5
 MAX_SCROLLS = 8
 # Home, For You, and one spare move for a tab that opened slowly.
 ROUTE_MOVES = 3
-# An author's profile returns to the post detail and the detail to its feed; a community opened
-# from the search suggestions returns to them, and they return to Home.
+# The deepest stack browsing leaves, one Back each: an overlay, an author's profile, its post
+# detail, a community opened from the search suggestions, and the suggestions.
 LEAVE_MOVES = 5
 # Hidden bars come back on a downward flick. On the Galaxy A06 a controlled downward scroll right
 # after Reddit resumed left them hidden in most tries, and a flick brought them back in each try;
@@ -93,7 +93,7 @@ class Reddit:
         with self._operation():
             self.verified_account = None
             self.feed = feed
-            screen = self._leave_search(self._in_front())
+            screen = self._leave_to_tabs(self._in_front())
             profile = self._own_profile(self._bottom_navigation(screen))
             if profile.account.casefold() != expected.casefold():
                 raise RedditError("The Reddit profile names another account.")
@@ -250,17 +250,61 @@ class Reddit:
             self._poll(self._reddit_in_front, "Reddit in front after its launch")
         return self._settled()
 
-    def _leave_search(self, screen):
-        """Leave an inspection's visits, the search and the communities opened from it through
-        their own Back control, so that Home shows its For You feed again. An overlay may cover one
-        of them, so it gets its Back first."""
-        return self._route(
-            screen,
-            lambda s: s.kind not in SEARCH_SCREENS | OVERLAYS | VISITS,
-            self._back_out,
-            "leave the search",
-            LEAVE_MOVES,
+    def _leave_to_tabs(self, screen):
+        """Leave the overlays, an inspection's visits, the search and the communities opened from
+        it, so that the app's tabs show again."""
+        stacked = SEARCH_SCREENS | OVERLAYS | VISITS
+        # Any dialog or drawer may be the overlay found here, and the Back key dismisses each.
+        screen = self._leave(screen, stacked, keyed=OVERLAYS)
+        if screen.kind in stacked:
+            raise RedditError.unsupported(f"Reddit does not leave {screen.kind}.")
+        return screen
+
+    def _leave(self, screen, kinds, keyed=frozenset()):
+        """The screen reached from `screen` once it shows none of `kinds`, or after `LEAVE_MOVES`
+        Backs. Each Back is the screen's own Back control, or the Back key on the kinds of `keyed`,
+        where it shows none, or where the control left nothing, as a tap does that meets the media
+        viewer's overlays as they hide."""
+        for _ in range(LEAVE_MOVES):
+            if screen.kind not in kinds:
+                break
+            screen = self._back_from(screen, keyed)
+        return screen
+
+    def _back_from(self, screen, keyed):
+        if BACK in screen.controls and screen.kind not in keyed:
+            self._tap(screen, BACK)
+            reached = self._after_back(screen.kind)
+            if reached.kind != screen.kind:
+                return reached
+        self._back()
+        return self._left(screen.kind)
+
+    def _after_back(self, kind):
+        """The screen once it shows no `kind`, or as it is when it still does after the polls."""
+        try:
+            return self._left(kind)
+        except RedditError:
+            return self._snapshot()
+
+    def _left(self, kind):
+        return self._settled(
+            lambda s: s.kind not in ("loading", kind), f"Reddit leaving {kind}"
         )
+
+    def _land(self, screen, source_key):
+        """Where browsing landed after a visit from the post of `source_key`: `same_post`,
+        `other_post`, which becomes the selected post, or `off_feed` when `screen` is None or shows
+        no feed, after which browsing needs `recover()`."""
+        item = None if screen is None else self._selection(screen)
+        if item is None:
+            self.verified_account = None
+            return "off_feed"
+        if item.key == source_key:
+            return "same_post"
+        self._selected = item.key
+        self._passed = (None, ())
+        return "other_post"
 
     def _bottom_navigation(self, screen):
         """A screen whose bottom navigation offers You, or the own profile itself."""
@@ -305,19 +349,6 @@ class Reddit:
             self._tap(screen, FOR_YOU)
         elif HOME in screen.controls:
             self._tap(screen, HOME)
-        else:
-            return False
-        return True
-
-    def _back_out(self, screen):
-        """Leave `screen` through its Back control, or a visit that shows none with the Back key.
-        An overlay gets its one Back from `_route` instead."""
-        if screen.kind in OVERLAYS:
-            return False
-        if BACK in screen.controls:
-            self._tap(screen, BACK)
-        elif screen.kind in VISITS:
-            self._back()
         else:
             return False
         return True

@@ -10,17 +10,15 @@ next call needs `recover()` (docs/reddit-plan.md, "Visit-and-return actions").
 import io
 from functools import partial
 
+from taktik.core.shared.phone_interaction import Result
 from taktik.core.shared.ui.geometry import intersection
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 from taktik.core.social_media.reddit.ui.detail import placed_replies
-from taktik.core.social_media.reddit.ui.labels import BACK
 from taktik.core.social_media.reddit.ui.posts import SEPARATOR
 from taktik.core.social_media.reddit.ui.screen import VISITS
 
 # The screens a visit may leave open: the visits themselves, the post menu and the viewer.
 VISITED = VISITS | {"post_menu", "media_viewer"}
-# The deepest visit: the author's profile, opened from the post detail.
-LEAVE_MOVES = 3
 # Share of the screen left above a comment that a scroll brings to the top, so that it does not
 # start exactly on the top edge.
 COMMENT_LEAD = 0.02
@@ -28,8 +26,13 @@ FRAME_BOX = (1024, 1024)
 FRAME_QUALITY = 80
 
 
-class Refusal(Exception):
-    """A visit Reddit does not offer for the selected post."""
+class Refusal(RedditError):
+    """A visit Reddit does not offer for the selected post, refused as unsupported. `returned`
+    tells where browsing landed, as a report does: the same post when nothing was opened."""
+
+    def __init__(self, message):
+        super().__init__(message, result=Result.unsupported(message))
+        self.returned = "same_post"
 
 
 def visit(app, open_, read):
@@ -46,8 +49,9 @@ def visit(app, open_, read):
         if item is None:
             raise RedditError("Reddit shows no selected post to inspect.")
         outcome = attempt(app, open_, read, screen, item)
+    # Raised outside the operation, which would end browsing.
     if isinstance(outcome, Refusal):
-        raise RedditError.unsupported(str(outcome))
+        raise outcome
     return outcome
 
 
@@ -59,43 +63,19 @@ def attempt(app, open_, read, screen, item):
     try:
         report = read(app, opened, item)
     except Refusal as refusal:
-        leave(app, item.key)
+        refusal.returned = leave(app, item.key)
         return refusal
     return {**report, "returned": leave(app, item.key)}
 
 
 def leave(app, source_key):
-    """Leave every visited screen, then tell where browsing landed."""
-    screen = app._snapshot()
-    for _ in range(LEAVE_MOVES):
-        if screen.kind not in VISITED:
-            break
-        screen = back_from(app, screen)
-    return landing(app, screen, source_key)
-
-
-def back_from(app, screen):
-    if BACK in screen.controls:
-        app._tap(screen, BACK)
-    else:
-        app._back()
-    return app._settled(
-        lambda s: s.kind not in ("loading", screen.kind),
-        f"Reddit leaving {screen.kind}",
-    )
-
-
-def landing(app, screen, source_key):
-    item = app._selection(screen)
-    if item is None:
-        # Browsing needs `recover()` before its next call.
-        app.verified_account = None
-        return "off_feed"
-    if item.key == source_key:
-        return "same_post"
-    app._selected = item.key
-    app._passed = (None, ())
-    return "other_post"
+    """Leave every visited screen, then tell where browsing landed. A failure to leave keeps what
+    the visit read: browsing landed on no feed then, and needs `recover()`."""
+    try:
+        screen = app._leave(app._snapshot(), VISITED)
+    except RedditError:
+        screen = None
+    return app._land(screen, source_key)
 
 
 def visible(rect, screen):
