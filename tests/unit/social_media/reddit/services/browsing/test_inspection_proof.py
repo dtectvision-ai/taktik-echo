@@ -1,8 +1,11 @@
 """Proof flows of milestone 4: the full body through read_more, nested comments, the author's
-profile, the frames of a video, the copied link, and a visit that comes back to another post."""
+profile, the frames of a video, the copied link, and visits that come back to another post or to
+no feed."""
 
+import pytest
 from unit.social_media.reddit.inspection import (
     SHARE_LINK,
+    THREAD_ORDER,
     in_community,
     media_replay,
     on_home,
@@ -11,6 +14,7 @@ from unit.social_media.reddit.inspection import (
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.social_media.reddit.services.browsing import inspection, links
+from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
 
 def spy_components(flow, replay, reddit, *, reads=False):
@@ -193,3 +197,32 @@ def test_a_visit_that_comes_back_to_another_post_advances(proof_flow):
         "media_type": "video",
     }
     assert reddit.browsing_valid
+
+
+def test_a_visit_that_comes_back_to_no_feed_returns_its_report_and_needs_recover(
+    proof_flow,
+):
+    flow = proof_flow("reddit-visit-returns-to-no-feed", actor="Platform code")
+    replay, reddit = on_home(thread_replay())
+    for shown in THREAD_ORDER:
+        replay.transitions[shown, "Back"] = "inbox"
+    observation = reddit.observe()
+    spy_components(flow, replay, reddit)
+
+    report = reddit.read_more(observation)
+
+    with pytest.raises(RedditError) as refused:
+        reddit.observe()
+    assert flow.record_outcome(
+        {
+            "returned": report["returned"],
+            "body_read": bool(report["body"]),
+            "browsing_valid": reddit.browsing_valid,
+            "next_call": str(refused.value),
+        }
+    ) == {
+        "returned": "off_feed",
+        "body_read": True,
+        "browsing_valid": False,
+        "next_call": "Recover Reddit before browsing on.",
+    }
