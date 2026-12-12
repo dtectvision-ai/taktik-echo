@@ -203,21 +203,9 @@ def read_screen(xml, size):
     if kind == "user_profile":
         return replace(screen, user=read_user_profile(ids))
     if kind == "media_viewer":
-        bars = [
-            bounds(ids[bar])
-            for bar in (STATUS_BAR, SYSTEM_NAVIGATION)
-            if shown(ids.get(bar))
-        ]
-        return replace(screen, viewer=read_viewer(root, ids, bars))
+        return replace(screen, viewer=read_viewer(root, ids, system_bars(ids)))
     if kind == "post_detail":
-        return replace(
-            screen,
-            detail=read_detail(ids["feed_lazy_column"]),
-            viewport=detail_viewport(root, ids, size),
-            interactive=tuple(
-                bounds(n) for n in described_controls(root, (NEXT_COMMENT,))
-            ),
-        )
+        return detail_screen(screen, root, ids)
     if kind in ("search_entry", "search_results"):
         screen = replace(
             screen,
@@ -392,6 +380,26 @@ def viewport(ids, size, top_bar=TOP_BAR):
         if shown(ids.get(lower)):
             bottom = min(bottom, bounds(ids[lower])[1])
     return left, top, right, bottom
+
+
+def system_bars(ids):
+    """The bounds of the status bar and the navigation bar, where they show."""
+    return [
+        bounds(ids[bar])
+        for bar in (STATUS_BAR, SYSTEM_NAVIGATION)
+        if shown(ids.get(bar))
+    ]
+
+
+def detail_screen(screen, root, ids):
+    """`screen` with what its post detail shows, the part no bar covers, and the floating Next
+    comment button, which takes its own touches."""
+    return replace(
+        screen,
+        detail=read_detail(ids["feed_lazy_column"]),
+        viewport=detail_viewport(root, ids, screen.size),
+        interactive=tuple(bounds(n) for n in described_controls(root, (NEXT_COMMENT,))),
+    )
 
 
 def detail_viewport(root, ids, size):
