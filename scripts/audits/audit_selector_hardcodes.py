@@ -161,38 +161,6 @@ NON_RUNTIME_SIGNATURES = (
 )
 
 
-#: The selectors and label words the verified browsing readers (docs/verified-browsing.md) still
-#: hold outside the catalogues, each by its exact value so that a new one is flagged. Exit: #99 and #100
-#: move the remaining ones into `ui/selectors/**` and `ui/language.py`.
-READER_DEBT: dict[str, dict[str, tuple[str, ...]]] = {
-    "taktik/core/social_media/instagram/ui/posts.py": {
-        "selector-string": (
-            '//*[@resource-id="',
-            './/*[@text="',
-            '" or @content-desc="',
-            '//*[starts-with(@content-desc, "',
-            ' said ") or starts-with(@content-desc, "',
-            '//*[@resource-id="android:id/list"]',
-        ),
-    },
-    "taktik/core/social_media/tiktok/ui/posts.py": {
-        "selector-string": (
-            '//*[@resource-id="',
-            '//*[@package="',
-            './/*[@text="',
-            ':id/view_pager_layout_wrapper"]/*[@resource-id="',
-            '[@content-desc!=""]',
-            '[@text!=""]',
-        ),
-        "ui-text-comparison": (
-            "startswith: 'like video'",
-            "endswith: ':id/title'",
-            "eq: 'more'",
-        ),
-    },
-}
-
-
 def iter_python_files() -> Iterable[Path]:
     for scan_root in SCAN_ROOTS:
         for path in scan_root.rglob("*.py"):
@@ -342,8 +310,7 @@ def collect_findings() -> list[Finding]:
 
 
 def is_allowlisted(finding: Finding) -> bool:
-    reader_debt = READER_DEBT.get(finding.relative_path, {}).get(finding.rule, ())
-    return finding.value in reader_debt or any(entry.matches(finding) for entry in KNOWN_SELECTOR_DEBT)
+    return any(entry.matches(finding) for entry in KNOWN_SELECTOR_DEBT)
 
 
 def is_non_runtime_signature(finding: Finding) -> bool:

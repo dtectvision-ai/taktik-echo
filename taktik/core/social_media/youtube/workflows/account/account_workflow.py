@@ -18,8 +18,14 @@ from taktik.core.shared.device.app_inspection import (
     foreground_package,
     is_package_installed,
 )
-from taktik.core.shared.device.permissions import decline_permission_prompt
-from taktik.core.shared.ui.selectors.system.permission_prompt import PROMPT_PACKAGES
+from taktik.core.shared.device.permissions import (
+    close_play_update_prompt,
+    decline_permission_prompt,
+)
+from taktik.core.shared.ui.selectors.system.permission_prompt import (
+    PLAY_STORE_PACKAGE,
+    PROMPT_PACKAGES,
+)
 from taktik.core.social_media.youtube.ui.selectors.account import (
     ACCOUNT_SELECTORS,
     YOUTUBE_HOME_ACTIVITY,
@@ -177,6 +183,9 @@ class YouTubeAccountWorkflow:
             seen = foreground_package(self.device)
             # On first launch YouTube asks to send notifications, and the login declines.
             if seen in PROMPT_PACKAGES and decline_permission_prompt(self.device, log=self._log):
+                seen = foreground_package(self.device)
+            # Google Play's update sheet can cover it too: closed by its X, never updated.
+            if seen == PLAY_STORE_PACKAGE and close_play_update_prompt(self.device, log=self._log):
                 seen = foreground_package(self.device)
             if seen == YOUTUBE_PACKAGE:
                 self._log("info", "YouTube is in foreground")

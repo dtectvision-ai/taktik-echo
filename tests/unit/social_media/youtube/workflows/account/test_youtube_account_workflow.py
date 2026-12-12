@@ -9,6 +9,7 @@ from unit.shared.device.permission_prompts import (
     CAPTURED_OWNER,
     CAPTURED_PROMPT,
     FIRST_ASK_DENY,
+    FIXTURES,
     PromptOverAppPhone,
     prompt_variant,
 )
@@ -45,6 +46,15 @@ NOTIFICATION_PROMPT_OVER_YOUTUBE = (
     + DISPLAY_0
     + """  mCurrentFocus=Window{8e3b51f u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity}
   mFocusedApp=ActivityRecord{230887113 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t118}
+"""
+)
+PLAY_UPDATE_SHEET = (FIXTURES / "android16_en_play_update_sheet.xml").read_text(encoding="utf-8")
+PLAY_UPDATE_SHEET_X = (619, 708, 720, 809)
+PLAY_UPDATE_SHEET_OVER_YOUTUBE = (
+    HEADER
+    + DISPLAY_0
+    + """  mCurrentFocus=Window{5d2f0b1 u0 com.android.vending/.PlayCoreAcquisitionActivity}
+  mFocusedApp=ActivityRecord{230887114 u0 com.android.vending/.PlayCoreAcquisitionActivity t118}
 """
 )
 YOUTUBE_ON_SECONDARY_DISPLAY = (
@@ -116,6 +126,26 @@ class NotificationPromptPhone(PromptOverAppPhone, FakeDevice):
 
     def on_prompt_closed(self):
         self.dump = YOUTUBE_FOCUSED
+
+
+class PlayUpdateSheetPhone(FakeDevice):
+    """Opens YouTube behind Google Play's update sheet; a tap on its X closes it."""
+
+    def __init__(self):
+        super().__init__(PLAY_UPDATE_SHEET_OVER_YOUTUBE)
+        self.sheet_open = True
+        self.tapped = []
+
+    def dump_hierarchy(self, compressed=False):
+        return PLAY_UPDATE_SHEET if self.sheet_open else super().dump_hierarchy(compressed)
+
+    def click(self, x, y):
+        left, top, right, bottom = PLAY_UPDATE_SHEET_X
+        on_the_x = left <= x < right and top <= y < bottom
+        self.tapped.append("x" if on_the_x else (x, y))
+        if on_the_x:
+            self.sheet_open = False
+            self.dump = YOUTUBE_FOCUSED
 
 
 @pytest.fixture
@@ -303,3 +333,13 @@ def test_youtube_is_not_open_while_the_notification_prompt_stays_in_front(instan
     assert result["message"].startswith("YouTube did not open")
     assert device.tapped == [f"{CAPTURED_OWNER}:id/{CAPTURED_DENY}"] * 6
     assert sleeps.count(1) == 6
+
+
+def test_youtube_opens_after_closing_google_plays_update_sheet_in_front_of_it(instant_clock):
+    device = PlayUpdateSheetPhone()
+
+    result, sleeps = _login(device)
+
+    assert result["success"] is True
+    assert device.tapped == ["x"]
+    assert sleeps.count(1) == 1

@@ -16,8 +16,14 @@ from taktik.core.shared import browsing_evidence
 from taktik.core.shared.browsing import PlatformError
 from taktik.core.shared.phone_interaction import Phone, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
+from taktik.core.social_media.instagram.services.browsing import (
+    browser as browser_module,
+)
 from taktik.core.social_media.instagram.services.browsing.browser import Instagram
 from taktik.core.social_media.instagram.ui.selectors.domains import CATALOGUES
+from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
+    POST_SELECTORS,
+)
 
 FIXTURES = CORE / "tests/unit/social_media/instagram/fixtures"
 SHARE = 'resource-id="com.instagram.android:id/row_feed_button_share" class="android.widget.Button" package="com.instagram.android" content-desc="Send post"'
@@ -89,6 +95,25 @@ def test_like_taps_the_observed_post_once_and_is_confirmed(feed, browser):
     browser.act("like", browser.observe(0, 1.0))
     assert len(taps(feed)) == 1
     assert feed.screen == "liked"
+
+
+def test_like_finds_the_like_control_by_the_post_catalogue(feed, browser, proof_flow):
+    feed.after_tap["post"] = "liked"
+    observation = browser.observe(0, 1.0)
+    flow = proof_flow("instagram-like-by-catalogue-control", actor="Platform workflow")
+    flow.spy(browser, "Instagram browser", "act")
+    # The browser queries the screen by the name its module imported.
+    flow.spy(browser_module, "Screen query", "nodes")
+    flow.spy(feed, "Android device (fake)", "dump_hierarchy", "click")
+
+    browser.act("like", observation)
+
+    assert flow.record_outcome(feed.screen) == "liked"
+    queried = [
+        step["arguments"]["selectors"] for step in flow.steps if step["call"] == "nodes"
+    ]
+    assert POST_SELECTORS.like_toggle in queried
+    assert len(taps(feed)) == 1
 
 
 def test_like_on_an_already_liked_post_sends_nothing(feed, browser):

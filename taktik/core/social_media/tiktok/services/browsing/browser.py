@@ -18,7 +18,6 @@ from taktik.core.social_media.tiktok.ui.posts import (
     SURVEY_APPROVAL,
     SURVEY_HEADINGS,
     SURVEY_OTHER_ANSWERS,
-    SURVEY_PANELS,
     SURVEY_REASONS,
     SURVEY_SUBMIT,
     caption_prefix,
@@ -29,10 +28,10 @@ from taktik.core.social_media.tiktok.ui.posts import (
     read_photo_caption,
     read_post,
     same_post,
-    survey_button,
     unlabeled_for_you_card_bounds,
 )
 from taktik.core.social_media.tiktok.ui.selectors.domains import CATALOGUES
+from taktik.core.social_media.tiktok.ui.selectors.shell.popups import POPUP_SELECTORS
 
 
 class TikTok(NativeAppBrowser):
@@ -113,10 +112,6 @@ class TikTok(NativeAppBrowser):
         return self._read(self.snapshot())
 
     def viewing_screen(self):
-        from taktik.core.social_media.tiktok.ui.selectors.shell.popups import (
-            POPUP_SELECTORS,
-        )
-
         root = self.snapshot()
         if nodes(root, POPUP_SELECTORS.suggestion_page_indicator):
             return "suggestion", {}
@@ -359,7 +354,8 @@ class TikTok(NativeAppBrowser):
 
     def _survey(self, root):
         panels = []
-        for panel in nodes(root, [SURVEY_PANELS], (0, 0, self.width, self.height)):
+        area = (0, 0, self.width, self.height)
+        for panel in nodes(root, POPUP_SELECTORS.survey_panels, area):
             for child in panel:
                 if text_of(child) in SURVEY_HEADINGS:
                     panels.append((SURVEY_HEADINGS[text_of(child)], panel))
@@ -370,7 +366,7 @@ class TikTok(NativeAppBrowser):
     def _survey_buttons(self, panel, label):
         if panel is None:
             return []
-        return nodes(panel, [survey_button(label)], bounds(panel))
+        return nodes(panel, [POPUP_SELECTORS.survey_answer(label)], bounds(panel))
 
     def _survey_click(self, panel, label, ready):
         buttons = self._survey_buttons(panel, label)

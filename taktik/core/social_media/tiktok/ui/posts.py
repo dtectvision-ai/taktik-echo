@@ -15,12 +15,6 @@ from taktik.core.shared.ui.post_time import tiktok_post_time_utc
 UTC = timezone.utc
 
 PACKAGE = "com.zhiliaoapp.musically"
-PHOTO_LAYOUT_IDS = (("r__", "wu8", "r9k"), ("r_y", "wv8", "r_j"))
-SURVEY_PANELS = (
-    f'//*[@package="{PACKAGE}"]'
-    '[@class="androidx.compose.ui.platform.ComposeView"'
-    " or self::androidx.compose.ui.platform.ComposeView]/*"
-)
 FOLLOW_LABELS = ("Follow", "Follow back")
 FOLLOWING_LABELS = ("Following", "Friends")
 SURVEY_HEADINGS = {
@@ -34,36 +28,24 @@ SURVEY_REASONS = ("Entertaining", "Useful", "Educational", "Relatable", "Other")
 SURVEY_SUBMIT = "Submit"
 
 
-def survey_button(label):
-    return f'.//*[@text="{label}"]/parent::*[@package="{PACKAGE}"][@clickable="true"]'
-
-
 def engaged(button, action):
     """Whether the like or save button already shows the action done; raises when unreadable."""
+    _, engagement, *_ = catalogs()
+    done, invitation = (
+        (engagement.liked_prefixes, engagement.like_invitation_prefixes)
+        if action == "like"
+        else (engagement.saved_prefixes, engagement.save_invitation_prefixes)
+    )
     label = button.get("content-desc", "").casefold()
-    if action == "like" and label.startswith(("unlike", "liked")):
-        return True
-    if action == "save" and label.startswith(
-        ("remove from favour", "remove from favor")
-    ):
+    if label.startswith(tuple(done)):
         return True
     if any(
         n.get("selected") == "true" or n.get("checked") == "true" for n in button.iter()
     ):
         return True
-    invitation = (
-        label.startswith("like video")
-        if action == "like"
-        else label.startswith(
-            (
-                "add to favor",
-                "add to favour",
-                "add or remove this video from favor",
-                "add or remove this video from favour",
-            )
-        )
-    )
-    if invitation and any(n.get("selected") == "false" for n in button.iter()):
+    if label.startswith(tuple(invitation)) and any(
+        n.get("selected") == "false" for n in button.iter()
+    ):
         return False
     raise PlatformError("TikTok's current engagement state is not verifiable.")
 
@@ -99,18 +81,16 @@ class PhotoLayout:
         )
 
 
+def every_node(root, selectors, area):
+    """The nodes of every selector, where `nodes` stops at the first selector that answers."""
+    return [node for selector in selectors for node in nodes(root, [selector], area)]
+
+
 def photo_layout(root, area):
-    pagers, images, controls = [], [], []
-    for pager_id, image_id, controls_id in PHOTO_LAYOUT_IDS:
-        pager = f'//*[@resource-id="{PACKAGE}:id/{pager_id}"]'
-        pagers.extend(nodes(root, [pager], area))
-        images.extend(
-            nodes(root, [pager + f'//*[@resource-id="{PACKAGE}:id/{image_id}"]'], area)
-        )
-        controls.extend(
-            nodes(root, [f'//*[@resource-id="{PACKAGE}:id/{controls_id}"]'], area)
-        )
     creator, _, media, *_ = catalogs()
+    pagers = every_node(root, media.photo_pager, area)
+    images = every_node(root, media.photo_image, area)
+    controls = every_node(root, media.photo_controls, area)
     content = set(
         nodes(root, creator.author_username, area)
         + nodes(root, media.video_description, area)
@@ -197,6 +177,7 @@ def unlabeled_for_you_card_bounds(root, width, height):
         NAVIGATION_SELECTORS,
     )
 
+    *_, state = catalogs()
     area = (0, 0, width, height)
     tabs = []
     for selectors in (NAVIGATION_SELECTORS.home_tab, NAVIGATION_SELECTORS.for_you_tab):
@@ -204,16 +185,7 @@ def unlabeled_for_you_card_bounds(root, width, height):
         if len(selected) != 1:
             return None
         tabs.append(bounds(selected[0]))
-    pagers = nodes(
-        root,
-        [
-            (
-                f'//*[@resource-id="{PACKAGE}:id/view_pager_layout_wrapper"]'
-                f'/*[@resource-id="{PACKAGE}:id/viewpager"][@scrollable="true"]'
-            )
-        ],
-        area,
-    )
+    pagers = nodes(root, state.for_you_pager, area)
     if len(pagers) != 1:
         return None
     content = nodes(pagers[0], [".//*"], bounds(pagers[0]))
@@ -247,17 +219,10 @@ def excluded_content(root, width, height):
         root, width, height
     ):
         return True
-    avatars = nodes(
-        root,
-        [
-            s + '[@content-desc!=""]'
-            for s in creator.creator_profile_image_resource_id_selectors
-        ],
-        area,
-    )
+    avatars = nodes(root, creator.described_creator_avatar, area)
     # Invisible nicknames can omit the name control entirely; skip only a known post.
     return (
-        not nodes(root, [s + '[@text!=""]' for s in creator.author_username], area)
+        not nodes(root, creator.named_author_username, area)
         and len(avatars) == 1
         and len(nodes(root, media.video_container, area)) == 1
     )
@@ -287,8 +252,7 @@ def read_post(root, width, height, *, captured_at=None):
     area = (0, 0, width, height)
     if excluded_content(root, width, height):
         raise PlatformError("This TikTok item is excluded from browsing.")
-    # The avatar description may contain a handle. Export only the actual name text.
-    authors = nodes(root, [s + '[@text!=""]' for s in creator.author_username], area)
+    authors = nodes(root, creator.named_author_username, area)
     if len(authors) > 1:
         authors = [
             node
@@ -305,12 +269,12 @@ def read_post(root, width, height, *, captured_at=None):
         raise PlatformError("Multiple TikTok captions are visible.")
     caption = text_of(captions[0]) if captions else ""
     if captions:
+        container = captions[0].getparent()
         titles = [
             node
-            for node in captions[0].getparent().iter()
-            if node is not author
-            and node.get("resource-id", "").endswith(":id/title")
-            and text_of(node)
+            for selector in media.caption_title
+            for node in container.xpath(selector)
+            if node is not author and text_of(node)
         ]
         if len(titles) == 1:
             caption = text_of(titles[0]) + "\n" + caption
@@ -333,9 +297,7 @@ def read_post(root, width, height, *, captured_at=None):
     labels = [text_of(node) for node in nodes(root, engagement.like_count, area)]
     for node in nodes(root, engagement.like_button_for_count, area):
         match = re.fullmatch(
-            r"(?:Like video|Unlike video)[. ]+([\d,.\s]+[KMB]?) likes?",
-            text_of(node),
-            re.IGNORECASE,
+            engagement.like_button_count_pattern, text_of(node), re.IGNORECASE
         )
         if match:
             labels.append(match[1])
@@ -361,8 +323,10 @@ def read_post(root, width, height, *, captured_at=None):
     caption_type = None
     for node in nodes(root, media.caption_toggle, area):
         label = text_of(node).casefold()
-        if label in ("more", "less"):
-            caption_type = "truncated" if label == "more" else "full"
+        if label in media.description_more_labels:
+            caption_type = "truncated"
+        elif label in media.caption_collapse_labels:
+            caption_type = "full"
     return PostView(
         username,
         caption,

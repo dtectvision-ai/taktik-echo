@@ -8,14 +8,16 @@ from datetime import datetime, timezone
 from taktik.core.shared.browsing import PlatformError
 from taktik.core.shared.ui.geometry import bounds, nodes, text_of
 from taktik.core.shared.ui.post_time import post_time_utc
+from taktik.core.social_media.instagram.ui.selectors.shell.navigation import (
+    NAVIGATION_SELECTORS,
+)
+from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
+    POST_SELECTORS,
+)
 
 UTC = timezone.utc
 
 PACKAGE = "com.instagram.android"
-
-
-def resource(name):
-    return f'//*[@resource-id="{PACKAGE}:id/{name}"]'
 
 
 NOT_FOLLOWING_LABELS = ("follow", "follow back")
@@ -37,8 +39,10 @@ MENU_ROWS_AFTER = {
 MENU_ROWS_DONE = ("Saved", "Remove from saved", "Following", "Requested")
 
 
-def menu_choice(label):
-    return f'.//*[@text="{label}" or @content-desc="{label}"]'
+def speech_verb():
+    """The regex alternation of the words between a reel's author and caption."""
+    verbs = "|".join(map(re.escape, POST_SELECTORS.reel_caption_speech_verbs))
+    return f"(?:{verbs})"
 
 
 def caption_text(text, username):
@@ -66,9 +70,6 @@ def read_post(root, width, height, *, captured_at=None):
     )
     from taktik.core.social_media.instagram.ui.extractors import (
         username_from_author_header,
-    )
-    from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
-        POST_SELECTORS,
     )
 
     captured_at = captured_at or datetime.now(UTC)
@@ -98,23 +99,14 @@ def read_post(root, width, height, *, captured_at=None):
         crop = (0, 0, width, height)
         captions = nodes(root, POST_SELECTORS.reel_caption_selectors, crop)
         if not captions:
-            captions = nodes(
-                root,
-                [resource("media_viewer_caption_text_view"), resource("clips_caption")],
-                crop,
-            )
+            captions = nodes(root, POST_SELECTORS.reel_caption_fallback_selectors, crop)
         caption = next((text_of(n) for n in captions if text_of(n).strip()), "")
         sheet_captions = nodes(
-            root,
-            [
-                resource("layout_container_bottom_sheet")
-                + f'//*[starts-with(@content-desc, "{username} said ") or starts-with(@content-desc, "{username} a dit ")]'
-            ],
-            crop,
+            root, POST_SELECTORS.reel_sheet_caption_selectors(username), crop
         )
         if sheet_captions:
             caption = re.sub(
-                rf"^{re.escape(username)} (?:said|a dit) ",
+                rf"^{re.escape(username)} {speech_verb()} ",
                 "",
                 text_of(sheet_captions[0]),
             )
@@ -161,23 +153,16 @@ def read_metadata(root, crop, window, captured_at):
         count_from_counter_label,
         likes_from_media_label,
     )
-    from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
-        POST_SELECTORS,
-    )
 
     like_count = None
-    for node in nodes(
-        root,
-        [resource("row_feed_photo_imageview") + " | " + resource("carousel_image")],
-        crop,
-    ):
+    for node in nodes(root, POST_SELECTORS.media_like_label, crop):
         like_count = likes_from_media_label(node.get("content-desc"))
         if like_count is not None:
             break
     if like_count is None:
         for selector in [
             *POST_SELECTORS.like_count_selectors,
-            resource("row_feed_textview_likes"),
+            *POST_SELECTORS.like_count_line,
         ]:
             for node in nodes(root, [selector], crop):
                 # A facepile naming people is not a total like count.
@@ -195,29 +180,18 @@ def read_metadata(root, crop, window, captured_at):
             [rect[3] for rect, _ in window["captions"]]
             + [(window["buttons_bounds"] or window["header_bounds"])[3]]
         )
-        date_nodes = nodes(
-            root,
-            ['//*[self::android.widget.TextView or @class="android.widget.TextView"]'],
-            crop,
-        )
+        date_nodes = nodes(root, POST_SELECTORS.text_views, crop)
         labels = [text_of(n) for n in date_nodes if bounds(n)[1] >= bottom]
     else:
         # Dates are separate elements in the reel caption or its expanded sheet.
-        containers = nodes(
-            root,
-            [
-                resource("layout_container_bottom_sheet"),
-                resource("clips_caption_component"),
-            ],
-            crop,
-        )
+        containers = nodes(root, POST_SELECTORS.reel_date_containers, crop)
         labels = []
         for container in containers:
             caption_bottom = max(
                 [
                     bounds(n)[3]
                     for n in container.iter()
-                    if bounds(n) and re.search(r" (?:said|a dit) ", text_of(n))
+                    if bounds(n) and re.search(rf" {speech_verb()} ", text_of(n))
                 ]
                 or [bounds(container)[1]]
             )
@@ -241,9 +215,7 @@ def read_metadata(root, crop, window, captured_at):
 
 
 def read_scrolled_post_time(root, reference, width, height, captured_at):
-    headers = nodes(
-        reference.root, [resource("row_feed_profile_header")], reference.crop
-    )
+    headers = nodes(reference.root, POST_SELECTORS.header_selectors, reference.crop)
     if len(headers) != 1:
         return None
     header = text_of(headers[0])
@@ -252,9 +224,7 @@ def read_scrolled_post_time(root, reference, width, height, captured_at):
     except PlatformError:
         current = None
     if current and not current.reel:
-        current_headers = nodes(
-            root, [resource("row_feed_profile_header")], current.crop
-        )
+        current_headers = nodes(root, POST_SELECTORS.header_selectors, current.crop)
         if (
             len(current_headers) == 1
             and text_of(current_headers[0]) == header
@@ -264,16 +234,7 @@ def read_scrolled_post_time(root, reference, width, height, captured_at):
             return current.post_time
 
     # A short scroll can hide the header while leaving the same caption visible.
-    captions = nodes(
-        root,
-        [
-            (
-                "//*[self::com.instagram.ui.widget.textview.IgTextLayoutView "
-                'or @class="com.instagram.ui.widget.textview.IgTextLayoutView"]'
-            )
-        ],
-        (0, 0, width, height),
-    )
+    captions = nodes(root, POST_SELECTORS.caption_layouts, (0, 0, width, height))
     matches = [
         node
         for node in captions
@@ -283,23 +244,18 @@ def read_scrolled_post_time(root, reference, width, height, captured_at):
     if len(matches) != 1:
         return None
     caption_top, caption_bottom = bounds(matches[0])[1::2]
-    headers = nodes(root, [resource("row_feed_profile_header")])
+    headers = nodes(root, POST_SELECTORS.header_selectors)
     above = [node for node in headers if bounds(node)[1] < caption_top]
     if above and text_of(max(above, key=lambda node: bounds(node)[1])) != header:
         return None
     bottom = min(
         [height]
         + [bounds(node)[1] for node in headers if bounds(node)[1] >= caption_top]
-        + [bounds(node)[1] for node in nodes(root, [resource("tab_bar")])]
-        + [
-            bounds(node)[3]
-            for node in nodes(root, ['//*[@resource-id="android:id/list"]'])
-        ]
+        + [bounds(node)[1] for node in nodes(root, NAVIGATION_SELECTORS.bottom_bar)]
+        + [bounds(node)[3] for node in nodes(root, POST_SELECTORS.feed_list)]
     )
     for node in nodes(
-        root,
-        ['//*[self::android.widget.TextView or @class="android.widget.TextView"]'],
-        (0, caption_bottom, width, bottom),
+        root, POST_SELECTORS.text_views, (0, caption_bottom, width, bottom)
     ):
         result = post_time_utc(text_of(node), captured_at)
         if result:

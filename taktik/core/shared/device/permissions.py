@@ -35,6 +35,9 @@ outcome = allow_prompts_this_time_only(device)
 
 # Any app's prompt (YouTube's first-launch notifications ask), answered "Don't allow":
 declined = decline_permission_prompt(device)
+
+# Google Play's "Update from Google Play available" sheet, closed by its X, never updated:
+closed = close_play_update_prompt(device)
 """
 
 from __future__ import annotations
@@ -48,6 +51,7 @@ from loguru import logger
 
 from taktik.core.shared.ui.selectors.system.permission_prompt import (
     PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
 )
 
 from .facade import as_device_facade
@@ -380,6 +384,7 @@ class PermissionHandler:
         Returns the number of dialogs successfully dismissed.
         """
         dismissed = 0
+        close_play_update_prompt(self._d, wait_s=0.0)
         for i in range(rounds):
             if not _wait_for_any(self._d, DIALOG_INDICATORS, timeout=per_round_wait):
                 break
@@ -403,6 +408,7 @@ class PermissionHandler:
         Returns the number of dialogs successfully dismissed.
         """
         dismissed = 0
+        close_play_update_prompt(self._d, wait_s=0.0)
         for i in range(rounds):
             if not _wait_for_any(self._d, DIALOG_INDICATORS, timeout=per_round_wait):
                 break
@@ -569,6 +575,41 @@ def decline_permission_prompt(
         lambda p: not p.exists(sel.prompt) or prompt_question(p) != question,
         settle_s,
     )
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Google Play's update sheet: closed, never updated
+# ---------------------------------------------------------------------------
+
+
+def close_play_update_prompt(
+    device,
+    *,
+    wait_s: float = 1.0,
+    settle_s: float = 2.0,
+    log: Callable[[str, str], None] | None = None,
+) -> bool:
+    """Close Google Play's "Update from Google Play available" sheet by its X, over any app.
+
+    True once the X was tapped, after the sheet closed (at most `settle_s`). False, touching
+    nothing, when no sheet shows within `wait_s`. Never taps "Update from Play".
+    `device`: a device facade, or a uiautomator2 device (wrapped in the shared facade).
+    """
+    facade = as_device_facade(device)
+    say = log or _log_to_logger
+    sel = PLAY_UPDATE_PROMPT_SELECTORS
+    photo = facade.wait_for_snapshot(lambda p: p.exists(sel.prompt), wait_s)
+    if photo is None:
+        return False
+    button = photo.first(sel.dismiss)
+    pause_to_read_prompt()
+    if button is None or not button.bounds or not facade.human_tap(button.bounds):
+        say("warning", "Google Play update sheet could not be closed")
+        return False
+    say("info", "Google Play update sheet closed")
+    facade.invalidate_snapshot()
+    facade.wait_for_snapshot(lambda p: not p.exists(sel.prompt), settle_s)
     return True
 
 

@@ -130,6 +130,11 @@ class ProfileSelectors:
         """
         return list(self._follow_button_base)
 
+    #: The Unfollow row of the sheet the header's Following button opens.
+    following_sheet_unfollow_row: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/follow_sheet_unfollow_row"]',
+    ])
+
     @property
     def following_button(self) -> List[str]:
         # The forms are SCOPED to the button on the locales side: a bare text match on the

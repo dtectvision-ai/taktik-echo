@@ -16,13 +16,14 @@ from taktik.core.social_media.instagram.ui.posts import (
     MENU_ROWS_DONE,
     NOT_FOLLOWING_LABELS,
     PACKAGE,
-    menu_choice,
     read_post,
     read_scrolled_post_time,
-    resource,
     same_content,
 )
 from taktik.core.social_media.instagram.ui.selectors.domains import CATALOGUES
+from taktik.core.social_media.instagram.ui.selectors.shell.navigation import (
+    NAVIGATION_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
     POST_SELECTORS,
 )
@@ -35,7 +36,7 @@ UTC = timezone.utc
 
 class HomeWorkflow:
     def enter(self, app, target):
-        app.go_tab("feed_tab")
+        app.go_tab("home_tab")
         app.scroll.land_on_post_header()
         try:
             app._view()
@@ -48,7 +49,7 @@ class HomeWorkflow:
 
 class ReelsWorkflow:
     def enter(self, app, target):
-        app.go_tab("clips_tab")
+        app.go_tab("reels_tab")
 
     def advance(self, app):
         app.phone.gesture(
@@ -142,7 +143,7 @@ class SearchWorkflow(GridWorkflow):
                 "Search requires a query; set session.start_target when starting in search."
             )
         app.go_tab("search_tab")
-        app.tap_control([resource("action_bar_search_edit_text")])
+        app.tap_control(NAVIGATION_SELECTORS.search_screen_bar)
         app.phone.enter_text(
             f"{PACKAGE}:id/action_bar_search_edit_text", target, submit="enter"
         ).require()
@@ -213,7 +214,9 @@ class Instagram(NativeAppBrowser):
         previous_bounds = None
         for _ in range(10):
             choices = nodes(
-                self.snapshot(), [resource(name)], (0, 0, self.width, self.height)
+                self.snapshot(),
+                getattr(NAVIGATION_SELECTORS, name),
+                (0, 0, self.width, self.height),
             )
             if len(choices) == 1:
                 if any(n.get("selected") == "true" for n in choices[0].iter()):
@@ -413,13 +416,7 @@ class Instagram(NativeAppBrowser):
             raise PlatformError("No unambiguous menu control for the observed post.")
         self.tap(controls[0])
         self.sleep(0.4)
-        sheets = nodes(
-            self.snapshot(),
-            [
-                resource("layout_container_bottom_sheet"),
-                resource("bottom_sheet_container"),
-            ],
-        )
+        sheets = nodes(self.snapshot(), POST_SELECTORS.menu_sheet)
         if not sheets:
             raise PlatformError("The post menu did not open.")
         return sheets[-1]
@@ -455,7 +452,7 @@ class Instagram(NativeAppBrowser):
         submitted = False
         try:
             sheet = self._open_post_menu(view)
-            choices = nodes(sheet, [menu_choice(label) for label in labels])
+            choices = nodes(sheet, [POST_SELECTORS.menu_row(label) for label in labels])
             choices = [
                 n
                 for n in choices
@@ -511,9 +508,9 @@ class Instagram(NativeAppBrowser):
         view = self._current(observation, expanded=expanded)
         if action in ("like", "save"):
             options = (
-                [resource("row_feed_button_like"), resource("like_button")]
+                POST_SELECTORS.like_toggle
                 if action == "like"
-                else [resource("row_feed_button_save"), resource("save_button")]
+                else POST_SELECTORS.save_toggle
             )
             choices = nodes(view.root, options, view.crop)
             if action == "like" and not choices and not view.reel:
@@ -541,14 +538,7 @@ class Instagram(NativeAppBrowser):
                     "No unambiguous like control for the observed post."
                 )
         if action == "follow":
-            follow = nodes(
-                view.root,
-                [
-                    resource("inline_follow_button"),
-                    resource("row_feed_profile_header_follow_button"),
-                ],
-                view.crop,
-            )
+            follow = nodes(view.root, POST_SELECTORS.author_follow_button, view.crop)
             if len(follow) == 1:
                 if text_of(follow[0]).strip().lower() in ("following", "requested"):
                     return
@@ -661,7 +651,7 @@ class Instagram(NativeAppBrowser):
                 )
             self.tap(buttons[0])
             self.sleep(0.5)
-            self.tap_control([resource("follow_sheet_unfollow_row")])
+            self.tap_control(PROFILE_SELECTORS.following_sheet_unfollow_row)
             self.sleep(0.5)
             for _ in range(3):
                 buttons = nodes(
@@ -682,7 +672,7 @@ class Instagram(NativeAppBrowser):
 
     def _close_save_sheet(self):
         for attempt in range(3):
-            if not nodes(self.snapshot(), [resource("layout_container_bottom_sheet")]):
+            if not nodes(self.snapshot(), POST_SELECTORS.bottom_sheet):
                 return
             if attempt == 0:
                 try:

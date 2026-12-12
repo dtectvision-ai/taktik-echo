@@ -65,6 +65,12 @@ class LoginPopupsMixin:
         # System save-password dialog
         self._dismiss_google_save_password_popup()
 
+        self._handle_popup(
+            self.auth_selectors.play_update_sheet,
+            self.auth_selectors.play_update_close,
+            "Google Play Update", "Close (X)"
+        )
+
         # Popup Instagram "Save Your Login Info?"
         if self._element_exists(self.auth_selectors.save_login_info_popup):
             self.logger.info(f"💾 'Save Your Login Info?' popup detected — save_login_info={save_login_info}")
