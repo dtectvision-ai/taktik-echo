@@ -893,7 +893,7 @@ The log names each post by the first 12 hex digits of a hash of its content key,
 - [x] `validated on device` `inspect` opens the next video post within the advances the same way.
   Run 07, step `video` (`006-video-visit.png`, `video-frame-1.jpg` to `video-frame-3.jpg`, `step-11-video.png`): two advances on, `video` content, 3 frames.
 - [x] `validated on device` A feed video that played to its end opens the viewer again.
-  Probe 25, on 2026-12-13, commit 72e499e2: one video inspected three times in a row, its replay control showing in the feed before the second time; probe 24, on the commit before, showed the second `inspect` fail.
+  Probe 25, on 2026-12-13, on the code of commit 72e499e2 before it was committed, so its record names 6ef98f17 and its source hashes match 72e499e2 for every file but the driver: one video inspected three times in a row, its replay control showing in the feed before the second time; probe 24, on commit 6ef98f17, showed the second `inspect` fail.
 - [x] `validated on device` The session closes clean and the locks are released.
   Run 07: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 230.9 s.
 
