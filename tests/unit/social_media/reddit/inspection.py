@@ -29,11 +29,13 @@ synthetic part of these scenarios.
 
 from itertools import pairwise
 
+from lxml import etree
 from unit.social_media.reddit.home import ACCOUNT, home_replay
 from unit.social_media.reddit.replay import CAPTURED_SIZE, tapped_label, xml
 from unit.social_media.reddit.search import COMMUNITY as SUGGESTED
 from unit.social_media.reddit.search import search_replay
 
+from taktik.core.shared.device.ui_dump import parse_bounds
 from taktik.core.social_media.reddit.services.browsing import RedditBrowser
 from taktik.core.social_media.reddit.ui.screen import read_screen
 
@@ -105,6 +107,22 @@ def media_replay(size=CAPTURED_SIZE):
         replay.transitions[feed, media_label(feed)] = viewer
         replay.transitions[viewer, "Back"] = back
     return replay
+
+
+def sliding_in(name, offset):
+    """The viewer `name` while it slides in from the right, `offset` pixels short of its place,
+    as a read on the capture phone once caught it: a node that starts on screen is cut at its
+    right edge, and one that starts beyond it keeps its bounds."""
+    width = CAPTURED_SIZE[0]
+    root = etree.fromstring(xml(name).encode("utf-8"))
+    viewer = next(n for n in root.iter("node") if n.get("resource-id") == "fbp_screen")
+    for node in viewer.iter("node"):
+        left, top, right, bottom = parse_bounds(node.get("bounds"))
+        left, right = left + offset, right + offset
+        if left < width:
+            right = min(right, width)
+        node.set("bounds", f"[{left},{top}][{right},{bottom}]")
+    return etree.tostring(root, encoding="unicode")
 
 
 def thread_replay(size=CAPTURED_SIZE):

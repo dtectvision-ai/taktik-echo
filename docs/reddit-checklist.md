@@ -791,6 +791,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 - Another user's profile shows `profile_username_text` with its Back control and its highlights: karma, contributions, account age and communities active in.
 - The media viewer is `fbp_screen`; `content_video_view` describes its content as `Image` or `Video`, and its overlays hide after a moment.
 - The content of the viewer spans the screen down to the comment field, under the status bar and the overlays; no node gives the bounds of the image itself.
+- The viewer slides in from the right, and a read may catch it on its way, its content cut short and its action rail beyond the screen.
 - Back from a viewer may return to the same post scrolled to the top of the screen.
 
 ### Registry and actions
@@ -827,6 +828,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 - [x] `passing` The media of the selected post opens the viewer, which must name the post's title while its overlays show.
 - [x] `passing` A video gives `frame_count` frames `interval` seconds apart, an image or an album one frame, each a JPEG of the viewer's content.
 - [x] `passing` A frame shows the largest part of the content that no control, label or system bar covers, and the report says when overlays left part of the content out; once the overlays hid, a frame shows the whole content.
+- [x] `passing` Frames wait until two reads in a row show the viewer the same, so a viewer still sliding in is not cropped.
 - [x] `passing` A post without media, and a search result, whose card shows no media, are unsupported before any input.
 - [x] `passing` Later observations carry the frames and the report, the frames replaced by their count, as `post_context["media_inspection"]`.
 

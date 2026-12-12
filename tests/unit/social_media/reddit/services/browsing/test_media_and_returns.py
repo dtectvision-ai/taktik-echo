@@ -14,6 +14,7 @@ from unit.social_media.reddit.inspection import (
     media_replay,
     on_home,
     selected,
+    sliding_in,
     thread_replay,
 )
 
@@ -52,6 +53,16 @@ def test_a_frame_shows_only_the_part_of_the_content_no_overlay_covers():
     # The capture of `viewer-album`, (0, 142, 607, 1157), within the 1024 pixel box.
     assert sizes(report["frames"]) == [(607, 1015)]
     assert report["partial"] is True
+
+
+def test_frames_wait_until_the_viewer_stops_sliding_in():
+    replay = media_replay()
+    replay.arriving["viewer-album"] = sliding_in("viewer-album", 138)
+    _replay, reddit = on_home(replay)
+
+    report = reddit.inspect(reddit.observe())
+
+    assert sizes(report["frames"]) == [(607, 1015)]
 
 
 def test_the_media_of_the_selected_post_is_what_opens_the_viewer():

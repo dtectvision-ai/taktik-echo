@@ -328,9 +328,26 @@ def open_viewer(app, screen, item):
     if target is None:
         raise Refusal("The selected Reddit post shows no media that opens the viewer.")
     app._press(target)
-    return app._settled(
+    opened = app._settled(
         lambda s: s.kind in ("media_viewer", "post_detail"), "the Reddit media viewer"
     )
+    return at_rest(app, opened) if opened.kind == "media_viewer" else opened
+
+
+def at_rest(app, screen):
+    """The viewer once two reads in a row show it the same. It slides in from the right, and a
+    frame cropped by a read taken during the slide would show the wrong part of the screen."""
+    previous = screen.viewer
+
+    def unmoved():
+        nonlocal previous
+        current = app._snapshot()
+        if current.kind == "media_viewer" and current.viewer == previous:
+            return current
+        previous = current.viewer
+        return None
+
+    return app._poll(unmoved, "the Reddit media viewer at rest")
 
 
 def read_media(app, screen, item, *, frame_count, interval):

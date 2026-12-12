@@ -118,7 +118,8 @@ Collapsed comments and rows of more replies are reported, with their depth, and 
 The body keeps whole paragraphs; list bullets are left out, because Reddit draws each as its own node, which may scroll off while its item still shows.
 A video gives `frame_count` frames, at most 10, `interval` seconds apart; an image or an album gives one, of the image the viewer shows.
 The viewer's content spans the screen under its header, its author line, its title, its action rail and the status bar, and no node gives the bounds of the image itself.
-So each frame shows the largest part of the content that no control, label or system bar covers, read once when the viewer opens, and the report's `partial` says whether overlays covered part of the content then.
+The viewer slides in from the right, so frames wait until two reads in a row show it the same.
+Each frame then shows the largest part of the content that no control, label or system bar covers, as that read found it, and the report's `partial` says whether overlays covered part of the content then.
 The overlays hide a few seconds after the viewer opens, but waiting for that would depend on Reddit's timer, so frames do not wait.
 
 Copy link puts a new share link on the clipboard each time, so a copy counts only when the clipboard changed.

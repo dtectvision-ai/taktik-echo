@@ -13,6 +13,8 @@ rescaled to that screen, geometry only.
 
 `points` records where each tap landed, so a test can tell which part of a post it touched, and
 `copies` maps a tap, as `transitions` names it, to the text it puts on `clipboard`.
+`arriving` maps a capture to a synthetic hierarchy that the first read after a tap leads to it
+shows instead, as a screen still moving into place.
 `touch_targets` maps a capture to the resource IDs of nodes that Reddit answers touches on
 without marking them clickable, such as the author line of a post detail; a tap inside one is
 named by that resource ID.
@@ -71,6 +73,8 @@ class Replay:
         self.after_swipe = {"home": "home-scrolled"}
         self.after_reveal = {}
         self.variants = {}
+        self.arriving = {}
+        self.in_motion = None
         self.transitions = {}
         self.returns = {}
         self.running = True
@@ -144,7 +148,8 @@ class Replay:
 
     def dump_hierarchy(self):
         shown = self.shown()
-        captured = self.variants.get(shown) or xml(shown)
+        captured = self.in_motion or self.variants.get(shown) or xml(shown)
+        self.in_motion = None
         if shown in self.typing or shown in self.typing.values():
             captured = with_field_text(captured, self.typed)
         if self.size == CAPTURED_SIZE:
@@ -187,6 +192,7 @@ class Replay:
         if following in self.typing:
             self.typed = ""
         self.screen = following
+        self.in_motion = self.arriving.get(following)
 
     def long_click(self, x, y, duration=0):
         self.click(x, y)
