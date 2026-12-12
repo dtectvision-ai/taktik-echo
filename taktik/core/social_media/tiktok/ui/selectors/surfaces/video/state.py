@@ -5,6 +5,7 @@ from typing import List
 
 from taktik.core.social_media.tiktok.ui.selectors.locales import L
 from taktik.core.social_media.tiktok.ui.selectors.surfaces.video._shared import (
+    resource_id_step,
     resource_id_with_descendant,
     resource_ids_with,
 )
@@ -143,6 +144,13 @@ class VideoStateSelectors:
     stories_card: List[str] = field(default_factory=lambda: [
         '//*[contains(@resource-id, ":id/cei")]',
         '//*[contains(@resource-id, ":id/cej")]',
+    ])
+
+    #: The For You feed's vertical pager, whose only content is a card's image when TikTok draws
+    #: the card's labels outside the accessibility tree.
+    for_you_pager: List[str] = field(default_factory=lambda: [
+        f"//{resource_id_step('view_pager_layout_wrapper')}"
+        f'/{resource_id_step("viewpager")}[@scrollable="true"]',
     ])
 
 

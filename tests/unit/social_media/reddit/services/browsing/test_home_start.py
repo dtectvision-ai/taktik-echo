@@ -77,9 +77,9 @@ def test_a_missing_account_or_a_home_target_is_refused_before_any_input(
     assert inputs(replay) == NO_INPUT
 
 
-@pytest.mark.parametrize("workflows", [set(), {"search"}, {"home", "subreddit"}])
-def test_only_the_home_workflow_can_be_enabled(workflows):
-    with pytest.raises(ValueError, match="Reddit supports Home"):
+@pytest.mark.parametrize("workflows", [set(), {"reels"}, {"home", "explore"}])
+def test_only_the_home_search_and_subreddit_workflows_can_be_enabled(workflows):
+    with pytest.raises(ValueError, match="Reddit supports Home, Search and Subreddit"):
         browser(home_replay(), workflows)
 
 

@@ -68,7 +68,7 @@ Consumers pin a tested complete commit hash; branch names describe the developme
 The [X operational guide](x-operations.md) records supported device/runtime versions, session ownership, recovery rules, and the reproducible compatibility and distribution checks.
 
 Reddit is in progress under `taktik/core/social_media/reddit`, following [the Reddit plan](reddit-plan.md).
-Its pinned build, version guard, capture session and fixtures are in place, and its one workflow is read-only Home browsing; the [Reddit operational guide](reddit-operations.md) states what is supported.
+Its pinned build, version guard, capture session and fixtures are in place, and its workflows are read-only Home, Search and Subreddit browsing; the [Reddit operational guide](reddit-operations.md) states what is supported.
 
 ## X extension
 

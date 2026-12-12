@@ -1,5 +1,5 @@
-"""The one driver of every Reddit device run: the foundation run of milestone 1 and the Home run of
-milestone 2.
+"""The one driver of every Reddit device run: the foundation run of milestone 1, the Home run of
+milestone 2, and the community and search run of milestone 3.
 
 A run owns the phone through one capture session of the pinned build
 (`scripts/lab/reddit_capture.py`) and plays one workflow as named steps. Every step is logged with
@@ -17,6 +17,8 @@ Run from the repository root:
 
     python -m scripts.eval.reddit_validation --config LOCAL.json --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow home --output RUN_FOLDER
+    python -m scripts.eval.reddit_validation --config LOCAL.json --workflow subreddit-search \
+        --community cats --query cats --output RUN_FOLDER
 """
 
 import argparse
@@ -27,6 +29,7 @@ import time
 from contextlib import ExitStack
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 from scripts.eval.device_run import (
     DeviceRun,
@@ -37,6 +40,7 @@ from scripts.eval.device_run import (
 from scripts.lab import reddit_capture
 from scripts.lab.controller_reservations import LocalConfig, check_reservations
 from scripts.lab.pinned_capture import SessionOutcome, cleanup_record
+from taktik.core.shared.browsing import FeedEmpty
 from taktik.core.shared.device.apps import APPS
 from taktik.core.shared.phone_interaction import ForegroundApp, Phone, Status
 from taktik.core.shared.phone_interaction.host import device_details
@@ -48,6 +52,19 @@ REDDIT = APPS["reddit"]
 HOME_POLLS = 40
 POLL_SECONDS = 1.5
 ADVANCES = 12
+# A quoted made-up word: Reddit's search corrects a bare one into results.
+EMPTY_QUERY = '"xqzvjkwpfhqzbt"'
+
+
+class Targets(NamedTuple):
+    """What the community and search run browses."""
+
+    community: str = "cats"
+    query: str = "cats"
+    empty_query: str = EMPTY_QUERY
+
+
+TARGETS = Targets()
 
 
 class AdbHost:
@@ -67,11 +84,14 @@ class AdbHost:
 class RedditRun(DeviceRun):
     """The steps of one workflow on an open capture session."""
 
-    def __init__(self, capture, steps, *, account=None, advances=ADVANCES):
+    def __init__(
+        self, capture, steps, *, account=None, advances=ADVANCES, targets=TARGETS
+    ):
         super().__init__(capture.phone, capture.output, steps)
         self.capture = capture
         self.account = account
         self.advances = advances
+        self.targets = targets
 
 
 def select_keyboard(run):
@@ -173,8 +193,60 @@ def recovered(reddit):
     return logged_post(reddit.observe())
 
 
-WORKFLOWS = {"foundation": foundation, "home": home}
-NEEDS_ACCOUNT = {"home"}
+def subreddit_search(run):
+    """Browse a community, then a search, read-only; recover the search after leaving Reddit, find
+    a search empty, and end on Home, each feed reached by a transition."""
+    reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
+    targets = run.targets
+    select_keyboard(run)
+    run.step("start", lambda: started(reddit, run.account, targets.community))
+    browse(run, reddit, "advance")
+    run.step("search", lambda: transitioned(reddit, "search", targets.query))
+    browse(run, reddit, "search-advance")
+    run.step(
+        "leave",
+        lambda: send_reddit_away(run.phone, "home", None, "the Home key"),
+    )
+    run.step("recover", lambda: recovered(reddit))
+    run.step("empty-search", lambda: found_nothing(reddit, targets.empty_query))
+    run.step("home", lambda: transitioned(reddit, "home"))
+
+
+def browse(run, reddit, name):
+    for number in range(1, run.advances + 1):
+        run.step(f"{name}-{number}", lambda: advanced(reddit))
+
+
+def started(reddit, account, community):
+    reddit.start(account, "subreddit", community)
+    return logged_post(reddit.observe())
+
+
+def transitioned(reddit, workflow, target=""):
+    reddit.transition(workflow, target)
+    return logged_post(reddit.observe())
+
+
+def found_nothing(reddit, query):
+    """A search that finds nothing has no post to observe and none to advance to."""
+    reddit.transition("search", query)
+    return {"observe": empty(reddit.observe), "advance": empty(reddit.advance)}
+
+
+def empty(operation):
+    try:
+        operation()
+    except FeedEmpty:
+        return "empty"
+    expect(False, "The search showed a post where it should have found nothing.")
+
+
+WORKFLOWS = {
+    "foundation": foundation,
+    "home": home,
+    "subreddit-search": subreddit_search,
+}
+NEEDS_ACCOUNT = {"home", "subreddit-search"}
 
 
 def locks_released(config):
@@ -194,7 +266,15 @@ def locks_released(config):
 
 
 def play_session(
-    config, workflow, output, outcome, *, seconds, connect, advances=ADVANCES
+    config,
+    workflow,
+    output,
+    outcome,
+    *,
+    seconds,
+    connect,
+    advances=ADVANCES,
+    targets=TARGETS,
 ):
     """The logged steps, and the error that ended the run, if any."""
     steps = []
@@ -211,7 +291,13 @@ def play_session(
             outcome=outcome,
         ) as capture:
             workflow(
-                RedditRun(capture, steps, account=config.account, advances=advances)
+                RedditRun(
+                    capture,
+                    steps,
+                    account=config.account,
+                    advances=advances,
+                    targets=targets,
+                )
             )
     # KeyboardInterrupt also covers SESSION_ENDED, a cancelled or expired session.
     except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - the log names it
@@ -239,6 +325,7 @@ def validate(
     host=None,
     connect=Phone.connect,
     advances=ADVANCES,
+    targets=TARGETS,
 ):
     output = Path(output)
     if output.exists():
@@ -259,6 +346,7 @@ def validate(
             seconds=seconds,
             connect=connect,
             advances=advances,
+            targets=targets,
         )
     checks = session_checks(config, host, keyboard_before, outcome.cleanup)
     passed = failure is None and all(checks.values())
@@ -289,6 +377,9 @@ def main():
     )
     parser.add_argument("--seconds", type=int, default=300)
     parser.add_argument("--advances", type=int, default=ADVANCES)
+    parser.add_argument("--community", default=TARGETS.community)
+    parser.add_argument("--query", default=TARGETS.query)
+    parser.add_argument("--empty-query", default=TARGETS.empty_query)
     args = parser.parse_args()
     record = validate(
         LocalConfig.load(args.config),
@@ -296,6 +387,7 @@ def main():
         args.output,
         seconds=args.seconds,
         advances=args.advances,
+        targets=Targets(args.community, args.query, args.empty_query),
     )
     for step in record["steps"]:
         print(step["status"], step["step"])

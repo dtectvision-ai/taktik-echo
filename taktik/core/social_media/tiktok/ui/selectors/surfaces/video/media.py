@@ -3,7 +3,11 @@
 from dataclasses import dataclass, field
 from typing import List
 
-from taktik.core.social_media.tiktok.ui.selectors.surfaces.video._shared import resource_ids, resource_ids_with
+from taktik.core.social_media.tiktok.ui.selectors.surfaces.video._shared import (
+    resource_id_step,
+    resource_ids,
+    resource_ids_with,
+)
 from taktik.core.social_media.tiktok.ui.selectors.locales import L
 
 
@@ -23,9 +27,26 @@ class VideoMediaSelectors:
     caption_toggle: List[str] = field(default_factory=lambda: [*resource_ids("tv_toggle")])
 
     @property
+    def caption_collapse_labels(self) -> List[str]:
+        """What the caption toggle reads once the caption is expanded."""
+        return L("video_media.caption_collapse_labels")
+
+    @property
     def caption_collapse(self) -> List[str]:
-        labels = L("video_media.caption_collapse_labels")
+        labels = self.caption_collapse_labels
         return [f'{toggle}[@text="{label}"]' for toggle in self.caption_toggle for label in labels]
+
+    #: The caption's title line, searched within the caption's container: relative on purpose.
+    caption_title: List[str] = field(default_factory=lambda: [f".//{resource_id_step('title')}"])
+
+    #: A photo post's pager, its image within that pager, and its slide controls, for the two
+    #: layouts seen: `r__` / `wu8` / `r9k` and `r_y` / `wv8` / `r_j`.
+    photo_pager: List[str] = field(default_factory=lambda: [*resource_ids("r__", "r_y")])
+    photo_image: List[str] = field(default_factory=lambda: [
+        f"//{resource_id_step('r__')}//{resource_id_step('wu8')}",
+        f"//{resource_id_step('r_y')}//{resource_id_step('wv8')}",
+    ])
+    photo_controls: List[str] = field(default_factory=lambda: [*resource_ids("r9k", "r_j")])
 
     #: The expanded photo caption sheet: its author, its description and its title.
     photo_caption_sheet: List[str] = field(default_factory=lambda: [*resource_ids("snd")])

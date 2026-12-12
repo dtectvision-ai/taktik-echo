@@ -7,10 +7,23 @@ import time
 import pytest
 from unit.scripts.lab.test_controller_reservations import controller
 from unit.social_media.reddit.home import ACCOUNT, home_replay
-from unit.social_media.reddit.replay import LAUNCHER, MANIFEST, Replay, xml
+from unit.social_media.reddit.replay import (
+    LAUNCHER,
+    MANIFEST,
+    Replay,
+    route_keyboard,
+    xml,
+)
+from unit.social_media.reddit.search import (
+    COMMUNITY,
+    EMPTY_QUERY,
+    QUERY,
+    search_replay,
+)
 
 from scripts.eval import reddit_validation
 from scripts.eval.reddit_validation import (
+    Targets,
     locks_released,
     select_keyboard,
     validate,
@@ -320,3 +333,85 @@ def test_a_start_on_another_account_fails_the_run_and_nothing_more_runs(tmp_path
     assert outcomes(record) == {"start": "failed"}
     assert replay.taps == ["You"]
     assert record["cleanup"] and record["locks_released"]
+
+
+SUBREDDIT_SEARCH = [
+    "keyboard",
+    "start",
+    "advance-1",
+    "advance-2",
+    "search",
+    "search-advance-1",
+    "search-advance-2",
+    "leave",
+    "recover",
+    "empty-search",
+    "home",
+]
+
+
+def subreddit_search_run(tmp_path, monkeypatch, replay=None, *, empty=EMPTY_QUERY):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or search_replay(),
+        tmp_path,
+        workflow="subreddit-search",
+        config=config,
+        advances=2,
+        targets=Targets(COMMUNITY, QUERY, empty),
+    )
+
+
+def test_the_subreddit_search_run_browses_a_community_then_searches(
+    tmp_path, monkeypatch
+):
+    replay = search_replay()
+    record, _ = subreddit_search_run(tmp_path, monkeypatch, replay)
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(SUBREDDIT_SEARCH, "passed")
+    assert replay.taps.count(f"r/{COMMUNITY}") == 1
+    assert replay.taps.count("Send") == 3
+    # The Home key of the leave step, then the one of the session's cleanup.
+    assert replay.keys == ["home", "home"]
+
+
+def test_the_subreddit_search_run_logs_each_post_and_the_empty_search(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    community = [steps[name]["post"] for name in ("start", "advance-1", "advance-2")]
+    search = [
+        steps[name]["post"]
+        for name in ("search", "search-advance-1", "search-advance-2")
+    ]
+    assert len(set(community)) == 3 and len(set(search)) == 3
+    assert steps["recover"]["post"] in search
+    assert (
+        steps["empty-search"]["observe"] == steps["empty-search"]["advance"] == "empty"
+    )
+    assert steps["leave"]["foreground"] == LAUNCHER
+
+
+def test_the_subreddit_search_log_names_no_account_target_or_post_text(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
+    assert QUERY not in log and "dofobegabifidu" not in log
+
+
+def test_a_search_that_shows_posts_where_none_were_expected_fails_the_run(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch, empty=QUERY)
+
+    assert outcomes(record)["empty-search"] == "failed"
+    assert "should have found nothing" in record["failure"]
+    assert "home" not in outcomes(record)

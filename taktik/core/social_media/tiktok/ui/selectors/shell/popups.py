@@ -5,6 +5,7 @@ from typing import List
 
 from taktik.core.shared.ui.selectors.system.permission_prompt import (
     PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
 )
 from taktik.core.social_media.tiktok.ui.selectors.locales import L
 
@@ -236,8 +237,10 @@ class PopupSelectors:
     ])
     
     # === Android System Popups ===
+    # Google Play's update sheet is declined here too, by its X: never its update button.
     _system_deny_button_base: List[str] = field(default_factory=lambda: [
         *PERMISSION_PROMPT_SELECTORS.deny,
+        *PLAY_UPDATE_PROMPT_SELECTORS.dismiss,
         "//*[@text=\"DON'T ALLOW\"][@clickable=\"true\"]",
         '//*[@text="NO"][@clickable="true"]',
     ])
@@ -284,6 +287,22 @@ class PopupSelectors:
     system_dialog: List[str] = field(default_factory=lambda: [
         '//*[@package="android"][@resource-id="android:id/parentPanel"]',
     ])
+
+    # === The For You appropriateness survey ("Is this video appropriate for TikTok?") ===
+    # A Compose panel of TikTok's own; each answer is a button whose only text is its label.
+    survey_panels: List[str] = field(default_factory=lambda: [
+        '//*[@package="com.zhiliaoapp.musically"]'
+        '[@class="androidx.compose.ui.platform.ComposeView"'
+        " or self::androidx.compose.ui.platform.ComposeView]/*",
+    ])
+
+    @staticmethod
+    def survey_answer(label: str) -> str:
+        """The enabled answer button `label`, searched within one survey panel."""
+        return (
+            f'.//*[@text="{label}"]'
+            '/parent::*[@package="com.zhiliaoapp.musically"][@clickable="true"]'
+        )
 
     # === Video options bottom sheet (longpress menu: Download, Report, Speed...) ===
     # resource-id f0u / content-desc="Bottom sheet"

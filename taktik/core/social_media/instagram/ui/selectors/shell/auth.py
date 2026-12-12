@@ -1,7 +1,10 @@
 from typing import Dict, List, Optional, Any, Union
 from dataclasses import dataclass, field
 
-from taktik.core.shared.ui.selectors.system.permission_prompt import PERMISSION_PROMPT_SELECTORS
+from taktik.core.shared.ui.selectors.system.permission_prompt import (
+    PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.locales import L
 
 @dataclass
@@ -234,6 +237,14 @@ class AuthSelectors:
         '//android.widget.Button[@text="REFUSER"]',
         '//android.widget.Button[@text="DENY"]'
     ])
+
+    # === Google Play's update sheet over Instagram: closed by its X, never updated ===
+    play_update_sheet: List[str] = field(
+        default_factory=lambda: list(PLAY_UPDATE_PROMPT_SELECTORS.prompt)
+    )
+    play_update_close: List[str] = field(
+        default_factory=lambda: list(PLAY_UPDATE_PROMPT_SELECTORS.dismiss)
+    )
     
     # =========================================================
     # === ÉCRAN D'ACCUEIL (non connecté) ===

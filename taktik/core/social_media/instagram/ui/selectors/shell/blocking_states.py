@@ -1,7 +1,10 @@
 from typing import Dict, List, Optional, Any, Union
 from dataclasses import dataclass, field
 
-from taktik.core.shared.ui.selectors.system.permission_prompt import PERMISSION_PROMPT_SELECTORS
+from taktik.core.shared.ui.selectors.system.permission_prompt import (
+    PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.locales import L, L_all
 
 @dataclass
@@ -162,6 +165,10 @@ class ProblematicPageSelectors:
             # lowercased, counted as two indicators (« Autoriser », « AUTORISER »).
             'system_xpaths': PERMISSION_PROMPT_SELECTORS.prompt,
             'close_methods': ['answer_permission_prompt']
+        },
+        'google_play_update_sheet': {
+            'system_xpaths': PLAY_UPDATE_PROMPT_SELECTORS.prompt,
+            'close_methods': ['close_play_update']
         },
         'meta_ad_consent': {
             'indicators': ['free of charge with ads', 'gratuitement avec des publicités',

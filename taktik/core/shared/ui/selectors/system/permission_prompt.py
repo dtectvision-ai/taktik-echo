@@ -1,7 +1,8 @@
-"""Android's runtime-permission prompt ("Allow <app> to take pictures and record video?").
+"""Android's runtime-permission prompt ("Allow <app> to take pictures and record video?"), and
+Google Play's update sheet, the other system window that covers the app being browsed.
 
-Drawn by Android's permission controller, not by the app that asks. Matched by ids only: they
-come from the framework and do not change with the phone language.
+The prompt is drawn by Android's permission controller, not by the app that asks. Matched by ids
+only: they come from the framework and do not change with the phone language.
 
 Dumps: Pixel 3a, Android 12 in French, over Instagram 410.0.0.53.71 (the story camera asks for
 the camera, then the microphone). The window's package is `com.google.android.permissioncontroller`
@@ -74,11 +75,47 @@ class PermissionPromptSelectors:
 
 PERMISSION_PROMPT_SELECTORS = PermissionPromptSelectors()
 
+PLAY_STORE_PACKAGE = "com.android.vending"
+
+
+@dataclass(frozen=True)
+class PlayUpdatePromptSelectors:
+    """Google Play's "Update from Google Play available" sheet, drawn over the app it asks to update.
+
+    Not a permission prompt: Play opens it (`PlayCoreAcquisitionActivity`) when the app being
+    browsed asks Play for its update. Dump: Galaxy A06, Android 16 in English, Play 54.8.12, over X
+    on its cold start. Play obfuscates every id of the sheet but `button_group`, its button row.
+    """
+
+    # The sheet, by its button row.
+    prompt: tuple[str, ...] = (
+        f'//*[@package="{PLAY_STORE_PACKAGE}"][@resource-id="{PLAY_STORE_PACKAGE}:id/button_group"]',
+    )
+    # The close (X) at the top right, the only answer the bot gives: never "Update from Play".
+    # By its description, then, in any language, as the sheet's first clickable image: the X comes
+    # before the "What's new" chevron in the dump.
+    dismiss: tuple[str, ...] = (
+        f'//*[@package="{PLAY_STORE_PACKAGE}"][@clickable="true"]'
+        '[@content-desc="Dismiss update dialog"]',
+        f'(//*[@resource-id="{PLAY_STORE_PACKAGE}:id/button_group"]'
+        f'/preceding::*[@package="{PLAY_STORE_PACKAGE}"][@clickable="true"]'
+        '[self::android.widget.ImageView or @class="android.widget.ImageView"])[1]',
+    )
+
+    def all_xpaths(self) -> tuple[str, ...]:
+        return self.prompt + self.dismiss
+
+
+PLAY_UPDATE_PROMPT_SELECTORS = PlayUpdatePromptSelectors()
+
 __all__ = [
     "CONTROLLER_PACKAGES",
     "INSTALLER_PACKAGES",
     "PERMISSION_PROMPT_SELECTORS",
+    "PLAY_STORE_PACKAGE",
+    "PLAY_UPDATE_PROMPT_SELECTORS",
     "PROMPT_PACKAGES",
     "PermissionPromptSelectors",
+    "PlayUpdatePromptSelectors",
     "system_id_xpath",
 ]

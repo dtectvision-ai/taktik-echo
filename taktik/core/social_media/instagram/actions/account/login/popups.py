@@ -1,10 +1,26 @@
 """Post-login popup handling — save info, notifications, contacts, location."""
 
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from taktik.core.social_media.instagram.ui.selectors.shell.auth import AuthSelectors
+from taktik.core.social_media.instagram.ui.selectors.shell.popups import PopupSelectors
+
+if TYPE_CHECKING:
+    from loguru import Logger
 
 
 class LoginPopupsMixin:
     """Mixin: post-login popup handling (save info, notifications, contacts, location)."""
+
+    # Provided by the InstagramLogin host; annotations only, so the host's methods still win.
+    logger: "Logger"
+    auth_selectors: AuthSelectors
+    popup_selectors: PopupSelectors
+    _element_exists: Callable[[list], bool]
+    _click_first_match: Callable[[list, str], bool]
+    _handle_popup: Callable[[list, list, str, str], bool]
 
     def _dismiss_google_autofill_popup(self) -> bool:
         """
@@ -64,6 +80,12 @@ class LoginPopupsMixin:
 
         # System save-password dialog
         self._dismiss_google_save_password_popup()
+
+        self._handle_popup(
+            self.auth_selectors.play_update_sheet,
+            self.auth_selectors.play_update_close,
+            "Google Play Update", "Close (X)"
+        )
 
         # Popup Instagram "Save Your Login Info?"
         if self._element_exists(self.auth_selectors.save_login_info_popup):

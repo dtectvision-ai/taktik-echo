@@ -5,13 +5,21 @@ import re
 HOME = "Home"
 YOU = "You"
 FOR_YOU = "For You"
+SEARCH = "Search Reddit"
+BACK = "Back"
+SEND = "Send"
+POSTS_TAB = "Posts"
 ACCOUNT_PREFIX = "u/"
+COMMUNITY_PREFIX = "r/"
+# Reddit draws an invisible byte order mark after `r/` in the community header and toolbar.
+INVISIBLE = "\ufeff"
 
-# A post's visible text is merged into one content description, in this order. The title and the
-# body are separated by a plain ", " that the title or the body may also hold, so they are split
-# by the post reader, not here.
+# A post's visible text is merged into one content description, in this order. `From` names the
+# community on Home and the author in a community's own feed, where a moderator is marked. The
+# title and the body are separated by a plain ", " that the title or the body may also hold, so
+# they are split by the post reader, not here.
 POST_DESCRIPTION = re.compile(
-    r"From (?P<community>[^,]+), Posted (?P<age>[^,]+), "
+    r"From (?P<origin>[^,]+)(?:, a mod)?, Posted (?P<age>[^,]+), "
     r"(?P<translated>Translations available, )?"
     r"(?P<text>.*?)"
     r"(?:, (?P<media>Video|Image gallery))?"
@@ -20,3 +28,15 @@ POST_DESCRIPTION = re.compile(
     re.DOTALL,
 )
 DESCRIBED_MEDIA = {"Video": "video", "Image gallery": "album"}
+# Between the title and the body when the post has a flair, which then splits them for certain.
+FLAIR = ", Flair: "
+
+# A search result card: its title, its community and its age, then its counts, which a card cut
+# by the bottom of the screen may lack in part.
+SEARCH_RESULT = re.compile(
+    r"(?P<title>.*), Posted in r/(?P<community>\S+) (?P<age>[^,]+)(?P<counts>, .*)?",
+    re.DOTALL,
+)
+SEARCH_COUNTS = re.compile(
+    r", (?P<score_label>(?P<score>[\d,]+) upvotes?) • (?P<comments>[\d,]+) comments?"
+)

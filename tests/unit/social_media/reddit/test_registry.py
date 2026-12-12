@@ -1,4 +1,4 @@
-"""Reddit is registered with what milestone 2 supports, and observations can carry its fields."""
+"""Reddit is registered with what milestone 3 supports, and observations can carry its fields."""
 
 from dataclasses import fields
 
@@ -12,8 +12,8 @@ from taktik.core.social_media.reddit.services.browsing import Reddit, RedditBrow
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
 
-def test_reddit_offers_the_home_workflow_only():
-    assert PLATFORM_WORKFLOWS["reddit"] == ["home"]
+def test_reddit_offers_the_home_search_and_subreddit_workflows():
+    assert PLATFORM_WORKFLOWS["reddit"] == ["home", "search", "subreddit"]
 
 
 def test_reddit_offers_only_the_actions_that_send_no_input():

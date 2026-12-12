@@ -129,7 +129,6 @@
   "taktik/core/social_media/instagram/actions/__init__.py": 2,
   "taktik/core/social_media/instagram/actions/account/login/__init__.py": 1,
   "taktik/core/social_media/instagram/actions/account/login/credentials.py": 72,
-  "taktik/core/social_media/instagram/actions/account/login/popups.py": 58,
   "taktik/core/social_media/instagram/actions/account/login/result_detection.py": 19,
   "taktik/core/social_media/instagram/actions/account/login/screen_detection.py": 2,
   "taktik/core/social_media/instagram/actions/account/session/session_manager.py": 2,

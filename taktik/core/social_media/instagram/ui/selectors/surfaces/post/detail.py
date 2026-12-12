@@ -559,4 +559,84 @@ class PostSelectors:
     def send_post_button_selectors(self) -> List[str]:
         return L("post.send_post_button_selectors")
 
+    # === Verified browsing (`ui/posts.py`, `services/browsing`) ===
+    # Exact ids only, without the worded fallbacks of the lists above: the browser acts on a
+    # control only when one node answers.
+    like_toggle: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/row_feed_button_like"]',
+        '//*[@resource-id="com.instagram.android:id/like_button"]',
+    ])
+    save_toggle: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/row_feed_button_save"]',
+        '//*[@resource-id="com.instagram.android:id/save_button"]',
+    ])
+    author_follow_button: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/inline_follow_button"]',
+        '//*[@resource-id="com.instagram.android:id/row_feed_profile_header_follow_button"]',
+    ])
+    #: The sheet a reel's caption expands into, and the one a save opens.
+    bottom_sheet: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/layout_container_bottom_sheet"]',
+    ])
+    _menu_sheet_container: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/bottom_sheet_container"]',
+    ])
+
+    @property
+    def menu_sheet(self) -> List[str]:
+        """The post's menu, once its "more" control is tapped."""
+        return self.bottom_sheet + self._menu_sheet_container
+
+    @staticmethod
+    def menu_row(label: str) -> str:
+        """The row of an open post menu that reads `label`, as its text or its description."""
+        return f'.//*[@text="{label}" or @content-desc="{label}"]'
+
+    #: A reel's caption where `reel_caption_selectors` finds none.
+    reel_caption_fallback_selectors: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/media_viewer_caption_text_view"]',
+        '//*[@resource-id="com.instagram.android:id/clips_caption"]',
+    ])
+    #: The word between the author and the caption in a reel's expanded caption: "<author> said <caption>".
+    reel_caption_speech_verbs: List[str] = field(default_factory=lambda: ["said", "a dit"])
+
+    def reel_sheet_caption_selectors(self, username: str) -> List[str]:
+        """The caption of `username` in a reel's expanded caption sheet."""
+        starts = " or ".join(
+            f'starts-with(@content-desc, "{username} {verb} ")' for verb in self.reel_caption_speech_verbs
+        )
+        return [f"{sheet}//*[{starts}]" for sheet in self.bottom_sheet]
+
+    _reel_caption_component: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/clips_caption_component"]',
+    ])
+
+    @property
+    def reel_date_containers(self) -> List[str]:
+        """Where a reel writes its date: its expanded caption sheet, or its caption."""
+        return self.bottom_sheet + self._reel_caption_component
+
+    #: The post's media, whose description carries the like count when the post shows one.
+    media_like_label: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/row_feed_photo_imageview"]'
+        ' | //*[@resource-id="com.instagram.android:id/carousel_image"]',
+    ])
+    #: The feed's "<n> likes" line, read after `like_count_selectors`.
+    like_count_line: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/row_feed_textview_likes"]',
+    ])
+    #: Every text view, whether the dump names its class as the tag or as an attribute.
+    text_views: List[str] = field(default_factory=lambda: [
+        '//*[self::android.widget.TextView or @class="android.widget.TextView"]',
+    ])
+    #: Every caption layout of the feed, by tag or by class attribute alike.
+    caption_layouts: List[str] = field(default_factory=lambda: [
+        "//*[self::com.instagram.ui.widget.textview.IgTextLayoutView"
+        ' or @class="com.instagram.ui.widget.textview.IgTextLayoutView"]',
+    ])
+    #: The feed's list, whose bottom edge ends a scrolled post.
+    feed_list: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="android:id/list"]',
+    ])
+
 POST_SELECTORS = PostSelectors()
