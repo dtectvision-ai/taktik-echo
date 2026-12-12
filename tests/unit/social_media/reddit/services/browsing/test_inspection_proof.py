@@ -13,8 +13,10 @@ from taktik.core.shared.browsing import ActionResult
 from taktik.core.social_media.reddit.services.browsing import inspection, links
 
 
-def spy_components(flow, replay, reddit):
-    """The components an inspection crosses, from the browser down to the app."""
+def spy_components(flow, replay, reddit, *, reads=False):
+    """The components an inspection crosses, from the browser down to the app. The phone's reads
+    are recorded only with `reads`, for the flows whose proof is what they read: the frames'
+    screenshots and the clipboard."""
     flow.spy(
         reddit,
         "RedditBrowser",
@@ -35,17 +37,32 @@ def spy_components(flow, replay, reddit):
         "inspect_media",
         "copy_link",
     )
-    # The navigator calls the inspection by its module, so the spies go there.
+    # The navigator calls each visit by its module, so the spies go there.
     flow.spy(
         inspection,
         "Inspection visit",
-        "open_detail",
-        "open_viewer",
-        "leave",
+        "read_more",
+        "inspect_thread",
+        "visit_profile",
+        "inspect_media",
     )
-    flow.spy(links, "Copied link", "copied_link")
-    flow.spy(replay.phone, "Phone", "tap", "gesture", "command", "read")
-    flow.spy(replay, "Reddit app (fake)", "click", "swipe_points", "press")
+    flow.spy(links, "Copied link", "copy_link")
+    flow.spy(
+        replay.phone,
+        "Phone",
+        "tap",
+        "gesture",
+        "command",
+        *(("read",) if reads else ()),
+    )
+    flow.spy(
+        replay,
+        "Reddit app (fake)",
+        "click",
+        "swipe_points",
+        "press",
+        *(("screenshot",) if reads else ()),
+    )
 
 
 def test_read_more_reads_the_whole_body_in_the_post_detail(proof_flow):
@@ -124,7 +141,7 @@ def test_inspect_captures_frames_of_a_video_in_the_viewer(proof_flow):
     replay, reddit = on_home(media_replay())
     reddit.advance()
     observation = reddit.observe()
-    spy_components(flow, replay, reddit)
+    spy_components(flow, replay, reddit, reads=True)
 
     report = reddit.inspect(observation, frame_count=3, interval=0.5)
 
@@ -143,7 +160,7 @@ def test_copy_link_gives_the_fresh_share_link_of_the_post(proof_flow):
     flow = proof_flow("reddit-copy-link", actor="Platform code")
     replay, reddit = in_community()
     observation = reddit.observe()
-    spy_components(flow, replay, reddit)
+    spy_components(flow, replay, reddit, reads=True)
 
     link = reddit.copy_link(observation)
 
