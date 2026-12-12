@@ -21,7 +21,7 @@ Run from the repository root:
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow subreddit-search \
         --community cats --query cats --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow inspection \
-        --community cats --output RUN_FOLDER
+        --community cats --query cats --output RUN_FOLDER
 """
 
 import argparse
@@ -61,6 +61,7 @@ REPORTS = {
     "read-more": "text_inspection",
     "thread": "thread_inspection",
     "profile": "profile_inspection",
+    "search-read-more": "text_inspection",
 }
 VIDEO_FRAMES = 3
 FRAME_SECONDS = 1.0
@@ -254,10 +255,12 @@ def empty(operation):
 
 
 def inspection(run):
-    """Inspect a post of a community, then a post with media on Home, read-only: the full body,
-    the comments, the author's profile and the copied link of the first, frames of the media of
-    the second. Each visit must come back to the post it started from."""
-    reddit = RedditBrowser(run.phone, {"home", "subreddit"})
+    """Inspect a post of a community, the first result of a search, then posts with media on
+    Home, read-only: the full body, the comments, the author's profile and the copied link of the
+    community's post, the full body of the result, frames of the first post with media, and frames
+    of the first video within the advances. Each visit must come back to the post it started from.
+    """
+    reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
     select_keyboard(run)
     run.step("start", lambda: started(reddit, run.account, run.targets.community))
     for name, inspect, summary in (
@@ -267,8 +270,11 @@ def inspection(run):
         ("copy-link", reddit.copy_link, link_summary),
     ):
         run.step(name, partial(inspected, run, name, reddit, inspect, summary))
+    run.step("search", lambda: transitioned(reddit, "search", run.targets.query))
+    run.step("search-read-more", lambda: result_read(run, reddit))
     run.step("home", lambda: transitioned(reddit, "home"))
     run.step("media", lambda: media_inspected(run, reddit))
+    run.step("video", lambda: video_inspected(run, reddit))
 
 
 def inspected(run, name, reddit, inspect, summary):
@@ -341,27 +347,69 @@ def link_summary(link, observation):
     return {"link": "comments" if link.native_post_id else "share"}
 
 
+def result_read(run, reddit):
+    """The full body of the search's first result; a result that opens the media viewer instead
+    of its detail is refused, and must come back to the result too."""
+    try:
+        report = inspected(
+            run, "search-read-more", reddit, reddit.read_more, read_summary
+        )
+    except visits.Refusal as refusal:
+        expect(
+            refusal.returned == "same_post",
+            f"search-read-more came back to {refusal.returned}.",
+        )
+        return {**logged_post(reddit.observe()), "refused": str(refusal)}
+    return {**report, "refused": None}
+
+
 def media_inspected(run, reddit):
     """Advance to a post with media within the run's advances, then capture its frames."""
+    observation, advances = advanced_to(run, reddit, MEDIA)
+    expect(observation is not None, f"No post with media in {advances} advances.")
+    return {**framed(run, reddit, observation, "media"), "advances": advances}
+
+
+def video_inspected(run, reddit):
+    """Advance to a video post within the run's advances, its search budget, then capture its
+    frames; a run that finds none records the video as not encountered."""
+    observation, advances = advanced_to(run, reddit, {"video"})
+    if observation is None:
+        return {"encountered": False, "advances": advances}
+    return {
+        **framed(run, reddit, observation, "video"),
+        "advances": advances,
+        "encountered": True,
+    }
+
+
+def advanced_to(run, reddit, media_types):
+    """The first post with one of `media_types` from the selected one on, within the run's
+    advances, or None; and the advances made."""
     observation = reddit.observe()
     advances = 0
-    while observation.media_type not in MEDIA:
-        expect(advances < run.advances, f"No post with media in {advances} advances.")
+    while observation.media_type not in media_types:
+        if advances == run.advances:
+            return None, advances
         reddit.advance()
         observation = reddit.observe()
         advances += 1
-    with visit_snapshots(run, "media"):
+    return observation, advances
+
+
+def framed(run, reddit, observation, name):
+    """Frames of the post's media, saved next to the log; the visit must come back to the post."""
+    with visit_snapshots(run, name):
         report = reddit.inspect(
             observation, frame_count=VIDEO_FRAMES, interval=FRAME_SECONDS
         )
     expect(
-        report["returned"] == "same_post", f"media came back to {report['returned']}."
+        report["returned"] == "same_post", f"{name} came back to {report['returned']}."
     )
     for number, frame in enumerate(report["frames"], start=1):
-        (run.output / f"media-frame-{number}.jpg").write_bytes(frame)
+        (run.output / f"{name}-frame-{number}.jpg").write_bytes(frame)
     return {
         **logged_post(observation),
-        "advances": advances,
         "viewer_media": report["media_type"],
         "frames": len(reddit.observe().frames),
         "partial": report["partial"],

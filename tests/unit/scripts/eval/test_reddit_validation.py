@@ -8,7 +8,14 @@ import pytest
 from unit.scripts.lab.test_controller_reservations import controller
 from unit.social_media.reddit.home import ACCOUNT, home_replay
 from unit.social_media.reddit.inspection import COMMUNITY as INSPECTED_COMMUNITY
-from unit.social_media.reddit.inspection import community_replay, media_label
+from unit.social_media.reddit.inspection import (
+    SEARCH_DETAIL_ORDER,
+    TEXT_QUERY,
+    chained,
+    community_replay,
+    media_label,
+    title_label,
+)
 from unit.social_media.reddit.replay import (
     LAUNCHER,
     MANIFEST,
@@ -426,22 +433,33 @@ INSPECTION = [
     "thread",
     "profile",
     "copy-link",
+    "search",
+    "search-read-more",
     "home",
     "media",
+    "video",
 ]
 
 
 def inspection_replay():
-    """The community of the inspection scenarios, whose Home returns to the album post."""
+    """The community of the inspection scenarios, the results of `TEXT_QUERY`, and Home on the
+    album post, followed by the video post."""
     replay = community_replay()
+    replay.transitions["search-typed", "Send"] |= {TEXT_QUERY: "search-text"}
+    replay.transitions["search-text", title_label("search-text")] = "detail-from-search"
+    replay.transitions["search-text", "Back"] = "feed-bars"
+    chained(replay, SEARCH_DETAIL_ORDER, "search-text")
     replay.transitions["profile", "Home"] = "home-album"
     replay.transitions["home-album", "Search Reddit"] = "search-entry"
     replay.transitions["home-album", media_label("home-album")] = "viewer-album"
     replay.transitions["viewer-album", "Back"] = "home-album"
+    replay.after_swipe["home-album"] = "home-video"
+    replay.transitions["home-video", media_label("home-video")] = "viewer-video"
+    replay.transitions["viewer-video", "Back"] = "home-video-back"
     return replay
 
 
-def inspection_run(tmp_path, monkeypatch, replay=None):
+def inspection_run(tmp_path, monkeypatch, replay=None, *, advances=2):
     route_keyboard(monkeypatch)
     config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
     return run(
@@ -449,8 +467,8 @@ def inspection_run(tmp_path, monkeypatch, replay=None):
         tmp_path,
         workflow="inspection",
         config=config,
-        advances=2,
-        targets=Targets(INSPECTED_COMMUNITY, QUERY, EMPTY_QUERY),
+        advances=advances,
+        targets=Targets(INSPECTED_COMMUNITY, TEXT_QUERY, EMPTY_QUERY),
     )
 
 
@@ -470,13 +488,40 @@ def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
         "link": "share",
         "retained": True,
     }
+    result = steps["search-read-more"]
+    assert (result["complete"], result["retained"], result["refused"]) == (
+        True,
+        True,
+        None,
+    )
     media = steps["media"]
     assert (media["viewer_media"], media["frames"], media["partial"]) == (
         "image",
         1,
         True,
     )
+    video = steps["video"]
+    assert (video["encountered"], video["viewer_media"], video["frames"]) == (
+        True,
+        "video",
+        3,
+    )
     assert (tmp_path / "run" / "media-frame-1.jpg").is_file()
+    assert (tmp_path / "run" / "video-frame-3.jpg").is_file()
+
+
+def test_a_video_not_found_within_the_advances_is_not_encountered(
+    tmp_path, monkeypatch
+):
+    record, _ = inspection_run(tmp_path, monkeypatch, advances=0)
+
+    assert record["status"] == "passed", record
+    assert record["steps"][-1] == {
+        **record["steps"][-1],
+        "step": "video",
+        "encountered": False,
+        "advances": 0,
+    }
 
 
 def test_each_visited_screen_is_snapshotted_before_the_visit_leaves(
@@ -485,7 +530,15 @@ def test_each_visited_screen_is_snapshotted_before_the_visit_leaves(
     inspection_run(tmp_path, monkeypatch)
 
     names = {path.stem for path in (tmp_path / "run").glob("*.xml")}
-    for step in ("read-more", "thread", "profile", "copy-link", "media"):
+    for step in (
+        "read-more",
+        "thread",
+        "profile",
+        "copy-link",
+        "search-read-more",
+        "media",
+        "video",
+    ):
         assert any(f"{step}-visit" in name for name in names), step
 
 
@@ -506,3 +559,4 @@ def test_the_inspection_log_names_no_account_author_or_post_text(tmp_path, monke
     assert "fixture_account" not in log and "fixture_sub" not in log
     assert "fixture_author" not in log
     assert "Gadodag" not in log and "Bobid" not in log
+    assert TEXT_QUERY not in log
