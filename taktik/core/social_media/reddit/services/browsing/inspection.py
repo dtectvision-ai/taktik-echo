@@ -12,6 +12,7 @@ from functools import partial
 
 from taktik.core.shared.ui.geometry import intersection
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.ui.detail import placed_replies
 from taktik.core.social_media.reddit.ui.labels import BACK
 from taktik.core.social_media.reddit.ui.posts import SEPARATOR
 from taktik.core.social_media.reddit.ui.screen import VISITS
@@ -219,7 +220,8 @@ def read_thread(app, screen, item, *, max_posts, max_scrolls):
         rows = merged(rows, screen.detail.rows, row_key)
     else:
         stopped = "max_posts"
-    entries = [thread_entry(row) for row in rows if row_complete(row)]
+    # One screen may show too few comments to place a row of more replies that another placed.
+    entries = [thread_entry(row) for row in placed_replies(rows) if row_complete(row)]
     return {
         "title": detail.title,
         "comments": within(entries, max_posts),

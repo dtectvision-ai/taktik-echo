@@ -2,8 +2,10 @@
 comments and rows of more replies without expanding them, and never claims the whole thread."""
 
 import pytest
+from lxml import etree
 from unit.social_media.reddit.home import SIZES
 from unit.social_media.reddit.inspection import in_community, on_home, thread_replay
+from unit.social_media.reddit.replay import xml
 
 
 def kinds(report):
@@ -56,6 +58,31 @@ def test_a_comment_longer_than_half_a_screen_is_read_whole():
     assert long["body"].count("\n") == 4
     assert (long["score"], long["age"]) == (97, "2 days ago")
     assert report["partial_comments"] == 0
+
+
+def without_first_rows(name, count):
+    """The detail capture `name` scrolled past its first `count` rows, as a screen that shows
+    comments of one depth only."""
+    root = etree.fromstring(xml(name).encode("utf-8"))
+    column = next(
+        n for n in root.iter("node") if n.get("resource-id") == "feed_lazy_column"
+    )
+    for row in list(column.iterchildren("node"))[:count]:
+        column.remove(row)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_a_row_of_more_replies_keeps_the_depth_an_earlier_screen_placed_it_at():
+    replay = thread_replay()
+    replay.variants["thread-6-scrolled"] = without_first_rows("thread-6", 3)
+    replay.after_swipe["thread-6"] = "thread-6-scrolled"
+    replay.transitions["thread-6-scrolled", "Back"] = "home-thread"
+    _replay, reddit = on_home(replay)
+
+    report = reddit.inspect_thread(reddit.observe(), max_posts=20, max_scrolls=8)
+
+    more = [e["depth"] for e in report["comments"] if e["kind"] == "more_replies"]
+    assert more == [6, 5, 4]
 
 
 def test_the_end_of_what_the_detail_loaded_stops_the_reading():

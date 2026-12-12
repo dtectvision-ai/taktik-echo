@@ -150,7 +150,14 @@ def counts_shown(column):
 
 def thread_rows(column):
     """The comments and the rows of more replies the column draws, in thread order."""
-    rows = [row for node in column.iterchildren("node") if (row := read_row(node))]
+    return placed_replies(
+        [row for node in column.iterchildren("node") if (row := read_row(node))]
+    )
+
+
+def placed_replies(rows):
+    """`rows`, each row of more replies at the depth its indentation lines up with among the
+    comments of `rows`."""
     comments = [row for row in rows if isinstance(row, Comment)]
     return tuple(
         replace(row, depth=indent_depth(row.left, comments))
