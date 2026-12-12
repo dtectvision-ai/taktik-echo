@@ -264,8 +264,8 @@ class Reddit:
     def _leave(self, screen, kinds, keyed=frozenset()):
         """The screen reached from `screen` once it shows none of `kinds`, or after `LEAVE_MOVES`
         Backs. Each Back is the screen's own Back control, or the Back key on the kinds of `keyed`,
-        where it shows none, or where the control left nothing, as a tap does that meets the media
-        viewer's overlays as they hide."""
+        where none shows, or where a tap on the control left nothing, as one does when the media
+        viewer's overlays hide under it."""
         for _ in range(LEAVE_MOVES):
             if screen.kind not in kinds:
                 break

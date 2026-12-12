@@ -381,7 +381,7 @@ def media_inspected(run, reddit):
         run, reddit, MEDIA, observation=reddit.observe()
     )
     expect(observation is not None, f"No post with media in {advances} advances.")
-    return {**framed(run, reddit, observation, "media"), "advances": advances}
+    return {**media_frames(run, reddit, observation, "media"), "advances": advances}
 
 
 def video_inspected(run, reddit):
@@ -391,7 +391,7 @@ def video_inspected(run, reddit):
     if observation is None:
         return {"encountered": False, "advances": advances}
     return {
-        **framed(run, reddit, observation, "video"),
+        **media_frames(run, reddit, observation, "video"),
         "advances": advances,
         "encountered": True,
     }
@@ -410,7 +410,7 @@ def advanced_to(run, reddit, media_types, *, observation=None):
     return observation, advances
 
 
-def framed(run, reddit, observation, name):
+def media_frames(run, reddit, observation, name):
     """Frames of the post's media, saved next to the log; the visit must come back to the post."""
     with visit_snapshots(run, name):
         report = reddit.inspect(
