@@ -1,13 +1,23 @@
-"""What a Reddit hierarchy shows: which screen, its controls, and the items of its Home feed."""
+"""What a Reddit hierarchy shows: which screen, its controls, and the items of its feed."""
 
 from dataclasses import dataclass, field, replace
+from functools import partial
+from typing import Protocol
 
 from lxml import etree
 
 from taktik.core.shared.ui.geometry import bounds, free_regions, intersection
 from taktik.core.social_media.reddit.ui.constants import PACKAGE
-from taktik.core.social_media.reddit.ui.labels import ACCOUNT_PREFIX, YOU
-from taktik.core.social_media.reddit.ui.posts import APP_POST, read_item
+from taktik.core.social_media.reddit.ui.labels import (
+    ACCOUNT_PREFIX,
+    BACK,
+    COMMUNITY_PREFIX,
+    INVISIBLE,
+    SEND,
+    YOU,
+)
+from taktik.core.social_media.reddit.ui.posts import APP_POST, Post, read_item
+from taktik.core.social_media.reddit.ui.results import read_result
 
 # Kinds that browsing leaves with one Back: they cover the feed instead of replacing a tab.
 OVERLAYS = {"community_menu", "media_viewer", "unknown"}
@@ -18,23 +28,68 @@ BOTTOM_BAR = "bottom_nav"
 NAV_BUTTON = "bottom_nav_button"
 NAV_LABEL = "bottom_nav_button_label"
 TABS = ("home_tab_home", "home_tab_following")
+SEARCH_BAR = "main_top_app_bar_search"
+SEARCH_TABS = "search_tabs"
+SEARCH_TAB = "tab_unit"
+SUGGESTION = "typeahead_suggestion_item"
+SUGGESTION_LABEL = "typeahead_suggestion_item_label"
+EMPTY_RESULTS = "adjust_empty_results"
+COMMUNITY_TITLES = ("subreddit_header_title", "subreddit_toolbar_title")
+# Screens of the search and of a community, which browsing leaves through their own Back control.
+SEARCH_SCREENS = {"search_entry", "search_results", "subreddit"}
+# The surface of each screen that shows a feed; until its feed column shows, it is loading.
+SURFACES = {
+    "home_screen_surface": "feed",
+    "search_screen_surface": "search_results",
+    "subreddit_screen_surface": "subreddit",
+}
+FEEDS = set(SURFACES.values())
+
+
+class FeedEntry(Protocol):
+    """An item of a feed column, as `Screen` and the navigator read it: a `FeedItem` of Home or a
+    community, or a `ResultCard` of the search results, each with its own rule of being on
+    screen."""
+
+    kind: str
+    bounds: tuple
+    post: Post | None
+
+    @property
+    def key(self) -> str | None: ...
+
+    @property
+    def description_top(self) -> int | None: ...
+
+    def starts_within(self, top: int, bottom: int) -> bool: ...
+
+    def starts_above(self, top: int, bottom: int) -> bool: ...
 
 
 @dataclass(frozen=True)
 class Screen:
     """`kind` is `feed` (the For You feed), `loading`, `following`, `profile` (the own profile),
-    `inbox`, `community_menu`, `media_viewer` or `unknown`.
+    `inbox`, `community_menu`, `media_viewer`, `search_entry` (the search field and its
+    suggestions), `search_results`, `subreddit` (a community's own feed) or `unknown`.
 
-    `controls` maps the label of each clickable bottom navigation button and Home tab to its
-    bounds. `viewport` is the part of the feed that no bar covers, and `interactive` the bounds of
-    the posts that take their own touches.
+    `controls` maps the label of each clickable control browsing may use to its bounds: the
+    bottom navigation, the Home tabs, the search bar, the search tabs, the suggested communities as
+    `r/<name>`, and the Back and Send controls of the search and community screens.
+    `query` is the text of the search field, `tab` the selected search tab, `community` the
+    community whose feed shows, and `empty` whether the search found nothing.
+    `viewport` is the part of the feed that no bar covers, and `interactive` the bounds of the
+    posts that take their own touches.
     """
 
     kind: str
     size: tuple
     controls: dict = field(default_factory=dict)
     account: str | None = None
-    items: tuple = ()
+    query: str | None = None
+    tab: str | None = None
+    community: str | None = None
+    empty: bool = False
+    items: tuple[FeedEntry, ...] = ()
     viewport: tuple | None = None
     interactive: tuple = ()
 
@@ -92,19 +147,36 @@ def account_name(text):
     return name
 
 
+def community_name(text):
+    """A community name without its `r/` prefix and the invisible mark Reddit may draw after it."""
+    name = text.strip().replace(INVISIBLE, "")
+    if name[: len(COMMUNITY_PREFIX)].casefold() == COMMUNITY_PREFIX:
+        name = name[len(COMMUNITY_PREFIX) :]
+    return name
+
+
 def read_screen(xml, size):
     root = etree.fromstring(xml.encode("utf-8"))
     ids = {node.get("resource-id"): node for node in root.iter("node")}
     kind = screen_kind(root, ids)
-    screen = Screen(kind, tuple(size), controls(root, ids))
+    screen = Screen(kind, tuple(size), controls(root, ids, kind))
     if kind == "profile":
         name = account_name(ids["profile_username_text"].get("text", ""))
         return replace(screen, account=name or None)
-    if kind != "feed":
+    if kind in ("search_entry", "search_results"):
+        screen = replace(
+            screen,
+            query=search_query(root),
+            tab=selected_tab(ids),
+            empty=EMPTY_RESULTS in ids,
+        )
+    if kind == "subreddit":
+        screen = replace(screen, community=shown_community(ids))
+    if kind not in FEEDS:
         return screen
     return replace(
         screen,
-        items=feed_items(ids["feed_lazy_column"]),
+        items=feed_items(ids["feed_lazy_column"], kind, screen.community),
         viewport=viewport(ids, size),
         interactive=tuple(
             bounds(n) for n in root.iter("node") if n.get("resource-id") == APP_POST
@@ -128,8 +200,11 @@ def screen_kind(root, ids):
         following is not None and following.get("selected") == "true"
     ):
         return "following"
-    if "home_screen_surface" in ids:
-        return "feed" if "feed_lazy_column" in ids else "loading"
+    for surface, kind in SURFACES.items():
+        if surface in ids:
+            return kind if "feed_lazy_column" in ids else "loading"
+    if "expanded_search_field" in ids:
+        return "search_entry"
     return "unknown"
 
 
@@ -152,14 +227,72 @@ def shown(node):
     return rect is not None and rect[0] < rect[2] and rect[1] < rect[3]
 
 
-def controls(root, ids):
+def controls(root, ids, kind):
     found = {}
     for button in navigation_buttons(ids):
         add_control(found, button, label_of(button, NAV_LABEL))
-    for tab in (ids.get(name) for name in TABS):
+    for tab in (ids.get(name) for name in (*TABS, SEARCH_BAR)):
         if tab is not None:
             add_control(found, tab, label_of(tab))
+    for tab in search_tabs(ids):
+        add_control(found, tab, label_of(tab))
+    for suggestion in nodes_with_id(root, SUGGESTION):
+        add_control(found, suggestion, label_of(suggestion, SUGGESTION_LABEL))
+    if kind in SEARCH_SCREENS:
+        for control in described_controls(root, (BACK, SEND)):
+            add_control(found, control, described(control))
     return found
+
+
+def search_tabs(ids):
+    bar = ids.get(SEARCH_TABS)
+    return [] if bar is None else nodes_with_id(bar, SEARCH_TAB)
+
+
+def selected_tab(ids):
+    return next(
+        (label_of(tab) for tab in search_tabs(ids) if tab.get("selected") == "true"),
+        None,
+    )
+
+
+def search_query(root):
+    fields = [
+        node
+        for node in root.iter("node")
+        if node.get("package") == PACKAGE
+        and node.get("class") == "android.widget.EditText"
+    ]
+    return fields[0].get("text", "") if len(fields) == 1 else None
+
+
+def shown_community(ids):
+    titles = [ids[name] for name in COMMUNITY_TITLES if name in ids]
+    return community_name(titles[0].get("text", "")) if titles else None
+
+
+def nodes_with_id(scope, resource_id):
+    return [
+        node for node in scope.iter("node") if node.get("resource-id") == resource_id
+    ]
+
+
+def described_controls(root, labels):
+    """The clickable Reddit nodes whose first description or text is one of `labels`."""
+    return [
+        node
+        for node in root.iter("node")
+        if node.get("package") == PACKAGE
+        and node.get("clickable") == "true"
+        and described(node) in labels
+    ]
+
+
+def described(node):
+    for child in node.iter("node"):
+        if label := child.get("text") or child.get("content-desc"):
+            return label
+    return None
 
 
 def navigation_buttons(ids):
@@ -180,10 +313,13 @@ def label_of(node, resource_id=None):
     return None
 
 
-def feed_items(column):
-    return tuple(
-        item for child in column.iterchildren("node") if (item := read_item(child))
+def feed_items(column, kind, community):
+    read = (
+        read_result
+        if kind == "search_results"
+        else partial(read_item, community=community)
     )
+    return tuple(item for child in column.iterchildren("node") if (item := read(child)))
 
 
 def viewport(ids, size):

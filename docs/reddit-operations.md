@@ -5,7 +5,8 @@ The [Reddit plan](reddit-plan.md) is the specification, and the [Reddit checklis
 
 Milestone 1 (foundation) is in place: the pinned build, its version guard, the app catalog entry, the capture script, the device-run driver, the fixtures and their replay.
 Milestone 2 adds read-only browsing of the Home feed: the `home` workflow with the actions `skip` and `watch`.
-Search, Subreddit browsing, inspection and engagement come with milestones 3 to 5.
+Milestone 3 adds read-only browsing of a search and of a community's own feed: the `search` and `subreddit` workflows, and `transition` between the three.
+Inspection and engagement come with milestones 4 and 5.
 
 ## Pinned build
 
@@ -32,8 +33,8 @@ A new session builds a new guard, which checks again from the start.
 ## Home browsing
 
 `RedditBrowser` (`taktik/core/social_media/reddit/services/browsing/browser.py`) is the `PlatformBrowser` named `reddit`, and `Reddit` (`navigation.py`, next to it) is its navigator.
-Its only workflow is `home`, and its only actions are `skip` and `watch`, which send no input: Home is read-only.
-Any other workflow is refused with "Reddit supports Home only.", and any other action is unsupported before the screen is read.
+Its workflows are `home`, `search` and `subreddit`, and its only actions are `skip` and `watch`, which send no input: browsing is read-only.
+Any other workflow is refused with "Reddit supports Home, Search and Subreddit.", and any other action is unsupported before the screen is read.
 
 Use case flow, for one Home session:
 
@@ -53,6 +54,35 @@ Use case flow, for one Home session:
 Any failure ends browsing: observe and advance are refused until `recover()` succeeds.
 A recover before a successful start is refused before any input.
 The checklist lists the rules the reader relies on, under [What the reader relies on](reddit-checklist.md#what-the-reader-relies-on).
+
+## Search and community browsing
+
+`start(account, "search", query)` opens the Posts results of `query`, and `start(account, "subreddit", name)` opens the own feed of the community `name`.
+Both go through the search field of Home, so both need Taktik Keyboard on the phone.
+Each workflow is one feed value in `feeds.py` (Home, a search, a community), which checks its target, recognizes its screen and opens it from For You; the search input that opens the last two is in `search_input.py`.
+
+Use case flow, for one search or community session:
+
+1. Start refuses a target it cannot type before any input.
+   A query is text on one line, without spaces around it.
+   A community name has no `r/` prefix and holds 2 to 21 letters, digits and underscores, the first no underscore.
+   `search_tab` is `"posts"`, the only tab supported; any other is refused.
+2. It leaves an earlier search or community through their own Back controls, never the Back key, after one Back on an overlay that covers them, then verifies the account on the own profile and returns to For You, as a Home start does.
+3. It selects Taktik Keyboard, taps Search Reddit, and types the target into the empty search field without typos.
+4. A search taps Send once the field holds exactly the query, then the Posts tab.
+   A community taps its suggestion `r/<name>`, in whatever case Reddit shows it.
+5. The feed counts as reached only when the search field holds the query on the Posts tab, or when the community title names the community.
+6. `observe()` maps the selected post.
+   A search result shows no author, body or media type, so `username` and `caption` are empty and `caption_type` and `media_type` are `unknown`; `post_context` adds `search_query` and `search_tab`.
+   A community post names its author as `username` and its flair as `post_context["flair"]`.
+   A flair may hold ", " itself, so when more than one ", " follows it and the body is not cut at the preview length, the split is marked `post_context["title_split"] = "ambiguous"`.
+7. `advance()` works as on Home.
+   It passes the community highlights module, promoted posts, the Suggested communities module and the related searches between results.
+   A result that starts exactly at the top edge counts as cut, so a scroll leaves a gap of 2 percent of the screen height above the next item, and above a post it brings into view.
+8. A search that found nothing starts and stays valid, but `observe()` and `advance()` raise `FeedEmpty` without any input.
+9. `transition(workflow, target)` starts the other feed with the account verified again, and does nothing when the workflow, the target and the tab are the ones already open.
+10. `recover()` starts the same workflow and target again, so a search or a community comes back from its top.
+    After a failed transition, that is the feed the transition chose, and observations name it.
 
 ## Captures and fixtures
 
@@ -95,7 +125,7 @@ The local configuration is a JSON file under ignored storage, such as `tests/smo
 
 `LocalConfig` refuses a configuration without a reservation database, so a run never skips the controller check.
 The check reads the controller's `personas` and `jobs` tables read-only, and a driver of any platform passes it to its capture session as `partial(check_reservations, databases=config.reservation_databases)`.
-The `home` workflow also needs the account to verify, as an optional `"account": "<username>"` key of the same file; a home run without it is refused before it connects.
+The `home` and `subreddit-search` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
 The file holds exactly these keys, so the account never comes from the command line or the log.
 
 Run it from the repository root into a new run folder:
@@ -103,11 +133,16 @@ Run it from the repository root into a new run folder:
 ```sh
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --output tests/smoke/reddit-plan/1-foundation/run-05
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow home --advances 12 --output tests/smoke/reddit-plan/2-home/run-06
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
 It logs each observed post by the first 12 hex digits of a hash of its content key, with its media type and the kinds of items passed before it, and the foreground app after the Home key.
 A start on another account fails the run, and nothing more runs.
+
+The community and search run selects Taktik Keyboard first, starts on the community `--community`, advances `--advances` times, transitions to the search `--query` and advances as often, presses the Home key, recovers the search, transitions to `--empty-query` and expects `FeedEmpty` from both observe and advance, and ends with a transition to Home.
+The empty query is a quoted made-up word by default, because Reddit's search corrects a bare one into results.
+The log names neither the community nor the queries.
 
 ## Screen sizes
 

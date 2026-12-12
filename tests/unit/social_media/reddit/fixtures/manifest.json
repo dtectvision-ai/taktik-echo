@@ -164,6 +164,125 @@
       "sha256": "1181f761a39b99769b81d336948548425c4d5d6ff833bd3e2f0b581736f11846",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "search-entry.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/001-search-entry.xml",
+      "source_sha256": "2b978172dbe103644ef51f6ad47d6a23f16d6ec9f16f08b2fbef2e2defe9b610",
+      "sha256": "6fe85de838c82a6a09a2939fc242698e91071b1693f4c9f237ca4107fa30bba1",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-typed.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/002-search-typed.xml",
+      "source_sha256": "16becf3c939b56ede8fdb82a94381bd600a1c0c693fbb5a58893a21ce946d9c5",
+      "sha256": "cbb1d40e04c6d197a3112ec53d9c0a7f543c6fa5a7c70f80faa08f1b9290f13e",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-all.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/003-search-all.xml",
+      "source_sha256": "7c1dacbf3eac86bf7f3a3cb524c1d51333b710365f3782432207db2ddffbf8b3",
+      "sha256": "9a547b47f405b05aa46d0b97722082321ddcd6e911c80c9cb545c9812e46afd5",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-posts.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/004-search-posts.xml",
+      "source_sha256": "0cc9090b7103236ee33a7ff06a4569a8fcacd68c5dd1d769bdf0880e6c842181",
+      "sha256": "a0599221183438121a6e646f563323268faf004e91bfd0c1c25c4b241c4c2a41",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-posts-1.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/005-search-posts-1.xml",
+      "source_sha256": "07c2eb600cc0f553da3c9ccc16c46b3e7a64b64f07a675a20e3a2b82baf43310",
+      "sha256": "64e38c40882a759477743ec308c8361edd8b0d025d96b09adf3745dd89bbe623",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-posts-2.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/006-search-posts-2.xml",
+      "source_sha256": "7a09d7386c97149aabfc64a9b87eba5459b7bf5aefe5d3c68a0214878be5e5b9",
+      "sha256": "635c731daa6cc5ac6c8c7d3486e434d600ef80e456372690719e55af1568cb5f",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-posts-3.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/007-search-posts-3.xml",
+      "source_sha256": "1a0ab7a94b7edd01c60e1239b74e74953c83d05bc02fea39c85efa02a55c7956",
+      "sha256": "9fae52d4fd18c0f6a0bbeb90817fad8adae5e60d299c93a99fb8b29a28f325a8",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-posts-4.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-01/008-search-posts-4.xml",
+      "source_sha256": "f414cf1111fcaf37998af83051a2e1c0db0a15ee6305241f4ba946c8b21096fe",
+      "sha256": "6e29203b78f9b03f89fc97aaaf7976541676b5fde24a0c418c9ea6c5c59aaf66",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-empty-all.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-03/001-empty-all.xml",
+      "source_sha256": "6d5c7b6e62fb23b29d6d176bb875fd15eb5f9b18d638dc622e7876831a3abe96",
+      "sha256": "157ede419149089393415a2e134e2b801b9102633f1c811fd7262833e2fc7b4d",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "search-empty.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-03/002-empty-posts.xml",
+      "source_sha256": "37b221e3d7c57aade109f8f83a0d21cfc8a995b83d29eea55500686496e127f4",
+      "sha256": "471865951b5da08a18e29d5a1b8b14f57174761faadef9fc7a8ed4bba7b204ac",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/001-subreddit.xml",
+      "source_sha256": "0919f5c29b07036b3af7d03ae8ae3f0f2f581587de08c083f6d110db3d2d87bb",
+      "sha256": "33605c80152d9bee9de59a383b122fe4ff0d0372c57af64f0959b85db2944417",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-1.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/002-subreddit-1.xml",
+      "source_sha256": "8cbf7e94e293c56b025499c9cb5d51f980e14a95db7398b12aae1ec019aa148f",
+      "sha256": "c4548f139d6e840d61a6be53704afdcb11a6b8b382a0c070fe6c597f51643445",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-2.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/003-subreddit-2.xml",
+      "source_sha256": "1c3017bb69705678da9baa677a6bd7979b051e74b97c997a4c1d6e3cd1aae583",
+      "sha256": "d92e2d2317882a268bb3531ec18832ab8f1a5e237042f967073ec590c0c0547c",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-3.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/004-subreddit-3.xml",
+      "source_sha256": "5e0da96bee1dd26c956397946418c10778d89e386d68516a5cee265c50a49d4f",
+      "sha256": "71eb352f858baa06a2ff2386f42724ae268060c5ade3c59817760bec9d6018c4",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-4.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/005-subreddit-4.xml",
+      "source_sha256": "a89fd8d8301b3a603944a0cb26c1e4c340ca22e33356fcd42fc0e47ce16fa4bc",
+      "sha256": "3ef9cb395702e3f746b9bcf168a505b9194ecc1226adef02fb1fc357d27ebebc",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-5.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/006-subreddit-5.xml",
+      "source_sha256": "fd71a39730697f09f4e4392b4e2d8296b47b3eb1328bcb635d1d64a55891001f",
+      "sha256": "1c8153e9dea2441e246a24dd0bbb3fa2857cbbbe5d2bc843a00cc54e7f99ba9c",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "subreddit-6.xml": {
+      "source": "tests/smoke/reddit-plan/3-subreddit-search/capture-02/007-subreddit-6.xml",
+      "source_sha256": "cd5cb74062e1f59a5fb705c1488fb772f8f3982054ad189deacf0108a2b46cb2",
+      "sha256": "61439ea8148bfc5a79bf608fea06d738fcf167537789a58ed07085a7271f2680",
+      "synthetic_variant": false,
+      "anonymized": true
     }
   }
 }

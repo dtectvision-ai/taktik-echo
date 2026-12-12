@@ -1,5 +1,5 @@
-"""The items of the Home feed: posts, read from their one merged description, and the items that
-browsing passes by default."""
+"""The items of a Reddit feed, on Home or in a community: posts, read from their one merged
+description, and the items that browsing passes by default."""
 
 import hashlib
 import re
@@ -7,12 +7,19 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from taktik.core.shared.ui.geometry import bounds
-from taktik.core.social_media.reddit.ui.labels import DESCRIBED_MEDIA, POST_DESCRIPTION
+from taktik.core.social_media.reddit.ui.labels import (
+    DESCRIBED_MEDIA,
+    FLAIR,
+    POST_DESCRIPTION,
+)
 
 POST = "post_unit"
 PROMOTED = "promoted_post_unit"
 APP_POST = "post_dev_platform_custom_post"
-COMMUNITIES = "communities_grid"
+# A community feed shows the module's header as an item of its own; Home holds it in the module.
+COMMUNITIES = {"communities_grid", "communities_grid_header"}
+HIGHLIGHTS = "community_highlight_section"
+FLAIR_BOX = "flair_box"
 BODY = "post_preview_text"
 FOOTER = "post_footer"
 MEDIA_NODES = {"post_image_gallery": "album", "post_self_image": "image"}
@@ -25,24 +32,29 @@ SEPARATOR = ", "
 
 @dataclass(frozen=True)
 class Post:
+    """One post as its feed shows it. `author` is empty where the feed does not name it, and a
+    count, a mark or a flair the feed does not show is None.
+
+    `content_known` tells whether the screen shows all the post's feed can show, so that scrolling
+    it further into view reveals nothing more.
+    """
+
     key: str
     community: str
+    author: str
     title: str
     body: str
     caption_type: str
     split_ambiguous: bool
     media_type: str
-    score: int
-    score_label: str
+    score: int | None
+    score_label: str | None
     age: str
-    comment_count: int
-    repost_count: int
-    translation_available: bool
-
-    @property
-    def content_known(self):
-        """Whether enough of the post is drawn to tell its body and its media."""
-        return "unknown" not in (self.caption_type, self.media_type)
+    comment_count: int | None
+    repost_count: int | None
+    translation_available: bool | None
+    flair: str | None
+    content_known: bool
 
 
 class Split(NamedTuple):
@@ -50,11 +62,13 @@ class Split(NamedTuple):
     body: str
     caption_type: str
     ambiguous: bool
+    flair: str | None = None
 
 
 @dataclass(frozen=True)
 class FeedItem:
-    """One item of the feed: `post`, `promoted`, `app_post`, `communities` or `unknown`.
+    """One item of the feed: `post`, `promoted`, `app_post`, `communities`, `highlights` or
+    `unknown`.
 
     A post also holds `description_top`, the top of its merged description, and `header_top`, the
     top of the node drawn after it.
@@ -85,13 +99,17 @@ class FeedItem:
         return self.bounds[1] < top and not self.starts_within(top, bottom)
 
 
-def read_item(node):
-    """The feed item a child of the feed column holds, or None for a spacer without content."""
+def read_item(node, community=None):
+    """The feed item a child of the feed column holds, or None for a spacer without content.
+
+    `community` names the community whose own feed holds the node; its posts' `From` then names
+    their author instead of their community.
+    """
     ids = resource_ids(node)
     kind = passed_kind(ids)
     if kind is None:
         unit = next(n for n in node.iter("node") if n.get("resource-id") == POST)
-        post = read_post(unit, bounds(node))
+        post = read_post(unit, bounds(node), community)
         if post is not None:
             return post
         kind = "unknown"
@@ -104,10 +122,12 @@ def passed_kind(ids):
     """The kind of an item that browsing passes, or None for a post to read."""
     if PROMOTED in ids:
         return "promoted"
-    if COMMUNITIES in ids:
+    if ids & COMMUNITIES:
         return "communities"
     if APP_POST in ids:
         return "app_post"
+    if HIGHLIGHTS in ids:
+        return "highlights"
     return None if POST in ids else "unknown"
 
 
@@ -122,7 +142,7 @@ def resource_ids(node):
     return {n.get("resource-id") for n in node.iter("node")}
 
 
-def read_post(unit, rect):
+def read_post(unit, rect, community):
     children = list(unit.iterchildren("node"))
     described = next((c for c in children if c.get("content-desc")), None)
     if described is None:
@@ -133,7 +153,11 @@ def read_post(unit, rect):
     following = children[children.index(described) + 1 :]
     header_top = bounds(following[0])[1] if following else None
     ids = resource_ids(unit)
-    post = post_of(match, ids, body_evidence(following, ids))
+    if community is None:
+        community, author = match["origin"], ""
+    else:
+        author = match["origin"]
+    post = post_of(match, ids, body_evidence(following, ids), community, author)
     return FeedItem("post", rect, post, bounds(described)[1], header_top)
 
 
@@ -142,33 +166,39 @@ def body_evidence(following, ids):
     the title is something else, `unseen` when nothing below the title is drawn yet."""
     if BODY in ids:
         return "shown"
-    # The nodes after the description are the header, the title, then the body or what follows.
-    return "absent" if len(following) > 2 else "unseen"
+    # The nodes after the description are the header, the title, the flair a post may have, then
+    # the body or what follows.
+    drawn = [node for node in following if node.get("resource-id") != FLAIR_BOX]
+    return "absent" if len(drawn) > 2 else "unseen"
 
 
-def post_of(match, ids, evidence):
+def post_of(match, ids, evidence, community, author):
     text = match["text"]
     split = split_title(text, evidence)
+    media = media_type(match["media"], ids)
     return Post(
-        key=content_key(match["community"], text),
-        community=match["community"],
+        key=content_key(community, author, text),
+        community=community,
+        author=author,
         title=split.title,
         body=split.body,
         caption_type=split.caption_type,
         split_ambiguous=split.ambiguous,
-        media_type=media_type(match["media"], ids),
+        media_type=media,
         score=int(match["score"]),
         score_label=match["score_label"],
         age=match["age"],
         comment_count=int(match["comments"]),
         repost_count=int(match["reposts"] or 0),
         translation_available=bool(match["translated"]),
+        flair=split.flair,
+        content_known="unknown" not in (split.caption_type, media),
     )
 
 
-def content_key(community, text):
+def content_key(community, author, text):
     """The same post keeps its key while its counts and its age change."""
-    digest = hashlib.sha256(f"{community}\n{text}".encode()).hexdigest()
+    digest = hashlib.sha256(f"{community}\n{author}\n{text}".encode()).hexdigest()
     return digest[:32]
 
 
@@ -185,8 +215,11 @@ def media_type(described, ids):
 def split_title(text, evidence):
     """The title and the body of `text`, for the body `evidence` that `body_evidence` gives.
 
-    An unseen body leaves the whole text as the title: the body, if any, is in it.
+    A flair splits the title from what follows for certain. Otherwise an unseen body leaves the whole
+    text as the title: the body, if any, is in it.
     """
+    if FLAIR in text:
+        return flaired_split(text)
     if evidence != "shown":
         return Split(text, "", "full" if evidence == "absent" else "unknown", False)
     cut = cut_body(text)
@@ -200,6 +233,18 @@ def split_title(text, evidence):
     if not separators:
         return Split(text, "", "full", True)
     return Split(*split_at(text, separators[0]), "full", True)
+
+
+def flaired_split(text):
+    """The flair may hold ", " itself, so the flair and the body after it are split for certain
+    only by a body cut at the preview length or by a single separator."""
+    title, rest = text.split(FLAIR, 1)
+    cut = cut_body(rest)
+    if cut is not None:
+        flair, body = cut
+        return Split(title, body, "truncated", False, flair)
+    flair, _, body = rest.partition(SEPARATOR)
+    return Split(title, body, "full", SEPARATOR in body, flair)
 
 
 def cut_body(text):

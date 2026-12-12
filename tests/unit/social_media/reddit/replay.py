@@ -5,16 +5,24 @@ replay answers what the capture phone answered. A test changes `version_name`, `
 `installed` to play another build, sets `screen` to play another capture, and lists in
 `after_swipe` the capture an upward swipe leads to, in `after_reveal` the capture a downward swipe
 leads to, in `transitions` the capture a tap on a labelled control leads to, and in `returns` the
-capture the Back key leads to. A tap or a Back the test did not list fails the test, so no input
-goes unnoticed, and so does a gesture that touches an interactive app post. `variants` holds
-synthetic hierarchies a test plays in place of a named capture. With `size`, every capture is
-replayed rescaled to that screen, geometry only.
+capture the Back key leads to. A transition may also map the typed text to the capture it leads
+to, as Send does. A tap or a Back the test did not list fails the test, so no input goes
+unnoticed, and so does a gesture that touches an interactive app post. `variants` holds synthetic
+hierarchies a test plays in place of a named capture. With `size`, every capture is replayed
+rescaled to that screen, geometry only.
+
+Taktik Keyboard types into the one search field: a tap on a text field only focuses it, the
+field of the captures in `typing` shows the typed text, a tap that opens one of them empties it,
+and the first typed text moves the screen to the capture `typing` names, as the suggestions show
+up. `keyboard_selections` counts the
+selections of Taktik Keyboard; `route_keyboard` routes the keyboard helpers to the replays.
 
 Reddit starts in front. A stop or the Home key puts the launcher in front, and a launch brings
 Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture.
 """
 
 import json
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,6 +33,7 @@ from unit.shared.phone_interaction.focused_activity import focused_dump
 from unit.shared.rescaled_screens import rescale
 
 from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
+from taktik.core.shared.input import taktik_keyboard as keyboard
 from taktik.core.shared.phone_interaction import Phone
 from taktik.core.shared.phone_interaction._device import TaktikDevice
 from taktik.core.shared.ui.geometry import bounds
@@ -35,6 +44,9 @@ CAPTURED_SIZE = tuple(MANIFEST["size"])
 LAUNCHER = "com.sec.android.app.launcher"
 LAUNCHER_ACTIVITY = ".activities.LauncherActivity"
 INTERACTIVE_POST = "post_dev_platform_custom_post"
+EDIT_TEXT = "android.widget.EditText"
+# The keyboard helpers name the phone by its serial, so each replay has its own.
+REPLAYS = weakref.WeakValueDictionary()
 
 
 def xml(name):
@@ -63,9 +75,14 @@ class Replay:
         self.taps = []
         self.gestures = []
         self.keys = []
+        self.typing = {}
+        self.typed = ""
+        self.keyboard_selections = 0
         self.now = 0
+        serial = f"reddit-replay-{id(self)}"
+        REPLAYS[serial] = self
         self.phone = Phone(
-            TaktikDevice(self, "reddit-replay"),
+            TaktikDevice(self, serial),
             seed=seed,
             clock=lambda: self.now,
             sleep=self.sleep,
@@ -118,6 +135,8 @@ class Replay:
     def dump_hierarchy(self):
         shown = self.shown()
         captured = self.variants.get(shown) or xml(shown)
+        if shown in self.typing or shown in self.typing.values():
+            captured = with_field_text(captured, self.typed)
         if self.size == CAPTURED_SIZE:
             return captured
         return rescale(captured, CAPTURED_SIZE, self.size)
@@ -141,11 +160,19 @@ class Replay:
         return Image.new("RGB", self.size)
 
     def click(self, x, y):
-        label = tapped_label(self.dump_hierarchy(), x, y)
+        hierarchy = self.dump_hierarchy()
+        if tapped_node(hierarchy, x, y).get("class") == EDIT_TEXT:
+            return
+        label = tapped_label(hierarchy, x, y)
         self.taps.append(label)
         if (self.screen, label) not in self.transitions:
             pytest.fail(f"Unexpected tap on {label!r} over {self.screen}.")
-        self.screen = self.transitions[self.screen, label]
+        following = self.transitions[self.screen, label]
+        if isinstance(following, dict):
+            following = following[self.typed]
+        if following in self.typing:
+            self.typed = ""
+        self.screen = following
 
     def long_click(self, x, y, duration=0):
         self.click(x, y)
@@ -171,10 +198,51 @@ class Replay:
         """A flick: a straight two-point swipe."""
         self.swipe_points([(x1, y1), (x2, y2)], duration)
 
+    def select_keyboard(self):
+        self.keyboard_selections += 1
+        return True
 
-def tapped_label(hierarchy, x, y):
-    """The label of the smallest clickable node under the point: its own or its first descendant's
-    text or description, else its resource ID."""
+    def clear_text(self):
+        self.typed = ""
+        return True
+
+    def type_text(self, text):
+        self.typed += text
+        self.screen = self.typing.get(self.screen, self.screen)
+        return True
+
+
+def route_keyboard(monkeypatch):
+    """Taktik Keyboard on every replay: its helpers reach the replay of the serial they name."""
+    monkeypatch.setattr(
+        keyboard, "run_adb_shell", lambda serial, args: keyboard.TAKTIK_KEYBOARD_IME
+    )
+    monkeypatch.setattr(
+        keyboard, "select_taktik_keyboard", lambda s: REPLAYS[s].select_keyboard()
+    )
+    monkeypatch.setattr(keyboard, "wait_until_bound", lambda serial: None)
+    monkeypatch.setattr(
+        keyboard, "clear_text_with_taktik_keyboard", lambda s: REPLAYS[s].clear_text()
+    )
+    monkeypatch.setattr(
+        keyboard,
+        "type_text_human",
+        lambda s, text, **options: REPLAYS[s].type_text(text),
+    )
+    monkeypatch.setattr(keyboard, "restore_original_keyboard", lambda serial: True)
+
+
+def with_field_text(hierarchy, text):
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    (field,) = root.xpath(f'//node[@class="{EDIT_TEXT}"]')
+    field.set("text", text)
+    return etree.tostring(root, encoding="unicode")
+
+
+def tapped_node(hierarchy, x, y):
+    """The clickable node drawn on top under the point: the last one in document order, as a child
+    follows its parent and a later sibling draws over an earlier one, like a collapsed toolbar over
+    the community header scrolled beneath it."""
     root = etree.fromstring(hierarchy.encode("utf-8"))
     hits = [
         node
@@ -186,11 +254,17 @@ def tapped_label(hierarchy, x, y):
     ]
     if not hits:
         pytest.fail(f"A tap at {(x, y)} hit no clickable node.")
-    target = min(hits, key=lambda node: _area(bounds(node)))
-    for node in target.iter("node"):
-        label = node.get("text") or node.get("content-desc")
-        if label:
-            return label
+    return hits[-1]
+
+
+def tapped_label(hierarchy, x, y):
+    """The label of the tapped node: its own or its first descendant's text, else description, else
+    its resource ID."""
+    target = tapped_node(hierarchy, x, y)
+    for attribute in ("text", "content-desc"):
+        for node in target.iter("node"):
+            if label := node.get(attribute):
+                return label
     return target.get("resource-id")
 
 
@@ -206,7 +280,3 @@ def touches_interactive_post(hierarchy, points):
         for left, top, right, bottom in posts
         for x, y, *_ in points
     )
-
-
-def _area(rect):
-    return (rect[2] - rect[0]) * (rect[3] - rect[1])

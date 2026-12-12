@@ -599,7 +599,157 @@ Runs that did not pass, or ran an earlier commit:
 
 ## Milestone 3: Subreddit and search
 
-Not started.
+`RedditBrowser` opens the Posts results of a search and the own feed of a community through the search field of Home, observes and advances in them, finds a search empty, transitions between Home, a search and a community, and recovers into the same feed.
+It still sends no engagement: `skip` and `watch` are its only actions.
+The captures are from 2026-12-10, on the pinned build and the Galaxy A06 of milestone 1.
+
+Tests:
+
+- `tests/unit/social_media/reddit/test_registry.py`
+- `tests/unit/social_media/reddit/services/browsing/test_home_start.py`
+- `tests/unit/social_media/reddit/services/browsing/test_search_start.py`
+- `tests/unit/social_media/reddit/services/browsing/test_search_browse.py`
+- `tests/unit/social_media/reddit/ui/test_posts.py`
+- `tests/unit/social_media/reddit/test_fixtures.py`
+- `tests/unit/scripts/eval/test_reddit_validation.py`
+
+The replay scenarios of these tests are described in `tests/unit/social_media/reddit/search.py`.
+Every item about starting, the feed order, the empty search, transition and recovery is tested at 720 x 1600, 540 x 1170 and 1440 x 3120.
+
+Red check: on 2026-12-10, the new and changed tests ran against the production code of `origin/integration/reddit` (commit cc5f404b): 70 Reddit tests failed on the missing behavior and the driver tests failed to import the missing `Targets`, while the 800 tests of the earlier milestones passed.
+
+### What the reader relies on
+
+- Search Reddit on Home (`main_top_app_bar_search`) opens the search screen, whose field is the one `EditText` inside `middle_content`, focused and empty, with Back and Send beside it.
+- The Enter key types a line break into that field, so a query is sent with Send.
+- Typed text shows community suggestions as `typeahead_suggestion_item`, labelled `r/<name>`.
+- Send opens the results on the All tab (`search_screen_surface`); `search_bar_field` holds the query, and `search_tabs` offers Ask, All, Posts, Communities and Media, the selected tab not clickable.
+- A search result is a `search_post_section` with one description, `<title>, Posted in r/<community> <age>, <score> upvotes • <comments> comments`; the card shows no author, body or media type, and a card cut at the bottom of the screen may lose its counts.
+- A result has no header node, so one cut by the top edge and one that starts exactly there have the same bounds: only a result that starts below the top edge is on screen.
+- A search that finds nothing shows `adjust_empty_results` instead of results; a bare made-up word is corrected into results, a quoted one is not.
+- A community's own feed is `subreddit_screen_surface` with `feed_lazy_column`; its title is `subreddit_header_title`, or `subreddit_toolbar_title` once the header collapses, and reads `r/`, an invisible U+FEFF and the name.
+- A community post is a `post_unit` whose description names its author where Home names the community: `From <author>[, a mod], Posted <age>, <title>, Flair: <flair>, <body>, ...`.
+- The community highlights module (`community_highlight_section`) comes before the first post.
+- The Back control of the results returns to Home, the Back control of a community to the search field it was opened from, and the Back control of the search field to Home.
+- The Home tab keeps a community opened from it, so You and then Home return to the community, not to For You: start leaves a search or a community through their Back controls before it goes to the profile.
+- Back on Home leaves For You for the previous tab or closes Reddit, so browsing never presses the Back key on Home.
+
+### Registry and types
+
+- [x] `passing` Reddit offers the workflows `home`, `search` and `subreddit`.
+- [x] `passing` Only these three workflows can be enabled.
+
+### Name validation and startup
+
+- [x] `passing` A query that is empty, has spaces around it or holds a line break or a tab is refused before any input.
+- [x] `passing` A community name with `r/`, a leading underscore, a space, a dash, fewer than 2 or more than 21 characters, or a line break is refused before any input.
+- [x] `passing` A target that is not text is refused before any input.
+- [x] `passing` A search tab other than `posts` is refused before any input, on start and on transition.
+- [x] `passing` A workflow that was not enabled is refused before any input.
+- [x] `passing` Another account stops start on the profile, before the search field is opened and before the keyboard is selected.
+- [x] `passing` Taktik Keyboard is selected once, before Search Reddit is tapped.
+- [x] `passing` A search taps You, Home, Search Reddit, Send and Posts, types exactly the query, and selects a result, with no other input.
+- [x] `passing` A search is sent only when its field holds exactly the query.
+- [x] `passing` A community taps You, Home, Search Reddit and its suggestion, types exactly the name, and selects a post, with no other input.
+- [x] `passing` A community name in another case opens the suggestion Reddit shows.
+- [x] `passing` A community that Reddit does not suggest stops start, and browsing stays invalid.
+
+### Posts results
+
+- [x] `passing` A search result maps its title, community, age, score and comment count; `username` and `caption` are empty, `caption_type` and `media_type` are `unknown`, and `post_context` names `search_query` and `search_tab`.
+- [x] `passing` Advance moves through the results in feed order, and a result that starts exactly at the top edge is not on screen.
+- [x] `passing` Advance scrolls the next result to just below the top edge.
+- [x] `passing` A result cut before its counts is framed just below the top edge, where it stays on screen.
+- [x] `passing` The related searches between two results are passed as unknown items.
+- [x] `passing` Results of another query are not the feed of the search.
+
+### Community feed
+
+- [x] `passing` A community post maps its author as `username`, its community, title, body, flair, score and counts.
+- [x] `passing` A flair that may hold ", " is split from the body for certain only by a body cut at the preview length or a single separator; otherwise the split is marked ambiguous.
+- [x] `passing` The community highlights module is not selected.
+- [x] `passing` The header of the Suggested communities module, an item of its own in a community feed, is passed as part of the module.
+- [x] `passing` Advance moves through the posts of the community in feed order.
+
+### Empty results
+
+- [x] `passing` A search that finds nothing starts on its empty Posts tab, and browsing stays valid.
+- [x] `passing` Observe and advance on it raise `FeedEmpty` and send no input.
+- [x] `passing` Recover of an empty search finds it empty again.
+- [x] `passing` An empty search transitions to a search with results.
+
+### Transition and recovery
+
+- [x] `passing` A transition between any two of Home, a search and a community opens the other feed and verifies the account again; a transition to the feed already open sends no input.
+- [x] `passing` A transition leaves a search or a community through their Back controls and never presses the Back key.
+- [x] `passing` A transition to another query types it into an empty field.
+- [x] `passing` Recover after Reddit left the front reopens the same search or community.
+- [x] `passing` Recover after a failed transition reopens the feed that transition chose, and observations name that feed.
+- [x] `passing` Recover closes an overlay over a search or a community with one Back before leaving it.
+
+### Run driver
+
+`scripts/eval/reddit_validation.py` gains the workflow `subreddit-search`.
+
+- [x] `passing` The run selects the keyboard, starts on a community, advances, transitions to a search, advances, leaves with the Home key, recovers, finds the empty search empty and transitions to Home, with every step logged and pictured.
+- [x] `passing` Each observed post is logged by a hash of its content key, and the empty search by its outcome.
+- [x] `passing` The log names no account, no community, no query and no post text.
+- [x] `passing` A search that shows posts where none were expected fails the run, and nothing more runs.
+
+### Fixtures and replay
+
+- [x] `passing` Each new capture is listed in the manifest, matches its hash, names only fixture accounts, authors and communities, shows no notification and no real time, and only the two captures with a focused field show the keyboard window.
+- [x] `passing` The replay types through Taktik Keyboard into the one search field, shows the typed text in it, and plays the capture that Send leads to for the typed query.
+- [x] `passing` A tap hits the clickable node drawn on top, as the collapsed community toolbar over the header beneath it.
+
+### Device run
+
+The run is `scripts/eval/reddit_validation.py --workflow subreddit-search --community cats --query cats --advances 12`, with the default empty query.
+It is one capture session on the Galaxy A06 of milestone 1 (SM-A065F, Android 16), on the pinned build: the keyboard step, start on the community, 12 advances, a transition to the search, 12 advances, the Home key, recover, a transition to the empty search, and a transition to Home, each followed by an observation.
+Screenshots, hierarchies and run logs are local, under `tests/smoke/reddit-plan/3-subreddit-search/run-07/`; runs 01 to 06 are kept next to it.
+The log names each post by the first 12 hex digits of a hash of its content key, and names neither the community nor the queries.
+
+- [x] `validated on device` Taktik Keyboard is selected first, and the phone has its own keyboard back after the session.
+  Run 07, on 2026-12-10, commit b65c59ba, steps `keyboard` (`step-01-keyboard.png`) and the session checks.
+- [x] `validated on device` Start verifies the account, types the community name and opens the community from its suggestion, and selects a post.
+  Run 07, step `start` (`step-02-start.png`): a text post with its flair, below the community highlights.
+- [x] `validated on device` Each of the 12 advances in the community selects another post, passing what it does not recognize.
+  Run 07 logged 13 distinct post hashes for `start` to `advance-12`, with media types text, image, album and video.
+  Search budget: the 12 advances; `advance-4` passed a promoted post and the Suggested communities module (`step-06-advance-4.png`), and `advance-8` passed a promoted post.
+- [x] `validated on device` A transition to the search verifies the account again, types the query, sends it, opens the Posts tab and selects a result.
+  Run 07, step `search` (`step-15-search.png`).
+- [x] `validated on device` Each of the 12 advances in the search selects another result.
+  Run 07 logged 13 distinct result hashes for `search` to `search-advance-12`; `search-advance-7` passed the related searches (`step-22-search-advance-7.png`).
+- [x] `validated on device` After the Home key put Reddit in the background, recover reopens the same search and selects a result.
+  Run 07: `leave` put the launcher in front, and `recover` selected a result of the same search (`step-29-recover.png`).
+- [x] `validated on device` A search that finds nothing starts, and observe and advance both raise `FeedEmpty`.
+  Run 07, step `empty-search` (`step-30-empty-search.png`): both logged `empty`.
+- [x] `validated on device` A transition from the empty search to Home selects a For You post.
+  Run 07, step `home` (`step-31-home.png`).
+- [x] `validated on device` The session closes clean and the locks are released.
+  Run 07: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 294.7 s.
+
+Runs that did not pass, or ran an earlier commit:
+
+- Run 01 was refused before connecting, by a local configuration without the account.
+- Run 02 failed before its first step, on a workflow registry that did not offer `search` and `subreddit` yet.
+- Run 03 failed at `search`: the results screen showed for a moment without its feed column, and the reader failed on it; a feed screen without its column now reads as loading.
+- Runs 04 (3 advances) and 05 (6 advances) passed on uncommitted code of this branch.
+- Run 06, commit 1d6a6784, passed, but logged the header of the Suggested communities module as an unknown gap beside the module; the header now counts as part of the module.
+
+### What the device runs showed
+
+- Reddit may show a search again at the scroll offset it had, with the sort row scrolled away and the first result exactly at the top edge.
+  That result reads as cut, so start or recover then select the second result; runs 06 and 07 both did so on `recover`.
+- The order of the results of one query changes between runs, so run 07 started on the result that runs 04 to 06 met second.
+- A community feed shows promoted posts and the Suggested communities module as Home does, and the module's header as an item of its own.
+
+### Not covered by this milestone
+
+- Search tabs other than Posts, sort and time filters, and a community's own post filters (`feed_options` and its flair chips) are not used.
+- A search result shows no author, body or media type, so its observation has none; reading them needs the post itself, which milestone 4 opens.
+- A community that Reddit does not suggest for its name cannot be opened, since browsing opens a community only from its suggestion.
+- The related searches between results are passed as unknown items, not under a name of their own.
 
 ## Milestone 4: Inspection
 
