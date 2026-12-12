@@ -317,7 +317,7 @@ def inspect_media(app, *, frame_count, interval):
 
 
 def open_viewer(app, screen, item):
-    target = shown_target(app, screen, item, attrgetter("media_bounds"))
+    target = shown_target(app, screen, item, lambda item: upper_part(item.media_bounds))
     if target is None:
         raise Refusal("The selected Reddit post shows no media that opens the viewer.")
     app._press(target)
@@ -325,6 +325,16 @@ def open_viewer(app, screen, item):
         lambda s: s.kind in ("media_viewer", "post_detail"), "the Reddit media viewer"
     )
     return at_rest(app, opened) if opened.kind == "media_viewer" else opened
+
+
+def upper_part(rect):
+    """The top quarter of the media `rect`, where a tap opens the viewer. A video that played to its
+    end, as the feed shows one after its viewer was left, draws a replay control over the middle,
+    which takes the taps there and opens nothing."""
+    if rect is None:
+        return None
+    left, top, right, bottom = rect
+    return (left, top, right, top + (bottom - top) // 4)
 
 
 def at_rest(app, screen):

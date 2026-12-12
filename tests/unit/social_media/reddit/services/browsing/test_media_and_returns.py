@@ -84,6 +84,17 @@ def test_the_media_of_the_selected_post_is_what_opens_the_viewer():
     assert left <= x < right and top <= y < bottom
 
 
+def test_a_video_is_opened_above_the_middle_where_an_ended_one_shows_its_replay_control():
+    replay, reddit = on_home(media_replay())
+    reddit.advance()
+
+    reddit.inspect(reddit.observe())
+
+    left, top, right, bottom = selected("home-video").media_bounds
+    x, y = replay.points[-2]
+    assert left <= x < right and top <= y < top + (bottom - top) / 3
+
+
 def test_a_video_gives_its_frames_apart_and_comes_back_to_the_same_post():
     replay, reddit = on_home(media_replay())
     reddit.advance()
