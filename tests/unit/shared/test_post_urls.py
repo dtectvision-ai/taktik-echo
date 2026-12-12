@@ -146,3 +146,43 @@ def test_links_in_drop_the_punctuation_that_trails_them_in_prose():
     text = "a (https://x.test/a), https://x.test/b. http://x.test/c"
     assert links_in(text) == ["https://x.test/a", "https://x.test/b"]
     assert links_in(None) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://www.reddit.com/r/cats/comments/1abc2de/a_title_slug/",
+        "https://reddit.com/r/cats/comments/1abc2de/a_title_slug/?share_id=x&utm_source=y",
+        "https://old.reddit.com/r/cats/comments/1abc2de",
+        "https://m.reddit.com/r/cats/comments/1abc2de/a_title_slug",
+    ],
+)
+def test_a_reddit_comments_link_names_its_post_by_its_native_id(value):
+    assert canonicalize("reddit", value) == (
+        "https://www.reddit.com/r/cats/comments/1abc2de/",
+        "1abc2de",
+    )
+
+
+def test_a_reddit_share_link_stays_opaque_without_a_native_id():
+    assert canonicalize("reddit", "https://www.reddit.com/r/cats/s/u5Pv9znTbs?x=1") == (
+        "https://www.reddit.com/r/cats/s/u5Pv9znTbs",
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://www.reddit.com/r/cats/comments/1abc2de/",
+        "https://www.reddit.com.evil.example/r/cats/comments/1abc2de/",
+        "https://user@www.reddit.com/r/cats/comments/1abc2de/",
+        "https://www.reddit.com/r/cats/comments/1abc2de/a_title_slug/kxyz12/",
+        "https://www.reddit.com/r/cats/",
+        "https://www.reddit.com/user/someone/comments/1abc2de/",
+        "https://redd.it/1abc2de",
+    ],
+)
+def test_reddit_refuses_other_hosts_comments_and_pages_that_are_no_post(value):
+    with pytest.raises(ValueError):
+        canonicalize("reddit", value)
