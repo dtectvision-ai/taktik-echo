@@ -7,6 +7,8 @@ import time
 import pytest
 from unit.scripts.lab.test_controller_reservations import controller
 from unit.social_media.reddit.home import ACCOUNT, home_replay
+from unit.social_media.reddit.inspection import COMMUNITY as INSPECTED_COMMUNITY
+from unit.social_media.reddit.inspection import community_replay, media_label
 from unit.social_media.reddit.replay import (
     LAUNCHER,
     MANIFEST,
@@ -415,3 +417,87 @@ def test_a_search_that_shows_posts_where_none_were_expected_fails_the_run(
     assert outcomes(record)["empty-search"] == "failed"
     assert "should have found nothing" in record["failure"]
     assert "home" not in outcomes(record)
+
+
+INSPECTION = [
+    "keyboard",
+    "start",
+    "read-more",
+    "thread",
+    "profile",
+    "copy-link",
+    "home",
+    "media",
+]
+
+
+def inspection_replay():
+    """The community of the inspection scenarios, whose Home returns to the album post."""
+    replay = community_replay()
+    replay.transitions["profile", "Home"] = "home-album"
+    replay.transitions["home-album", "Search Reddit"] = "search-entry"
+    replay.transitions["home-album", media_label("home-album")] = "viewer-album"
+    replay.transitions["viewer-album", "Back"] = "home-album"
+    return replay
+
+
+def inspection_run(tmp_path, monkeypatch, replay=None):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or inspection_replay(),
+        tmp_path,
+        workflow="inspection",
+        config=config,
+        advances=2,
+        targets=Targets(INSPECTED_COMMUNITY, QUERY, EMPTY_QUERY),
+    )
+
+
+def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
+    tmp_path, monkeypatch
+):
+    record, _ = inspection_run(tmp_path, monkeypatch)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(INSPECTION, "passed")
+    assert steps["read-more"]["complete"] and steps["read-more"]["retained"]
+    assert steps["thread"]["entries"] == {"comment": 7}
+    assert steps["profile"]["author_matched"]
+    assert steps["copy-link"] == {
+        **steps["copy-link"],
+        "link": "share",
+        "retained": True,
+    }
+    assert (steps["media"]["viewer_media"], steps["media"]["frames"]) == ("image", 1)
+    assert (tmp_path / "run" / "media-frame-1.jpg").is_file()
+
+
+def test_each_visited_screen_is_snapshotted_before_the_visit_leaves(
+    tmp_path, monkeypatch
+):
+    inspection_run(tmp_path, monkeypatch)
+
+    names = {path.stem for path in (tmp_path / "run").glob("*.xml")}
+    for step in ("read-more", "thread", "profile", "copy-link", "media"):
+        assert any(f"{step}-visit" in name for name in names), step
+
+
+def test_a_visit_that_comes_back_to_another_post_fails_the_run(tmp_path, monkeypatch):
+    replay = inspection_replay()
+    replay.transitions["viewer-album", "Back"] = "home-video"
+
+    record, _ = inspection_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record)["media"] == "failed"
+    assert "came back to other_post" in record["failure"]
+
+
+def test_the_inspection_log_names_no_account_author_or_post_text(tmp_path, monkeypatch):
+    record, _ = inspection_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
+    assert "Gadodag" not in log and "Bobid" not in log
