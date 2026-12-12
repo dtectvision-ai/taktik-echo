@@ -501,11 +501,13 @@ def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
         True,
     )
     video = steps["video"]
-    assert (video["encountered"], video["viewer_media"], video["frames"]) == (
-        True,
-        "video",
-        3,
-    )
+    assert (
+        video["encountered"],
+        video["advances"],
+        video["viewer_media"],
+        video["frames"],
+    ) == (True, 1, "video", 3)
+    assert video["post"] != media["post"]
     assert (tmp_path / "run" / "media-frame-1.jpg").is_file()
     assert (tmp_path / "run" / "video-frame-3.jpg").is_file()
 

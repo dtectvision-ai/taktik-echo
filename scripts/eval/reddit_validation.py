@@ -365,14 +365,16 @@ def result_read(run, reddit):
 
 def media_inspected(run, reddit):
     """Advance to a post with media within the run's advances, then capture its frames."""
-    observation, advances = advanced_to(run, reddit, MEDIA)
+    observation, advances = advanced_to(
+        run, reddit, MEDIA, observation=reddit.observe()
+    )
     expect(observation is not None, f"No post with media in {advances} advances.")
     return {**framed(run, reddit, observation, "media"), "advances": advances}
 
 
 def video_inspected(run, reddit):
-    """Advance to a video post within the run's advances, its search budget, then capture its
-    frames; a run that finds none records the video as not encountered."""
+    """Advance to the next video post within the run's advances, its search budget, then capture
+    its frames; a run that finds none records the video as not encountered."""
     observation, advances = advanced_to(run, reddit, {"video"})
     if observation is None:
         return {"encountered": False, "advances": advances}
@@ -383,12 +385,11 @@ def video_inspected(run, reddit):
     }
 
 
-def advanced_to(run, reddit, media_types):
-    """The first post with one of `media_types` from the selected one on, within the run's
-    advances, or None; and the advances made."""
-    observation = reddit.observe()
+def advanced_to(run, reddit, media_types, *, observation=None):
+    """The first post with one of `media_types`, from `observation` on or else from the next post,
+    within the run's advances, or None; and the advances made."""
     advances = 0
-    while observation.media_type not in media_types:
+    while observation is None or observation.media_type not in media_types:
         if advances == run.advances:
             return None, advances
         reddit.advance()
