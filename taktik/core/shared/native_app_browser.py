@@ -6,6 +6,7 @@ from abc import abstractmethod
 from taktik.core.shared.browsing import PlatformError
 from taktik.core.shared.device.snapshot import ScreenSnapshot
 from taktik.core.shared.platform_browser import PlatformBrowser
+from taktik.core.shared.post_urls import post_link_in
 from taktik.core.shared.ui.geometry import bounds
 
 LAUNCH_READS = 10
@@ -17,10 +18,14 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
 
     It reads the app's screen only while the app is in the foreground, and it opens the logged-in
     account's profile from the app's `profile_tab`.
+
+    Evidence capture (`browsing_evidence.capture_evidence`) copies the observed post's link through
+    the app's share sheet, so only a native app browser declares the hooks it calls.
     """
 
     package: str
     display_name: str
+    share_sheet_resource_ids: tuple[str, ...] = ()
 
     def __init__(self, phone):
         super().__init__(phone)
@@ -93,6 +98,22 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
         buffer = io.BytesIO()
         image.save(buffer, format="JPEG", quality=80)
         return buffer.getvalue()
+
+    def observed_view(self, observation):
+        """The post on screen, once it is the observed one, its caption possibly opened since."""
+        return self._current(observation, expanded=True)
+
+    def resolve_copied_link(self, value):
+        """The canonical post URL named by a copied share link, or None when it names none."""
+        return post_link_in(self.name, value)
+
+    @abstractmethod
+    def reveal_share_buttons(self, view, observation) -> list:
+        """The Share controls of the observed post in `view`, moving them on screen if needed."""
+
+    @abstractmethod
+    def close_caption(self) -> None:
+        """Close the caption the browser opened, leaving the post selected."""
 
     @abstractmethod
     def go_tab(self, name):

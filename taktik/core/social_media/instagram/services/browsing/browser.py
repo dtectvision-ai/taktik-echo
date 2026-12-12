@@ -265,7 +265,7 @@ class Instagram(NativeAppBrowser):
     def transition(self, workflow, target):
         if workflow not in self.enabled:
             raise PlatformError("The requested workflow is disabled.")
-        self._close_caption()
+        self.close_caption()
         try:
             self.workflows[workflow].enter(self, target)
         except PlatformError:
@@ -507,7 +507,7 @@ class Instagram(NativeAppBrowser):
         if action in ("skip", "watch"):
             return
         expanded = self.caption_open
-        self._close_caption()
+        self.close_caption()
         view = self._current(observation, expanded=expanded)
         if action in ("like", "save"):
             options = (
@@ -678,7 +678,7 @@ class Instagram(NativeAppBrowser):
             with self.phone.cleanup():
                 self.phone.command("back").require()
                 self.sleep(0.5)
-                self._current(observation, expanded=True)
+                self.observed_view(observation)
 
     def _close_save_sheet(self):
         for attempt in range(3):
@@ -698,7 +698,7 @@ class Instagram(NativeAppBrowser):
 
     def advance(self):
         self.expanded = False
-        self._close_caption()
+        self.close_caption()
         if self.auto_advanced:
             self.auto_advanced = False
             return
@@ -711,17 +711,17 @@ class Instagram(NativeAppBrowser):
                 f"Could not advance the workflow ({type(error).__name__})."
             ) from error
 
-    def _share_buttons(self, view, observation):
+    def reveal_share_buttons(self, view, observation):
         """The observed post's Share control, revealing its button row when the frame hides it."""
         selectors = POST_SELECTORS.share_button_selectors
         choices = nodes(view.root, selectors, view.crop)
         if not choices and not view.reel:
             view = self._show_post_buttons(view)
-            self._current(observation, expanded=True)
+            self.observed_view(observation)
             choices = nodes(view.root, selectors, view.crop)
         return choices
 
-    def _close_caption(self):
+    def close_caption(self):
         if self.caption_open:
             try:
                 self.phone.command("back").require()

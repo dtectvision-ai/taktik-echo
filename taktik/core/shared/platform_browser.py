@@ -8,7 +8,6 @@ from taktik.core.shared.browsing import (
     PlatformError,
 )
 from taktik.core.shared.phone_interaction import Phone
-from taktik.core.shared.post_urls import post_link_in
 
 
 class PlatformBrowser(ABC):
@@ -31,7 +30,6 @@ class PlatformBrowser(ABC):
     display_name: str
     error_type: type[PlatformError]
     post_changed_error_type: type[PlatformError] | None = None
-    share_sheet_resource_ids: tuple[str, ...] = ()
     selector_platforms: tuple[str, ...] = ()
 
     def __init_subclass__(cls, *, abstract=False, **kwargs):
@@ -158,10 +156,6 @@ class PlatformBrowser(ABC):
 
     def _post_changed(self, message):
         return (self.post_changed_error_type or self.error_type)(message)
-
-    def resolve_copied_link(self, value):
-        """The canonical post URL named by a copied share link, or None when it names none."""
-        return post_link_in(self.name, value)
 
     @abstractmethod
     def start(self, account, workflow, target=""):

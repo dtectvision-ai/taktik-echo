@@ -12,8 +12,8 @@ from unit.paths import CORE
 from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
+from taktik.core.shared import browsing_evidence
 from taktik.core.shared.browsing import PlatformError
-from taktik.core.shared.browsing_evidence import verify_current
 from taktik.core.shared.phone_interaction import Phone, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.instagram.services.browsing.browser import Instagram
@@ -181,8 +181,15 @@ def test_a_phone_connected_without_instagram_s_catalogues_is_refused():
 
 def test_evidence_capture_finds_the_observed_posts_one_share_control(browser):
     observation = browser.observe(0, 1.0)
-    view = verify_current(browser, observation)
-    assert len(browser._share_buttons(view, observation)) == 1
+    view = browser.observed_view(observation)
+    assert len(browser.reveal_share_buttons(view, observation)) == 1
+
+
+def test_evidence_capture_refuses_a_post_that_is_no_longer_on_screen(feed, browser):
+    observation = browser.observe(0, 1.0)
+    feed.screen = "other"
+    with pytest.raises(PlatformError, match="no longer on screen"):
+        browser.observed_view(observation)
 
 
 def test_evidence_capture_reveals_a_share_control_outside_the_frame(feed, browser):
@@ -194,12 +201,72 @@ def test_evidence_capture_reveals_a_share_control_outside_the_frame(feed, browse
     )
     feed.screen = "row_hidden"
     observation = browser.observe(0, 1.0)
-    view = verify_current(browser, observation)
+    view = browser.observed_view(observation)
 
     def reveal_row(identity, row):
         feed.screen = "post"
         return True
 
     browser.scroll.show_framed_post_row_of.side_effect = reveal_row
-    assert len(browser._share_buttons(view, observation)) == 1
+    assert len(browser.reveal_share_buttons(view, observation)) == 1
     browser.scroll.show_framed_post_row_of.assert_called_once()
+
+
+class SharingFeedPhone(CapturedScreenPhone):
+    """The feed whose Share control opens the share sheet, and whose Copy link fills the clipboard."""
+
+    def __init__(self, screens, screen, copied_link, **kwargs):
+        super().__init__(screens, screen, **kwargs)
+        self.after_tap = {"post": "share_sheet", "share_sheet": "post"}
+        self.copied_link = copied_link
+        self.clipboard = ""
+
+    def click(self, x, y):
+        if self.screen == "share_sheet":
+            self.clipboard = self.copied_link
+        super().click(x, y)
+
+
+def test_evidence_capture_copies_the_observed_posts_link_through_the_public_hooks(
+    monkeypatch, proof_flow
+):
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    flow = proof_flow("instagram-evidence-capture", actor="Ground truth run")
+    raw = flow.spy(
+        SharingFeedPhone(
+            {
+                "post": capture("feed_post_day_ago"),
+                "share_sheet": capture("share_sheet_over_sponsored_post"),
+            },
+            "post",
+            "https://www.instagram.com/p/C8xYz12AbCd/?igsh=bWVtb3J5",
+            size=(1080, 2220),
+            package="com.instagram.android",
+            selector_platforms=("instagram",),
+        ),
+        "Android device (fake)",
+        "click",
+        "press",
+    )
+    browser = Instagram(raw.phone, {"home"}, scroll=Mock())
+    observation = browser.observe(0, 1.0)
+    browser.caption_open = True
+    flow.spy(raw.phone, "Phone", "read", "command", "tap")
+    flow.spy(
+        browser,
+        "Instagram browser",
+        "observed_view",
+        "close_caption",
+        "reveal_share_buttons",
+        "tap",
+        "resolve_copied_link",
+    )
+    flow.spy(browsing_evidence, "Evidence capture", "capture_evidence")
+
+    url, png, screen, copied = browsing_evidence.capture_evidence(browser, observation)
+
+    assert flow.record_outcome(url) == "https://www.instagram.com/p/C8xYz12AbCd/"
+    assert copied == raw.copied_link
+    assert png.startswith(b"\x89PNG") and screen.startswith(b"<hierarchy")
+    assert not browser.caption_open
+    assert raw.screen == "post"
