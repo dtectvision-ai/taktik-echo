@@ -799,6 +799,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 - [x] `passing` Reddit's actions are `skip`, `watch`, `inspect`, `read_more`, `inspect_thread` and `inspect_profile`; engagement and `downvote` stay unsupported before the screen is read.
 - [x] `passing` An action on an observation of another post is refused before any visit.
 - [x] `passing` A budget that is no whole number of at least one comment, or of zero or more scrolls, and a frame count outside 1 to 10, are refused before any input.
+- [x] `passing` A post whose title or media the bottom bar covers is scrolled up into view before the visit opens it.
 
 ### Full body (`read_more`)
 
@@ -814,6 +815,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 - [x] `passing` Comments are read in thread order, each with its depth, author, age, score and body.
 - [x] `passing` A comment longer than half a screen is read whole, scrolled to the top before it is read.
 - [x] `passing` Collapsed comments and rows of more replies are reported as such, with their depth, and are never tapped.
+- [x] `passing` A row of more replies is placed at its depth from all the comments read, so a later screen that shows comments of one depth only does not lose it.
 - [x] `passing` The reading stops at the comment budget, the scroll budget or the end of what the detail loaded, and says which; the report never claims the whole thread.
 - [x] `passing` Later observations carry the report as `post_context["thread_inspection"]`.
 
@@ -826,6 +828,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 ### Media frames (`inspect`)
 
 - [x] `passing` The media of the selected post opens the viewer, which must name the post's title while its overlays show.
+- [x] `passing` The media is tapped in its top quarter, above the replay control that a video which played to its end shows over its middle, so the same video opens again after a visit.
 - [x] `passing` A video gives `frame_count` frames `interval` seconds apart, an image or an album one frame, each a JPEG of the viewer's content.
 - [x] `passing` A frame shows the largest part of the content that no control, label or system bar covers, and the report says when overlays left part of the content out; once the overlays hid, a frame shows the whole content.
 - [x] `passing` Frames wait until two reads in a row show the viewer the same, so a viewer still sliding in is not cropped.
@@ -841,7 +844,9 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 
 ### Back outcomes
 
-- [x] `passing` Each visit leaves with the Back control of the visited screen, or the Back key where it shows none, at most three times.
+- [x] `passing` Each visit leaves with the Back control of the visited screen, or the Back key where it shows none or where the control left nothing, within five moves, the back-out that start and recover use too.
+- [x] `passing` A visit that cannot leave still returns its report, and browsing then needs `recover()`.
+- [x] `passing` A visit refused once it opened tells where it landed, and one that came back to another post starts a new occurrence.
 - [x] `passing` Back to the same post keeps the occurrence, and `act` reports no advance.
 - [x] `passing` Back to another post selects it as a new occurrence, drops what was retained, and `act` reports an advance.
 - [x] `passing` Back to no recognized feed still returns the report, and browsing then needs `recover()`.
@@ -852,7 +857,9 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 
 `scripts/eval/reddit_validation.py` gains the workflow `inspection`.
 
-- [x] `passing` The run selects the keyboard, starts on a community, reads the body, the comments, the author's profile and the link of its first post, transitions to Home and captures frames of the first post with media, with every step logged and pictured.
+- [x] `passing` The run selects the keyboard, starts on a community, and reads the body, the comments, the author's profile and the link of its first post, the comments with budgets of 60 comments and 16 scrolls, which reach past the first screens of a long thread.
+- [x] `passing` It then runs `read_more` on the first result of a search, which must come back to the result, read or refused, transitions to Home, and captures frames of the first post with media, then of the next video post within its advances, with every step logged and pictured.
+- [x] `passing` A video not found within the run's advances is recorded as not encountered, and the run passes.
 - [x] `passing` Each visited screen is snapshotted before the visit leaves it, and the frames are saved next to the log.
 - [x] `passing` A visit that comes back to another post fails the run.
 - [x] `passing` The log names no account, author or post text.
@@ -864,41 +871,51 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 
 ### Device run
 
-The run is `scripts/eval/reddit_validation.py --workflow inspection --community cats`.
-It is one capture session on the Galaxy A06 of milestone 1 (SM-A065F, Android 16), on the pinned build: the keyboard step, start on the community, `read_more`, `inspect_thread`, `visit_profile` and `copy_link` on its first post, a transition to Home, and `inspect` on the first post with media.
-Screenshots, hierarchies, the media frame and the run log are local, under `tests/smoke/reddit-plan/4-inspection/run-04/`; runs 01 to 03 are kept next to it.
+The run is `scripts/eval/reddit_validation.py --workflow inspection --community cats --query cats`.
+It is one capture session on the Galaxy A06 of milestone 1 (SM-A065F, Android 16), on the pinned build: the keyboard step, start on the community, `read_more`, `inspect_thread` with budgets of 60 comments and 16 scrolls, `visit_profile` and `copy_link` on its first post, a transition to the search and `read_more` on its first result, a transition to Home, `inspect` on the first post with media, and `inspect` on the next video post within the advances.
+Screenshots, hierarchies, the media frames and the run log are local, under `tests/smoke/reddit-plan/4-inspection/run-07/`; runs 01 to 06 and probes 24 and 25 are kept next to it.
 The log names each post by the first 12 hex digits of a hash of its content key, and names neither the community nor any author.
 
 - [x] `validated on device` Start on the community selects its pinned text post, whose body the feed cuts.
-  Run 04, on 2026-12-12, commit a86fefea, step `start` (`step-02-start.png`).
+  Run 07, on 2026-12-13, commit 7f09b16d, step `start` (`step-02-start.png`).
 - [x] `validated on device` `read_more` reads the whole body in the detail, over two scrolls, and comes back to the same post.
-  Run 04, step `read-more` (`000-read-more-visit.png`, `step-03-read-more.png`): 17 paragraphs, complete, `retained: true`.
-- [x] `validated on device` `inspect_thread` reads nested comments and comes back to the same post.
-  Run 04, step `thread` (`001-thread-visit.png`, `step-04-thread.png`): 7 comments at depths 1 and 2 and one comment cut by the comment field, stopped by the 4 scrolls.
+  Run 07, step `read-more` (`000-read-more-visit.png`, `step-03-read-more.png`): 17 paragraphs, complete, `retained: true`.
+- [x] `validated on device` `inspect_thread` reads nested and collapsed comments and comes back to the same post.
+  Run 07, step `thread` (`001-thread-visit.png`, `step-04-thread.png`): 45 comments at depths 1 to 10 and 5 collapsed comments, stopped by the 16 scrolls.
 - [x] `validated on device` `visit_profile` opens the author's profile from the author line and comes back.
-  Run 04, step `profile` (`002-profile-visit.png`, `step-05-profile.png`): the author matched, all five highlights read.
+  Run 07, step `profile` (`002-profile-visit.png`, `step-05-profile.png`): the author matched, all five highlights read.
 - [x] `validated on device` `copy_link` copies a fresh share link of the post's community and comes back.
-  Run 04, step `copy-link` (`003-copy-link-visit.png`, `step-06-copy-link.png`): a share link, retained as `post_url`.
-- [x] `validated on device` `inspect` opens the viewer of an image post on Home, captures a frame without the viewer's overlays, and comes back.
-  Run 04, steps `home` and `media` (`004-media-visit.png`, `step-07-home.png`, `step-08-media.png`, `media-frame-1.jpg`): `image` content, one frame, `partial: true`.
+  Run 07, step `copy-link` (`003-copy-link-visit.png`, `step-06-copy-link.png`): a share link, retained as `post_url`.
+- [x] `validated on device` A search result that opens the media viewer instead of its detail is refused, after the visit came back to the result.
+  Run 07, steps `search` and `search-read-more` (`step-07-search.png`, `004-search-read-more-visit.png`, `step-08-search-read-more.png`): the first result, a video, opened the viewer, and the results showed the same after Back.
+- [x] `validated on device` `inspect` opens the viewer of a video post on Home, captures three frames a second apart without the viewer's overlays, and comes back.
+  Run 07, steps `home` and `media` (`step-09-home.png`, `005-media-visit.png`, `media-frame-1.jpg` to `media-frame-3.jpg`, `step-10-media.png`): `video` content, 3 frames, `partial: true`.
+- [x] `validated on device` `inspect` opens the next video post within the advances the same way.
+  Run 07, step `video` (`006-video-visit.png`, `video-frame-1.jpg` to `video-frame-3.jpg`, `step-11-video.png`): two advances on, `video` content, 3 frames.
+- [x] `validated on device` A feed video that played to its end opens the viewer again.
+  Probe 25, on 2026-12-13, commit 72e499e2: one video inspected three times in a row, its replay control showing in the feed before the second time; probe 24, on the commit before, showed the second `inspect` fail.
 - [x] `validated on device` The session closes clean and the locks are released.
-  Run 04: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 126.5 s.
+  Run 07: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 230.9 s.
 
-Not encountered in run 04, with replay evidence only: frames of a video, rows of more replies and collapsed comments, a visit that comes back to another post or to no feed, and a search result.
-The captures of 2026-12-11 and 2026-12-12 show each of them on the device, and the replay tests play those captures.
+Not encountered on the device, with replay evidence only: a row of more replies, which the 16 scrolls of run 07 did not reach and the captures of 2026-12-12 show.
+No capture shows a visit that comes back to another post or to no feed; the replay tests route the Back of a captured visit to a captured feed or to the Inbox.
 
 Runs that ran an earlier commit:
 
 - Run 01 passed on uncommitted code of this branch.
 - Run 02, commit 74cdd593, passed, but its frame showed the whole screen: the status bar, the viewer's header, its action rail and its author line over the image; frames now leave the overlays out.
 - Run 03, commit 0f60dcd2, passed, but read the viewer while it still slid in, so its frame showed the action rail; frames now wait until the viewer is at rest.
+- Run 04, commit a86fefea, passed the 8 steps the run had then; its `media` step captured one frame of an image post on Home.
+- Run 05, commit 6ef98f17, failed its `video` step, which inspected again the video the `media` step had just left: the feed showed that video's replay control, which took the tap; the media is now tapped near its top (72e499e2), and the step looks from the next post on (3bf0425d).
+- Run 06, commit 3bf0425d, passed every step with the default thread budgets, 7 comments at depths 1 and 2; its `media` step opened a feed video that showed its replay control.
 
 ### What the device runs showed
 
-- The comments of the pinned post reached depth 2 within the default 4 scrolls; deeper nesting and rows of more replies show in the captures, which the replay tests read with larger budgets.
-- Every visit came back to the post it started from: after `read_more`, `inspect_thread`, `visit_profile` and `copy_link`, the community feed was the same as at start, pixel for pixel below the status bar, and Copy link closed the post menu itself, leaving its toast over the detail (`003-copy-link-visit.png`).
-- Back from the profile needed two moves, the profile's Back control and then the detail's, within the budget of three.
+- Within the default 4 scrolls the comments of the pinned post reached depth 2 (run 06); within 16 they reached depth 10 and 5 collapsed comments, and no row of more replies (run 07).
+- Every visit came back to the post it started from: after `read_more`, `inspect_thread`, `visit_profile` and `copy_link`, the community feed was the same as at start below the status bar, except for its animated banner, and Copy link closed the post menu itself, leaving its toast over the detail (`003-copy-link-visit.png`).
+- Back from the profile needed two moves, the profile's Back control and then the detail's, within the five moves of a back-out.
 - The media viewer slides in from the right; run 03 read it once on its way, its content starting 138 pixels from the left edge.
+- A feed video that played to its end, as each one did after its viewer was left, shows a replay control over the middle of its media; a tap there opened nothing, and a tap near the top opened the viewer (probe 24).
 
 ### Not covered by this milestone
 

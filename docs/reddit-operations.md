@@ -101,14 +101,16 @@ Each inspection is a visit: it opens a screen from the selected post, reads it, 
 Use case flow, for one visit:
 
 1. The call checks that `observation` is of the selected post and that its budgets are counts, before any input.
-2. It taps where the selected post shows its title, its media, or for a search result the middle of the card's title band, and waits for the post detail or the media viewer.
+2. It taps where the selected post shows its title, the top quarter of its media, or for a search result the middle of the card's title band, and waits for the post detail or the media viewer.
+   A post whose title or media the bottom bar covers is scrolled up until the tapped part shows.
+   A feed video that played to its end, as one does once its viewer was left, draws a replay control over the middle of its media that takes taps there and opens nothing, so the media is tapped near its top.
 3. It checks that the opened screen names the same post: the community and title of the detail, the author where the feed names one, or the title on the viewer while its overlays show.
 4. It reads, scrolling down at most `max_scrolls` times; nothing on the visited screen is tapped other than the author line, Post menu and Copy link.
-5. It presses the Back control of the visited screen, or the Back key where it shows none, at most three times, until the screen is no visited one.
+5. It presses the Back control of the visited screen, or the Back key where it shows none or where the control left nothing, until the screen is no visited one, within five moves; start and recover leave the screens stacked over the app's tabs the same way.
 6. It reads the feed it landed on, and the report's `returned` names the outcome:
    - `same_post`: the post is still selected, and later observations of it carry the report;
    - `other_post`: another post is selected as a new occurrence, what was retained is dropped, and `act` returns `ActionResult(advanced=True)`;
-   - `off_feed`: no feed shows, the report is still returned, and the next call needs `recover()`.
+   - `off_feed`: no feed shows, or the visit could not leave; the report is still returned, and the next call needs `recover()`.
 
 Later observations of the same post carry the reports in `post_context` as `text_inspection`, `thread_inspection`, `profile_inspection` and `media_inspection`, the media frames as `frames`, and the link as `post_url` and `native_post_id`.
 An advance, a transition, a start or a recovery drops them.
@@ -128,9 +130,10 @@ A link of another community than the post's is refused.
 
 What is refused, as `UNSUPPORTED`:
 
-- a visit to a post whose title is off screen, a media inspection of a post without media, and `inspect` on a search result, whose card shows no media: before any input;
+- a visit to a post whose title does not show, a media inspection of a post without media, and `inspect` on a search result, whose card shows no media: before any input;
 - a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back.
 
+A refusal after the visit opened carries `returned` as a report does, and lands the same way: another post selected is a new occurrence, and no feed needs `recover()`.
 A refusal leaves browsing valid when it lands on a feed.
 Any other failure ends browsing until `recover()`, which leaves a post detail, a post menu or a profile with their Back controls.
 
@@ -184,7 +187,7 @@ Run it from the repository root into a new run folder:
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --output tests/smoke/reddit-plan/1-foundation/run-05
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow home --advances 12 --output tests/smoke/reddit-plan/2-home/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
-python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --output tests/smoke/reddit-plan/4-inspection/run-01
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --query cats --output tests/smoke/reddit-plan/4-inspection/run-01
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
@@ -196,9 +199,11 @@ The empty query is a quoted made-up word by default, because Reddit's search cor
 The log names neither the community nor the queries.
 
 The inspection run selects Taktik Keyboard first, starts on the community `--community`, and runs `read_more`, `inspect_thread`, `visit_profile` and `copy_link` on its first post, each of which must come back to that post.
-It then transitions to Home and runs `inspect` on the first post with media, within `--advances` advances.
-It snapshots each visited screen right before the visit leaves it, as `<n>-<step>-visit.xml` and `.png`, and saves the frames as `media-frame-<n>.jpg`.
-The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, and the frames and whether they were partial.
+`inspect_thread` gets budgets of 60 comments and 16 scrolls, which reach past the first screens of a long thread, where collapsed comments and rows of more replies show.
+It then transitions to the search `--query` and runs `read_more` on its first result, which must come back to it, as a read or as a refusal.
+It then transitions to Home and runs `inspect` on the first post with media, within `--advances` advances, and then on the next video post within as many advances, which is logged as not encountered when none shows.
+It snapshots each visited screen right before the visit leaves it, as `<n>-<step>-visit.xml` and `.png`, and saves the frames as `media-frame-<n>.jpg` and `video-frame-<n>.jpg`.
+The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, whether the search result was refused, and the frames and whether they were partial.
 
 ## Screen sizes
 

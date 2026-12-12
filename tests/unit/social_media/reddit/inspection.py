@@ -23,8 +23,11 @@
   a video post, and Back returns to them.
 
 The community is reached the way milestone 3 reaches one, through a search suggestion: the
-suggestions capture is played with its first community renamed to the captured one, the only
-synthetic part of these scenarios.
+suggestions capture is played with its first community renamed to the captured one. No capture
+shows a visit that comes back to another post or to no feed, so the tests of those outcomes route
+the Back of a captured visit to a captured feed or to the Inbox. The renamed community and those
+routings are the synthetic parts of these scenarios, besides the variants that single tests build
+from a capture.
 """
 
 from itertools import pairwise
