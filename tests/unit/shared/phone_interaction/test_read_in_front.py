@@ -55,12 +55,6 @@ def test_the_hierarchy_and_size_are_read_between_two_foreground_reads():
     assert backend.reads == ["app", "hierarchy", "size", "app"]
 
 
-FACEBOOK_HIERARCHY = (
-    '<hierarchy rotation="0"><node package="com.facebook.katana" '
-    'bounds="[0,0][1080,2400]" text="Log in" /></hierarchy>'
-)
-
-
 class FacebookLoginPhone(WindowDisplaysPhone):
     """A uiautomator2 device on the Facebook login screen that also lays out its window."""
 
@@ -71,7 +65,7 @@ class FacebookLoginPhone(WindowDisplaysPhone):
         return SIZE
 
     def dump_hierarchy(self):
-        return FACEBOOK_HIERARCHY
+        return HIERARCHY
 
 
 def test_platform_code_gets_a_typed_hierarchy_and_size_while_facebook_stays_in_front(
@@ -95,7 +89,7 @@ def test_platform_code_gets_a_typed_hierarchy_and_size_while_facebook_stays_in_f
         read_in_front(phone, FACEBOOK_LOGIN["package"])
     )
 
-    assert (hierarchy, size) == (FACEBOOK_HIERARCHY, SIZE)
+    assert (hierarchy, size) == (HIERARCHY, SIZE)
     assert isinstance(hierarchy, str)
     assert isinstance(size, tuple) and all(isinstance(side, int) for side in size)
 
