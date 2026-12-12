@@ -63,6 +63,24 @@ def test_an_action_outside_the_registry_is_refused_before_the_screen_is_read(
     assert feed.inputs == []
 
 
+
+def test_an_unsupported_action_is_refused_as_unsupported_without_a_screen_read(
+    feed, browser, proof_flow
+):
+    flow = proof_flow("tiktok-unsupported-action-refusal", actor="Browsing session")
+    flow.spy(feed, "Android device (fake)", "dump_hierarchy", "click")
+    flow.spy(browser.phone, "Phone", "read", "command", "tap")
+    flow.spy(browser, "TikTok browser", "observe", "act")
+    observation = browser.observe(0, 1.0)
+    reads = feed.reads
+    with pytest.raises(PlatformError) as refused:
+        browser.act("downvote", observation)
+    assert flow.record_outcome(refused.value.result) == Result(
+        Status.UNSUPPORTED, detail="Unsupported TikTok action: downvote."
+    )
+    assert feed.reads == reads
+    assert feed.inputs == []
+
 def test_connect_refuses_unavailable_workflows_before_opening_the_phone(
     feed, monkeypatch
 ):
