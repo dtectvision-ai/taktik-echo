@@ -164,7 +164,7 @@ def read_row(node):
     if node.get("resource-id") == COMMENT:
         return read_comment(node)
     button = first(node, MORE_BUTTON)
-    return read_more(button) if button is not None else None
+    return read_more_replies(button) if button is not None else None
 
 
 def read_comment(row):
@@ -209,7 +209,7 @@ def comment_text(body):
     return "\n".join(texts + [f"[{image}]" for image in images])
 
 
-def read_more(button):
+def read_more_replies(button):
     found = MORE_REPLIES.fullmatch(button.get("text") or "")
     if not found:
         return None

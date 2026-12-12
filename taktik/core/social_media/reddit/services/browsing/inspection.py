@@ -204,7 +204,7 @@ def read_thread(app, screen, item, *, max_posts, max_scrolls):
     of what the detail loaded. Collapsed comments and rows of more replies are reported as such,
     never expanded, and the report never claims to cover the whole thread."""
     detail = detail_of(screen, item.post)
-    rows = merged([], screen.detail.rows, row_key)
+    rows = list(screen.detail.rows)
     scrolls = 0
     stopped = "end"
     while comments_in(rows) < max_posts:

@@ -397,6 +397,6 @@ def viewport(ids, size, top_bar=TOP_BAR):
 def detail_viewport(root, ids, size):
     """The part of a post detail that neither its app bar nor its comment field covers."""
     left, top, right, bottom = viewport(ids, size, DETAIL_BAR)
-    for field_ in described_controls(root, (JOIN_CONVERSATION,)):
-        bottom = min(bottom, bounds(field_)[1])
+    for comment_field in described_controls(root, (JOIN_CONVERSATION,)):
+        bottom = min(bottom, bounds(comment_field)[1])
     return left, top, right, bottom
