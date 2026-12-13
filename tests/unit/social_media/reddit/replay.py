@@ -39,7 +39,7 @@ selections of Taktik Keyboard; `route_keyboard` routes the keyboard helpers to t
 Reddit starts in front. A stop or the Home key puts the launcher in front, and a launch brings
 Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture; a stop
 first moves `screen` to `restarted` where a test names the capture Reddit starts afresh on.
-No launcher capture exists, so the launcher reads as one bare node and a blank screenshot.
+No launcher capture exists, so the launcher reads as an empty hierarchy and a blank screenshot.
 """
 
 import json
@@ -75,13 +75,7 @@ VOTE_PILLS = {
 REPLAYS = weakref.WeakValueDictionary()
 
 
-def launcher_hierarchy(size):
-    width, height = size
-    return (
-        '<hierarchy rotation="0"><node index="0" text="" resource-id="" '
-        f'class="android.widget.FrameLayout" package="{LAUNCHER}" content-desc="" '
-        f'bounds="[0,0][{width},{height}]" /></hierarchy>'
-    )
+LAUNCHER_HIERARCHY = '<hierarchy rotation="0" />'
 
 
 def xml(name):
@@ -179,7 +173,7 @@ class Replay:
 
     def dump_hierarchy(self):
         if not self.running:
-            return launcher_hierarchy(self.size)
+            return LAUNCHER_HIERARCHY
         displayed = self.displayed()
         self.in_motion = None
         return displayed

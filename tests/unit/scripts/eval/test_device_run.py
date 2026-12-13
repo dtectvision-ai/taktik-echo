@@ -16,7 +16,7 @@ class Screenshots:
 
     def read(self, what):
         if what == "hierarchy":
-            return f"<hierarchy>{self.shown}</hierarchy>"
+            return f"the {self.shown} hierarchy"
         assert what == "screenshot"
         return Image.new("RGB", (4, 4), FILLS[self.shown])
 
@@ -75,7 +75,7 @@ def shows(run, path, screen):
         Image.open(path).getpixel((0, 0))
         == Image.new("RGB", (1, 1), FILLS[screen]).getpixel((0, 0))
         and (run.output / path.name.replace(".png", ".xml")).read_text()
-        == f"<hierarchy>{screen}</hierarchy>"
+        == f"the {screen} hierarchy"
     )
 
 
