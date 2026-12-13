@@ -32,6 +32,8 @@ from taktik.core.social_media.reddit.ui.labels import (
 from taktik.core.social_media.reddit.ui.posts import APP_POST, Post, Receipt, read_item
 from taktik.core.social_media.reddit.ui.results import read_result
 from taktik.core.social_media.reddit.ui.visits import (
+    PROFILE_LOADED,
+    USERNAME,
     UserProfile,
     Viewer,
     read_user_profile,
@@ -46,11 +48,13 @@ OVERLAYS = frozenset(
         "post_menu",
         "sheet",
         "leave_dialog",
+        "age_gate",
         "unknown",
     }
 )
 # Screens an inspection opens from a post, which browsing leaves through their Back control.
 VISITS = {"post_detail", "user_profile"}
+AGE_GATE = "age_gating_title_testTag"
 SYSTEM_NAVIGATION = "com.android.systemui:id/navigation_bar_frame"
 STATUS_BAR = "com.android.systemui:id/status_bar"
 COMMUNITY_MENU = "com.reddit.frontpage:id/community_drawer_container"
@@ -140,7 +144,8 @@ class Screen:
     suggestions), `search_results`, `subreddit` (a community's own feed), `post_detail`,
     `post_menu` (the menu of a post, from its detail or a long press on its title), `sheet` (a
     bottom sheet such as the welcome of a joined community), `leave_dialog` (the question before
-    leaving a community), `user_profile` (another user's profile) or `unknown`.
+    leaving a community), `user_profile` (another user's profile), `age_gate` (the prompt for a
+    birthday Reddit shows before mature content) or `unknown`.
 
     `controls` maps the label of each clickable control browsing may use to its bounds: the
     bottom navigation, the Home tabs, the search bar, the search tabs, the suggested communities as
@@ -247,7 +252,8 @@ def read_screen(xml, size):
     kind = screen_kind(root, ids)
     screen = Screen(kind, tuple(size), controls(root, ids, kind))
     if kind == "profile":
-        name = account_name(ids["profile_username_text"].get("text", ""))
+        username = ids.get(USERNAME)
+        name = account_name(username.get("text", "")) if username is not None else None
         return replace(screen, account=name or None)
     if kind == "user_profile":
         return replace(screen, user=read_user_profile(ids))
@@ -283,6 +289,8 @@ def read_screen(xml, size):
 def screen_kind(root, ids):
     if leave_community(ids):
         return "leave_dialog"
+    if AGE_GATE in ids:
+        return "age_gate"
     if dialog_shown(root):
         return "unknown"
     if shown(ids.get(COMMUNITY_MENU)):
@@ -295,7 +303,8 @@ def screen_kind(root, ids):
         return "sheet"
     if "post_detail_scaffold" in ids:
         return "post_detail" if "feed_lazy_column" in ids else "loading"
-    if "profile_username_text" in ids:
+    # Some profiles show a display name and a description but no `u/` username line.
+    if USERNAME in ids or PROFILE_LOADED in ids:
         return "profile" if own_profile(ids) else "user_profile"
     if "inbox_screen" in ids:
         return "inbox"

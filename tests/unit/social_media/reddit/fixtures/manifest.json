@@ -633,6 +633,13 @@
       "sha256": "78d370831e770e49f3dbbc7a4f6ca11a0a2e599d824ab07980637e16a5d8880a",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "visit-profile-no-username.xml": {
+      "source": "tests/smoke/reddit-plan/6-release-gates/run-04/read-00715-hierarchy.xml",
+      "source_sha256": "dc1b028a583e903497515fbcf4d3600bdfa9a87803d051351b919b4a892e88b2",
+      "sha256": "fd1993cfdb222fd12c8380dab7d579f5346a1ca47738949a79a08a05fce96aeb",
+      "synthetic_variant": false,
+      "anonymized": true
     }
   },
   "images": {

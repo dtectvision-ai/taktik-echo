@@ -26,6 +26,8 @@ from taktik.core.social_media.reddit.ui.screen import VISITS
 
 # The screens a visit may leave open: the visits themselves, the post menu and the viewer.
 VISITED = VISITS | {"post_menu", "media_viewer"}
+# Back closes the age gate onto the profile behind it, which then failed to load and reads unknown.
+PROFILE_VISITED = VISITED | {"age_gate", "unknown"}
 # Share of the screen left above a comment that a scroll brings to the top, so that it does not
 # start exactly on the top edge.
 COMMENT_LEAD = 0.02
@@ -270,7 +272,7 @@ def within(entries, max_posts):
 
 
 def visit_profile(app):
-    return visit(app, open_detail, read_profile)
+    return visit(app, open_detail, read_profile, leaving=PROFILE_VISITED)
 
 
 def read_profile(app, screen, item):
@@ -279,9 +281,16 @@ def read_profile(app, screen, item):
     if detail.author is None or target is None:
         raise Refusal("The Reddit post detail names no author to visit.")
     app._press(target)
-    profile = app._settled(
-        lambda s: s.kind == "user_profile", "the author's Reddit profile"
-    ).user
+    shown = app._settled(
+        lambda s: s.kind in ("user_profile", "age_gate"), "the author's Reddit profile"
+    )
+    if shown.kind == "age_gate":
+        raise Refusal("Reddit asks for a birthday before the author's profile.")
+    profile = shown.user
+    if profile.username is None:
+        raise Refusal(
+            "The Reddit profile shows no username to check against the author."
+        )
     if profile.username.casefold() != detail.author.casefold():
         raise RedditError("Reddit opened the profile of another user.")
     return {

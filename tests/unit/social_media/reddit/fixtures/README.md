@@ -9,7 +9,7 @@ The raw captures and their screenshots stay in ignored local storage in the main
 - `tests/smoke/reddit-plan/3-subreddit-search/`: the milestone 3 captures of 2026-12-10, `capture-01/` for the search, `capture-02/` for the community and `capture-03/` for the search that found nothing;
 - `tests/smoke/reddit-plan/4-inspection/`: the milestone 4 captures of 2026-12-11 and 2026-12-12, `capture-01/` for the community post and its visits, `capture-02/` for the media viewers, `capture-03/` for the video result, `capture-04/` for the nested comments and `capture-05/` for the text result;
 - `tests/smoke/reddit-plan/5-engagement/`: the milestone 5 captures of 2026-12-13, `capture-01/` for the community, its votes, menus and membership, `capture-02/` for Home, its menu, the hidden post and the community a detail opens, `capture-03/` for the detail's menu once saved, and `probe-09/` for the alerts sheet.
-- `tests/smoke/reddit-plan/6-release-gates/`: the milestone 6 captures of 2026-12-13, `run-03/` for the birthday prompt and the profile that failed to load during the soak.
+- `tests/smoke/reddit-plan/6-release-gates/`: the milestone 6 captures of 2026-12-13, `run-03/` for the birthday prompt and the profile that failed to load during the soak, and `run-04/` for the profile that shows no username.
 
 Every text value of the milestone 1 captures was anonymized by hand and read value by value before it entered the repository:
 
@@ -117,14 +117,16 @@ They show the two arrows and the score only, and the replay draws them into its 
 
 The milestone 6 captures were anonymized by the same kind of local script, and every resulting value was then read before it entered the repository:
 
-- the account name is replaced by `fixture_account`, and the author whose profile failed to load by `fixture_author_thirtyeight`;
+- the account name is replaced by `fixture_account`, the author whose profile failed to load by `fixture_author_thirtyeight`, and the display name of the profile that shows no username by `fixture_author_thirtynine`;
+- every word of that profile's description is replaced by a made-up word of the same length and the same capital, as in milestone 2, and its emoji is kept;
 - the status bar clock reads `12:00`, and the status bar notification icons are removed;
 - app labels and prompts, counts, and every node, class, resource ID and bound are kept as captured.
 
-The fixtures of milestone 6, both met by the soak as a post's author line opened the author's profile:
+The fixtures of milestone 6, all met by the soak as a post's author line opened the author's profile:
 
 - `visit-birthday-prompt.xml`: the full-screen prompt to add a birthday that Reddit showed over the profile as it opened, with Close, Save Birthday and Not Now.
 - `visit-profile-error.xml`: the profile left behind once Back closed the prompt, which failed to load and offers Retry, under the profile's own top bar and the bottom navigation.
+- `visit-profile-no-username.xml`: a profile with a display name, a description and its highlights, but no `u/` username line under the name.
 
 What the captures showed about the hierarchy:
 
@@ -153,3 +155,5 @@ What the captures showed about the hierarchy:
 - A community's membership control is a Button described `Join r/<community>` or `Leave r/<community>`: `subreddit_join_button` in the header, and a Button inside `subreddit_toolbar` once the header scrolled under it.
 - The welcome and alerts sheets are `bottom_sheet_layout`; the leave dialog is an Android dialog, `android:id/message` with `button1` Leave and `button2` Cancel.
 - In a post detail, the header node between its description and `post_metadata` is the community's icon, which opens the community.
+- The prompt for a birthday is `age_gating_title_testTag` with `not_now_button_testTag`, drawn in Reddit's own window over the profile it gates.
+- A profile may show `profile_name` and `profile_description` with no `profile_username_text`; `profile_details_loaded_content` holds it either way.

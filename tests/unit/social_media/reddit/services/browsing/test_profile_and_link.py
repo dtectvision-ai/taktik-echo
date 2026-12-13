@@ -16,7 +16,10 @@ from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
-from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.services.browsing.version import (
+    RedditError,
+    Refusal,
+)
 from taktik.core.social_media.reddit.ui.screen import read_screen
 
 
@@ -66,16 +69,51 @@ def test_a_detail_that_shows_no_author_line_is_unsupported_after_coming_back():
     assert reddit.browsing_valid
 
 
-def test_recover_backs_out_of_a_prompt_and_the_failed_profile_under_it():
-    # As soak run 03 met on the device: Reddit drew a birthday prompt over the author's profile,
-    # and Back closed it onto the profile, which had failed to load; both read as unknown.
+def test_a_profile_that_shows_no_username_is_refused_after_coming_back():
+    # As soak run 04 met on the device: the author line opened a profile with a display name and
+    # a description but no `u/` username, so nothing tells whether it is the author's.
+    replay, reddit = in_community()
+    replay.transitions["detail", AUTHOR_LINE] = "visit-profile-no-username"
+    replay.transitions["visit-profile-no-username", "Back"] = "detail"
+
+    with pytest.raises(Refusal, match="no username") as refused:
+        reddit.visit_profile(reddit.observe())
+
+    assert refused.value.returned == "same_post"
+    assert replay.taps[-3:] == [AUTHOR_LINE, "Back", "Back"]
+    assert replay.screen == "subreddit-pinned"
+    assert reddit.browsing_valid
+
+
+def test_a_profile_behind_the_age_gate_is_refused_after_coming_back():
+    # As soak runs 03 and 04 met on the device: Reddit asked for a birthday before the author's
+    # profile, and Back closed the prompt onto the profile, which then failed to load.
     replay, reddit = in_community()
     replay.transitions["detail", AUTHOR_LINE] = "visit-birthday-prompt"
     replay.returns["visit-birthday-prompt"] = "visit-profile-error"
     replay.returns["visit-profile-error"] = "detail"
 
-    with pytest.raises(RedditError):
+    with pytest.raises(Refusal, match="birthday") as refused:
         reddit.visit_profile(reddit.observe())
+
+    assert refused.value.returned == "same_post"
+    assert replay.keys[-2:] == ["back", "back"]
+    assert "Save Birthday" not in replay.taps and "Not Now" not in replay.taps
+    assert replay.screen == "subreddit-pinned"
+    assert reddit.browsing_valid
+
+
+def test_recover_backs_out_of_one_unknown_screen_onto_another():
+    # The age gate once read as unknown, as soak run 03 met it: Back closed it onto the profile,
+    # which had failed to load and read as unknown too.
+    replay, reddit = in_community()
+    replay.variants["visit-birthday-prompt"] = xml("visit-birthday-prompt").replace(
+        "age_gating_title_testTag", ""
+    )
+    replay.screen = "visit-birthday-prompt"
+    replay.returns["visit-birthday-prompt"] = "visit-profile-error"
+    replay.returns["visit-profile-error"] = "detail"
+
     reddit.recover()
 
     assert replay.keys[-2:] == ["back", "back"]

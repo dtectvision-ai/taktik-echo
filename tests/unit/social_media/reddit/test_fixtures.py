@@ -159,6 +159,7 @@ WITHOUT_POSTS = VISITS | {
     "engage-welcome-sheet.xml",
     "visit-birthday-prompt.xml",
     "visit-profile-error.xml",
+    "visit-profile-no-username.xml",
 }
 
 
