@@ -9,6 +9,7 @@ from unit.social_media.reddit.replay import xml
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
+from taktik.core.social_media.reddit.services.browsing.engagement import MENU_REOPENS
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
 TITLE = ("long press", title_label("engage-community"))
@@ -72,7 +73,22 @@ def test_a_menu_that_does_not_show_the_new_state_is_uncertain():
 
     assert uncertain.value.result.status == Status.UNCERTAIN
     assert replay.taps.count("Save") == 1
+    assert replay.taps.count(TITLE) == 1 + MENU_REOPENS
     assert not reddit.browsing_valid
+
+
+def test_a_menu_that_still_shows_the_old_state_is_closed_and_reopened():
+    replay, reddit = in_community(
+        menus=["engage-community-menu"] * 2 + ["engage-community-saved-menu"]
+    )
+    observation = reddit.observe()
+    taps, keys = len(replay.taps), len(replay.keys)
+
+    assert reddit.set_saved(observation, True) == ActionResult()
+
+    assert replay.taps[taps:] == [TITLE, "Save", TITLE, TITLE]
+    assert replay.keys[keys:] == ["back", "back"]
+    assert replay.screen == "engage-community"
 
 
 def test_a_menu_without_save_is_unsupported_and_closed():
@@ -109,6 +125,26 @@ def test_a_search_result_is_saved_through_the_post_menu_of_its_detail(size):
     ]
     assert replay.screen == "search-text"
     assert reddit.observe().source_key == observation.source_key
+
+
+def test_a_detail_menu_that_still_shows_the_old_state_is_closed_and_reopened():
+    replay, reddit = in_results(
+        menus=["post-menu", "post-menu", "engage-detail-saved-menu"]
+    )
+    observation = reddit.observe()
+    taps = len(replay.taps)
+
+    assert reddit.set_saved(observation, True) == ActionResult()
+
+    assert replay.taps[taps:] == [
+        title_label("search-text"),
+        "Post menu",
+        "Save",
+        "Post menu",
+        "Post menu",
+        "Back",
+    ]
+    assert replay.screen == "search-text"
 
 
 def test_a_selection_other_than_true_or_false_is_refused_before_any_input():

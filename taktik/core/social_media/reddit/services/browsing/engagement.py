@@ -33,6 +33,10 @@ from taktik.core.social_media.reddit.ui.labels import (
 from taktik.core.social_media.reddit.ui.votes import DOWN, NONE, UP, arrows, read_vote
 
 DIRECTIONS = {"up": UP, "down": DOWN, None: NONE}
+# On device a menu reopened at once after a save showed the old state, and one reopened seconds
+# later the new one.
+MENU_REOPENS = 3
+REOPEN_SECONDS = 1.5
 # Actions a post refuses for certain, before any input: a search result card shows no vote
 # control and no media, Show fewer posts like this is a Home entry, and a post on a user's profile
 # belongs to no community to join.
@@ -185,11 +189,9 @@ def set_saved(app, selected_state):
         if state != selected_state:
             with mutation(app):
                 app._tap(menu, SAVE if selected_state else UNSAVE)
-                found = app._poll(
-                    partial(on_screen, app, item.key), "the Reddit post after its menu"
+                verify_saved(
+                    app, partial(reopen_feed_menu, app, item.key), selected_state
                 )
-                menu = feed_menu(app, *found)
-                verify_saved(app, menu, selected_state)
         close_menu(app)
         return "same_post"
 
@@ -220,11 +222,30 @@ def saved_in(app, menu):
     raise Refusal("The Reddit post menu offers neither Save nor Unsave.")
 
 
-def verify_saved(app, menu, selected_state):
-    if saved_in(app, menu) != selected_state:
-        raise RedditError(
-            "The reopened Reddit post menu does not show the new save state."
-        )
+def verify_saved(app, reopen, selected_state):
+    """Reopen the post menu until it shows `selected_state`, and leave it open. A menu opened
+    before Reddit's save request returns keeps the old state for as long as it stays open, so a
+    stale one is closed before the next reopen."""
+    for attempt in range(MENU_REOPENS):
+        menu = reopen()
+        if saved_in(app, menu) == selected_state:
+            return
+        app._back()
+        if attempt + 1 < MENU_REOPENS:
+            app.phone.wait(REOPEN_SECONDS, purpose="readiness")
+    raise RedditError("The reopened Reddit post menu does not show the new save state.")
+
+
+def reopen_feed_menu(app, key):
+    found = app._poll(partial(on_screen, app, key), "the Reddit post after its menu")
+    return feed_menu(app, *found)
+
+
+def reopen_detail_menu(app):
+    detail = app._settled(
+        lambda s: s.kind == "post_detail", "the Reddit post detail after its menu"
+    )
+    return detail_menu(app, detail)
 
 
 def detail_menu(app, detail):
@@ -244,10 +265,7 @@ def save_in_detail(app, screen, item, *, selected_state):
         return {"saved": selected_state}
     with mutation(app):
         app._tap(menu, SAVE if selected_state else UNSAVE)
-        detail = app._settled(
-            lambda s: s.kind == "post_detail", "the Reddit post detail after its menu"
-        )
-        verify_saved(app, detail_menu(app, detail), selected_state)
+        verify_saved(app, partial(reopen_detail_menu, app), selected_state)
     return {"saved": selected_state}
 
 

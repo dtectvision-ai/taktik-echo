@@ -144,11 +144,12 @@ def with_icon_named(hierarchy):
     )
 
 
-def search_save_replay(size=CAPTURED_SIZE):
+def search_save_replay(
+    size=CAPTURED_SIZE, *, menus=("post-menu", "engage-detail-saved-menu")
+):
     replay = results_replay(size)
-    menus = ["post-menu", "engage-detail-saved-menu"]
-    replay.transitions["detail-from-search", "Post menu"] = menus
-    for menu in menus:
+    replay.transitions["detail-from-search", "Post menu"] = list(menus)
+    for menu in dict.fromkeys(menus):
         replay.transitions[menu, save_entry(menu)] = "detail-from-search"
         replay.returns[menu] = "detail-from-search"
     return replay
@@ -172,8 +173,8 @@ def on_home(size=CAPTURED_SIZE, **options):
     return replay, reddit
 
 
-def in_results(size=CAPTURED_SIZE):
-    replay = search_save_replay(size)
+def in_results(size=CAPTURED_SIZE, **options):
+    replay = search_save_replay(size, **options)
     reddit = browser(replay)
     reddit.start(ACCOUNT, "search", TEXT_QUERY)
     return replay, reddit
