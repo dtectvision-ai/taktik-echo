@@ -63,7 +63,7 @@ def is_user_profile(community):
 
 
 @contextmanager
-def mutation(app):
+def mutation():
     """Any failure once the change was sent makes its outcome uncertain."""
     try:
         yield
@@ -120,15 +120,14 @@ def set_vote(app, direction):
         up, down = arrows(item.vote_bounds)
         # Clearing a vote taps the arrow of the vote it clears.
         arrow = wanted if wanted != NONE else state
-        with mutation(app):
+        with mutation():
             app._press(up if arrow == UP else down)
             app._poll(partial(voted, app, item.key, wanted), "the Reddit vote")
 
 
 def vote_shown(screen, item):
     """Whether the viewport shows the whole vote control of the post."""
-    rect = item.vote_bounds
-    return rect is not None and visible(rect, screen) == rect
+    return visible_whole(item.vote_bounds, screen)
 
 
 def shown_vote(app, screen, item):
@@ -187,7 +186,7 @@ def set_saved(app, selected_state):
         menu = feed_menu(app, screen, item)
         state = saved_in(app, menu)
         if state != selected_state:
-            with mutation(app):
+            with mutation():
                 app._tap(menu, SAVE if selected_state else UNSAVE)
                 verify_saved(
                     app, partial(reopen_feed_menu, app, item.key), selected_state
@@ -263,7 +262,7 @@ def save_in_detail(app, screen, item, *, selected_state):
     menu = detail_menu(app, screen)
     if saved_in(app, menu) == selected_state:
         return {"saved": selected_state}
-    with mutation(app):
+    with mutation():
         app._tap(menu, SAVE if selected_state else UNSAVE)
         verify_saved(app, partial(reopen_detail_menu, app), selected_state)
     return {"saved": selected_state}
@@ -325,7 +324,7 @@ def change_membership(app, screen, selected_state):
         raise Refusal("Reddit shows no Join or Leave control for the community.")
     if shown.joined == selected_state:
         return False
-    with mutation(app):
+    with mutation():
         app._press(shown.bounds)
         if not selected_state:
             confirm_leave(app, screen.community)
@@ -382,7 +381,7 @@ def not_interested(app):
             raise Refusal(
                 "The Reddit post menu does not offer Show fewer posts like this."
             )
-        with mutation(app):
+        with mutation():
             app._tap(menu, SHOW_FEWER)
             screen = app._poll(
                 partial(hidden, app, item.key, item.post.community),
@@ -428,7 +427,7 @@ def undo_feedback(app):
         receipt = receipt_of(screen, community) if app.feed.shows(screen) else None
         if receipt is None:
             raise Refusal("Reddit does not show the Undo of the hidden post.")
-        with mutation(app):
+        with mutation():
             app._press(receipt.undo)
             app._poll(partial(on_screen, app, key), "the hidden Reddit post back")
         app._hidden = None
