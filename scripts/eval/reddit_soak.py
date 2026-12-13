@@ -39,14 +39,14 @@ ROUND_TRIPS = {
 VISITS = ("read_more", "inspect_thread", "inspect_profile", "inspect", "copy_link")
 OPERATIONS = (*ROUND_TRIPS, *VISITS, "watch")
 SOAK_SECONDS = 3600
-# Posts each feed visit of the soak browses before it moves on to the next feed.
+# Posts the soak browses in a feed before it moves on to the next feed.
 SOAK_POSTS = 6
 # A round trip changes the account for a moment, so the soak runs each kind only a few times.
 ROUND_TRIP_LIMIT = 3
 
 
 class Soak(NamedTuple):
-    """How long the soak browses, how many posts each feed visit takes, and in which feeds."""
+    """How long the soak browses, how many posts it browses in a feed, and in which feeds."""
 
     seconds: int = SOAK_SECONDS
     posts: int = SOAK_POSTS
@@ -90,14 +90,14 @@ class SoakPlay:
 
     def rotation(self, name):
         for feed in self.run.soak.feeds:
-            self.visit(name, feed)
+            self.browse_feed(name, feed)
         self.run.step(
             f"{name}-leave",
             lambda: send_reddit_away(self.run.phone, "home", None, "the Home key"),
         )
         self.run.step(f"{name}-recover", self.recovered)
 
-    def visit(self, name, feed):
+    def browse_feed(self, name, feed):
         self.run.step(f"{name}-{feed}", lambda: self.opened(feed))
         for number in range(1, self.run.soak.posts + 1):
             self.run.step(f"{name}-{feed}-{number}", self.post)

@@ -363,7 +363,7 @@ def test_a_visit_that_lands_off_the_feed_is_recovered(tmp_path, monkeypatch):
     assert record["soak"]["coverage"]["recoveries"]["after_failure"] == 1
 
 
-def test_an_empty_feed_ends_the_visit(tmp_path, monkeypatch):
+def test_an_empty_search_ends_the_browsing_of_its_feed(tmp_path, monkeypatch):
     record, browser = scripted_soak(
         tmp_path,
         monkeypatch,
