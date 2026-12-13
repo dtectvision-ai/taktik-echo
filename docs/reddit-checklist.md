@@ -527,7 +527,7 @@ These rules come from the captures and decide what the tests expect.
 ### Actions
 
 - [x] `passing` `skip` and `watch` on the selected post send no input.
-- [x] `passing` Any other action is unsupported before the screen is read, and browsing stays valid.
+- [x] `passing` An action Reddit does not offer is unsupported before the screen is read, and browsing stays valid.
 - [x] `passing` A decision about another post is discarded, and browsing stays valid.
 - [x] `passing` A decision applies to the same post seen again after an advance, and an earlier decision is discarded after one.
 
@@ -755,7 +755,7 @@ Runs that did not pass, or ran an earlier commit:
 
 `RedditBrowser` opens the selected post to read it and comes back: the full body through `read_more`, the comments through `inspect_thread`, the author's profile through `visit_profile` and the action `inspect_profile`, frames of the media through `inspect`, and the post's link through `copy_link`.
 Each visit reports where Back landed, and what it read stays attached to later observations of the same post.
-Browsing is still read-only: no visit votes, saves, joins, replies or expands anything.
+No visit changes the account: none votes, saves, joins, replies or expands anything.
 The captures are from 2026-12-11 and 2026-12-12, on the pinned build and the Galaxy A06 of milestone 1.
 
 Tests:
@@ -796,7 +796,7 @@ Red check: on 2026-12-12, the new and changed tests ran against the production c
 
 ### Registry and actions
 
-- [x] `passing` Reddit's actions are `skip`, `watch`, `inspect`, `read_more`, `inspect_thread` and `inspect_profile`; engagement and `downvote` stay unsupported before the screen is read.
+- [x] `passing` Reddit's actions include `inspect`, `read_more`, `inspect_thread` and `inspect_profile` next to `skip` and `watch`; the engagements and `downvote` came with [milestone 5](#milestone-5-engagement).
 - [x] `passing` An action on an observation of another post is refused before any visit.
 - [x] `passing` A budget that is no whole number of at least one comment, or of zero or more scrolls, and a frame count outside 1 to 10, are refused before any input.
 - [x] `passing` A post whose title or media the bottom bar covers is scrolled up into view before the visit opens it.
@@ -979,33 +979,50 @@ No review of the acceptance list and the tests was recorded before the implement
 
 ### Votes (`set_vote`, `like`, `downvote`)
 
-- [x] `passing` A vote whose control the bottom bar covers is scrolled into view first.
+- [x] `passing` A vote control that the bottom bar covers, or that Reddit has not drawn yet because the post's footer is still below the screen, is scrolled into view first.
 - [x] `validated on device` Each of the six transitions between `up`, `down` and `none` taps the one arrow it needs, once, and is verified on the next screenshots.
-  Run 04, on 2026-12-13, commit c117144f, step `vote` (`000-vote-1-up.png` to `005-vote-6-none.png`, `step-03-vote.png`): `none`, `up`, `down`, `none`, `down`, `up`, `none` on the community's pinned post, its score 275, 276, 274 and 275 again.
-- [x] `validated on device` A vote that already matches sends no input.
-  Run 04, step `vote`: the no-op on `none` after the six transitions.
+  Run 04, on 2026-12-13, commit c117144f, step `vote`, on the community's pinned post, which started with no vote at a score of 275 (`step-02-start.png`):
+  `000-vote-1-up.png` shows the up arrow and the score orange at 276;
+  `001-vote-2-down.png` the down arrow and the score violet at 274;
+  `002-vote-3-none.png` both arrows as outlines at 275;
+  `003-vote-4-down.png` the down arrow violet at 274;
+  `004-vote-5-up.png` the up arrow orange at 276;
+  `005-vote-6-none.png` and `step-03-vote.png` both arrows as outlines at 275.
+- [x] `validated on device` A vote that already matches leaves the vote as it is.
+  Run 04, step `vote`: the no-op on `none` ran before the six transitions, and the vote read after it was still `none` (`no_op` and `states` in `run.json`); no screenshot was taken of it.
+- [x] `passing` A vote that already matches sends no input.
 - [x] `passing` A screenshot that shows the vote late is reread within the bounded polls.
 - [x] `passing` A vote that the rereads never show is `uncertain`, is not repeated, and browsing needs `recover()`.
-- [x] `passing` A search result, and a feed post whose vote control does not show, are unsupported before any input.
-- [x] `passing` An unreadable vote is unsupported before any input.
+- [x] `passing` A search result is unsupported before any input, and so is a post at the top of the screen that shows no vote control.
+- [x] `passing` An unreadable vote is unsupported before any input, and a screenshot of another size, or one taken after the feed moved, reads as `unknown`.
+- [x] `passing` Checking that an action is about the selected post reads the hierarchy only, never a screenshot.
 
 ### Saves (`set_saved`, `save`)
 
 - [x] `validated on device` In a feed, save and unsave go through the menu a long press on the post's title opens, and the post stays selected.
-  Run 04, step `save` (`006-save-saved.png` to `008-save-unsaved.png`, `step-04-save.png`): unsaved, saved, saved again as a no-op, unsaved.
+  Run 04, step `save`: the states read from the post's menu were unsaved, saved, and unsaved again after the no-op and the restoration (`states` in `run.json`).
+  `006-save-saved.png`, `007-save-saved.png`, `008-save-unsaved.png` and `step-04-save.png` each show the community feed with the pinned post selected, after the menu closed: the feed shows no save state, so these screenshots confirm only that the post stayed selected.
+  Later runs snapshot each menu a save reads, as `<n>-<step>-menu-<state>`.
 - [x] `validated on device` On a search result, they go through the Post menu of the result's detail, which must name the post, and browsing comes back to the result.
-  Run 04, steps `search` and `search-save` (`step-06-search.png`, `011-search-save-saved.png` to `013-search-save-unsaved.png`, `step-07-search-save.png`): the first text result of `cat advice`, unsaved, saved, saved again as a no-op, unsaved.
+  Run 04, steps `search` and `search-save`: on the first text result of `cat advice` the states read were unsaved, saved, and unsaved again (`states` in `run.json`).
+  `step-06-search.png`, `011-search-save-saved.png`, `012-search-save-saved.png`, `013-search-save-unsaved.png` and `step-07-search-save.png` each show the same Posts results, scrolled alike, after the visit came back: the results show no save state, so these screenshots confirm only the return to the result.
 - [x] `validated on device` The menu is opened again to verify the new state; a reopened menu that still shows the old state is closed and opened again, up to three times.
   Run 04 verified each save in a reopened menu; run 02 showed the stale menu that made the reopening necessary.
+- [x] `passing` A reopened menu that offers neither Save nor Unsave yet is closed and opened again too.
 - [x] `passing` A matching state only opens and closes the menu, or only visits on a search result.
-- [x] `passing` A menu that never shows the new state is `uncertain`, and a menu with neither Save nor Unsave is unsupported and closed.
+- [x] `passing` A menu that never shows the new state is `uncertain`, and a first menu with neither Save nor Unsave is unsupported and closed.
 
 ### Joining and leaving (`follow`, `unfollow`)
 
-- [x] `validated on device` In a community's own feed, its Join control joins and its Leave control leaves after the dialog is confirmed, with the toolbar's control once the header scrolled away; the post stays selected.
-  Run 04, step `join` (`009-join-joined.png`, `010-join-left.png`, `step-05-join.png`): not joined, joined, joined again as a no-op, left; the header's control, as the pinned post kept the header on screen.
+- [x] `validated on device` In a community's own feed, the header's Join control joins and its Leave control leaves after the dialog is confirmed; the post stays selected.
+  Run 04, step `join`: not joined, joined, joined again as a no-op, left (`states` in `run.json`).
+  `009-join-joined.png` shows the header's `Joined` control with the alerts bell next to it, and the pinned post still on screen;
+  `010-join-left.png` shows the header's `Join` control again and a `Left r/<community>` toast over the feed;
+  `step-05-join.png` shows the community not joined, as at the start.
+- [x] `passing` Once the header scrolled under the toolbar, the toolbar's control joins and leaves.
+  It did not show on the device: the pinned post kept the header on screen.
 - [x] `validated on device` The welcome sheet after a join gets one Back.
-  Run 04, step `join`.
+  Run 04, step `join`: the step reached the joined feed of `009-join-joined.png` after the sheet; no screenshot shows the sheet itself.
 - [x] `passing` On Home and on a search result, the community's icon in the post's detail opens its feed, which must name the post's community; browsing comes back through the detail.
 - [x] `passing` A matching membership sends no input in a community's own feed, and only the visit elsewhere.
 - [x] `passing` A membership the rereads never show is `uncertain`.
@@ -1015,9 +1032,13 @@ No review of the acceptance list and the tests was recorded before the implement
 ### Not interested (`not_interested`, `undo_feedback`)
 
 - [x] `validated on device` On Home, `Show fewer posts like this` in the menu a long press on the title opens hides the post; the hidden post's receipt replaces it, and the next post is selected as a new occurrence.
-  Run 04, steps `home` and `not-interested` (`step-08-home.png`, `014-not-interested-hidden.png`): the first Home post, an image post, hidden, and the next post selected.
+  Run 04, steps `home` and `not-interested`.
+  `step-08-home.png` shows the first For You post, an image post of a community about cat health, at the top of the feed;
+  `014-not-interested-hidden.png` shows in its place the receipt `Post hidden` with its `Undo` control, the checked row `We'll show fewer posts like this`, and the rows to snooze and to stop recommending the hidden post's community, then the next post, a video post of another community, below it.
 - [x] `validated on device` `undo_feedback` taps the receipt's Undo and selects the restored post as a new occurrence.
-  Run 04, step `not-interested` (`015-not-interested-restored.png`, `step-09-not-interested.png`): the hidden post back in place and selected.
+  Run 04, step `not-interested`: `015-not-interested-restored.png` and `step-09-not-interested.png` show the hidden post back at the top of the feed, as in `step-08-home.png`, and `run.json` logs the restored post's hash as the hidden one's.
+- [x] `passing` The post selected after a hide is the first one below the receipt, never one above it, and only when none starts on screen is the feed scrolled.
+- [x] `passing` `undo_feedback` takes the receipt right above the post selected after the hide, so an earlier receipt of the same community in the feed is never undone instead.
 - [x] `passing` Outside Home, and on a menu that offers no `Show fewer posts like this`, `not_interested` is unsupported; the menu gets one Back.
 - [x] `passing` `undo_feedback` without a hidden post, or with its receipt off screen, is unsupported before any input.
 - [x] `passing` A post that does not disappear is `uncertain`.
@@ -1028,8 +1049,11 @@ No review of the acceptance list and the tests was recorded before the implement
 
 - [x] `passing` The run starts on a community and runs restoring round trips: upvote, downvote and clear, save and unsave, join and leave, each with a no-op check; then on a search result save and unsave; then on Home not interested and undo.
 - [x] `passing` Each round trip logs the state before, after the change and after the restoration, and fails the run when the restored state differs from the first.
-- [x] `validated on device` Each round trip starts from the state it found and ends in it, so the account keeps what it had: a vote, a save and a membership the account already had are changed and then restored too.
-  Run 04: every round trip ended on the state it found, no vote, not saved and not joined.
+- [x] `passing` A save snapshots each menu it reads its state from, while the menu shows.
+- [x] `passing` A refusal after a round trip may have changed the account fails the run, instead of passing on to the next post.
+- [x] `passing` A vote, a save and a membership the account already had are changed and then restored too.
+- [x] `validated on device` Each round trip starts from the state it found and ends in it, so the account keeps what it had.
+  Run 04: every round trip ended on the state it found, no vote, not saved and not joined; no state the account already had was tried on the device.
 - [x] `validated on device` The log names no account, community, author or post text.
   Run 04: `run.json` names posts by the first 12 hex digits of a hash of their content key.
 

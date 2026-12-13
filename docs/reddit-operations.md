@@ -34,7 +34,8 @@ A new session builds a new guard, which checks again from the start.
 ## Home browsing
 
 `RedditBrowser` (`taktik/core/social_media/reddit/services/browsing/browser.py`) is the `PlatformBrowser` named `reddit`, and `Reddit` (`navigation.py`, next to it) is its navigator.
-Its workflows are `home`, `search` and `subreddit`, and its actions are `skip` and `watch`, which send no input, and the visits of [Inspection](#inspection): browsing is read-only.
+Its workflows are `home`, `search` and `subreddit`.
+Its actions are `skip` and `watch`, which send no input, the visits of [Inspection](#inspection), and the engagements of [Engagement](#engagement), the only calls that change the account.
 Any other workflow is refused with "Reddit supports Home, Search and Subreddit.", and any other action is unsupported before the screen is read.
 
 Use case flow, for one Home session:
@@ -141,6 +142,7 @@ Any other failure ends browsing until `recover()`, which leaves a post detail, a
 
 `engagement.py` holds the engagements; the navigator runs each one as one operation.
 Each change is sent once and verified by bounded rereads.
+What a feed offers is a rule of its class in `feeds.py`: the actions it refuses, whether its posts show a vote control, whether a long press opens a post's menu, and whether it shows its community's membership.
 
 | Call | Action | Uses | Verified by |
 | --- | --- | --- | --- |
@@ -160,7 +162,8 @@ Use case flow, for a vote:
 
 1. The call checks that `observation` is of the selected post and that `direction` is one of the three, before any input.
 2. It scrolls the post up until its whole vote control shows, as the inspections scroll a title into view.
-3. It reads the vote from a screenshot, and reads the screen again to be sure the feed did not move in between.
+   Reddit draws a post's footer, and its vote control with it, only once the post scrolled far enough into view.
+3. It reads the vote from a screenshot, and reads the screen again to be sure the feed did not move in between; a moved feed or a screenshot of another size reads as `unknown`, which refuses the vote.
 4. A vote that already matches is a verified no-op: no input is sent.
 5. It taps the one arrow the change needs: the arrow of the wanted vote, or to clear a vote, the arrow of the vote it clears.
 6. It rereads the screen and a screenshot until the vote shows, within 20 rereads half a second apart; Reddit may first show a rating toast in a window of its own for a few seconds, which the rereads wait out.
@@ -169,6 +172,7 @@ No hierarchy tells the vote, and the score of the post's description lags behind
 The arrows are squares as tall as the control at its two ends, so no position comes from the capture phone.
 
 A save in a feed opens the post's menu with a long press on its title, taps Save or Unsave, opens the menu again to read the new entry, and closes it with Back.
+A menu opened again that still shows the old entry, or neither entry yet, is closed and opened again, at most three times.
 A search result's card opens no menu on a long press, so its save opens the post's detail, its Post menu, and comes back like a visit.
 
 A membership in the community's own feed uses its Join or Leave control: the toolbar's once the header scrolled under the toolbar, else the header's.
@@ -177,8 +181,9 @@ On Home and in a search, the call opens the post's detail, taps the community's 
 Starting on a joined community may first show a sheet offering its alerts, which gets one Back.
 
 Show fewer posts like this hides the post in place: a receipt with an Undo control takes its place.
-The call then selects the first post that starts on screen after it, without scrolling, so that the receipt stays on screen for `undo_feedback`; `act` returns `ActionResult(advanced=True)`.
-`undo_feedback` taps the receipt's Undo while it shows, and selects the post it brings back as a new occurrence.
+The call then selects the first post that starts on screen below the receipt, without scrolling, so that the receipt stays on screen for `undo_feedback`; only when none starts on screen does it scroll to the next one.
+`act` returns `ActionResult(advanced=True)`.
+`undo_feedback` takes the receipt right above that post, since a post of the same community hidden earlier leaves a receipt of the same text, checks that it names the hidden post's community, taps its Undo while it shows, and selects the post it brings back as a new occurrence.
 
 What is refused, as `UNSUPPORTED`, before any change is sent:
 
@@ -264,12 +269,14 @@ The engagement run changes the account only in round trips that end on the state
 It selects Taktik Keyboard first, starts on the community `--community`, and on its first post:
 
 1. sets the vote it shows again, which must send nothing, then goes through the two other votes and back, and through them the other way round: each of the six transitions once;
-2. saves the post if it is not saved, else unsaves it, does it again as a no-op, and restores the first state;
+2. saves the post if it is not saved, else unsaves it, reads the new state, does it again as a no-op, restores the first state, and reads it;
 3. joins the community if the account has not, else leaves it, does it again as a no-op, and restores the first membership.
 
 It then transitions to the search `--query` and runs the save round trip on the first result that opens its detail, within `--advances` advances, and transitions to Home, where it hides the first post that offers Show fewer posts like this and brings it back with `undo_feedback`.
 Each state on the way is snapshotted as `<n>-<step>-<state>.xml` and `.png`.
+A save's state shows only in the post's menu, so each menu a save reads is snapshotted while it shows, as `<n>-<step>-menu-<saved, unsaved or neither>`.
 A round trip whose last state differs from its first fails the run, and so does an uncertain outcome, after which the account needs to be checked by hand.
+A refusal after a round trip may have changed the account fails the run too, instead of passing on to the next post.
 A query whose results are mostly videos, such as `cats`, opens the media viewer for each of them and leaves no result to save; `cat advice` returns text posts.
 The log keeps the states and the hashes of the posts, and names neither the community nor the queries.
 
