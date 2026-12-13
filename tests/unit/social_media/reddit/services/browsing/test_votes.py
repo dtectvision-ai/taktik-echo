@@ -25,6 +25,11 @@ def inputs(replay):
     return (len(replay.taps), len(replay.gestures), len(replay.keys))
 
 
+def without_footers(capture):
+    """The capture as drawn before any post's footer, and so its vote control, is drawn."""
+    return xml(capture).replace('resource-id="post_footer"', 'resource-id=""')
+
+
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("before,wanted,arrow,after", TRANSITIONS)
 def test_each_transition_taps_the_one_arrow_it_needs_and_is_verified(
@@ -106,6 +111,22 @@ def test_a_vote_control_below_the_bottom_bar_is_scrolled_into_view_first():
     assert replay.votes[post] == "up"
 
 
+@pytest.mark.parametrize("size", SIZES)
+def test_a_vote_control_not_drawn_yet_is_scrolled_into_view_first(size):
+    replay, reddit = started(size=size)
+    replay.screen = "feed-after-promoted"
+    replay.variants["feed-after-promoted"] = without_footers("feed-after-promoted")
+    observation = reddit.observe()
+    post = description("feed-body")
+    replay.votes[post] = "none"
+    assert observation.post_context["vote"] == "unknown"
+
+    assert reddit.act("like", observation) == ActionResult()
+
+    assert replay.screen == "feed-body"
+    assert replay.votes[post] == "up"
+
+
 def test_a_search_result_shows_no_vote_and_is_unsupported_before_any_input():
     replay, reddit = in_results()
     observation = reddit.observe()
@@ -121,11 +142,9 @@ def test_a_search_result_shows_no_vote_and_is_unsupported_before_any_input():
     assert reddit.browsing_valid
 
 
-def test_a_post_that_shows_no_vote_control_is_unsupported_before_any_input():
-    replay, reddit = in_community()
-    replay.variants["engage-community"] = xml("engage-community").replace(
-        'resource-id="post_footer"', 'resource-id=""'
-    )
+def test_a_post_at_the_top_that_shows_no_vote_control_is_unsupported_before_any_input():
+    replay, reddit = started()
+    replay.variants["home-tabs"] = without_footers("home-tabs")
     observation = reddit.observe()
     before = inputs(replay)
 

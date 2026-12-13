@@ -106,10 +106,8 @@ def set_vote(app, direction):
     wanted = DIRECTIONS[direction]
     with app._operation():
         app._require_valid()
-        screen, item = selected(app)
-        if item.vote_bounds is None:
-            raise Refusal("Reddit shows no vote control for the selected post.")
-        screen, item = app._frame(screen, item, vote_shown)
+        # A post's footer, and its vote control with it, is drawn only once it scrolls into view.
+        screen, item = app._frame(*selected(app), vote_shown)
         if not vote_shown(screen, item):
             raise Refusal("Reddit does not show the whole vote control of the post.")
         state = steady_vote(app, screen, item)
