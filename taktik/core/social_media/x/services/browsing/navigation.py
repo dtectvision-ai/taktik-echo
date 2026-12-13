@@ -548,7 +548,7 @@ def _tail_match(
     outer = a
     outer_quote = a.quoted_post
     a = _video_tail_source(a)
-    if not all(
+    if not b.media or not all(
         _tail_anchors_available(p, s.content_viewport)
         for p, s in ((a, before), (b, after))
     ):
@@ -1451,7 +1451,7 @@ def _quote_below_video(a, b, jitter):
         a.quoted_post is not None
         or b.quoted_post is None
         or not (
-            fragment_body
+            isinstance(a, PostFragment)
             or a.observable
             or (
                 a.header_visibility.accessible
@@ -1488,6 +1488,7 @@ def _quote_below_video(a, b, jitter):
 
 def _quote_below_media_item(a, b, old, new, jitter):
     old_rect, new_rect = old.visibility.bounds, new.visibility.bounds
+    quote_top = b.quoted_post.visibility.bounds[1]
     shift = new_rect[1] - old_rect[1]
     if a.body_visibility is None:
         retained_text = (
@@ -1547,12 +1548,12 @@ def _quote_below_media_item(a, b, old, new, jitter):
                 a.market_card is not None
                 and b.market_card is not None
                 and new_rect[3] - shift == old_rect[3]
-                and b.quoted_post.visibility.bounds[1] - shift >= a.visibility.bounds[3]
+                and quote_top - shift >= a.visibility.bounds[3]
             )
         )
-        and b.quoted_post.visibility.bounds[1] >= new_rect[3]
+        and quote_top >= new_rect[3]
         and a.visibility.visible_bounds is not None
-        and b.quoted_post.visibility.bounds[1] - shift >= a.visibility.visible_bounds[3]
+        and quote_top - shift >= a.visibility.visible_bounds[3]
     )
 
 
@@ -1836,10 +1837,8 @@ def _note_continuity(a, b, shift, before, after):
 def _nested_quote_continuity(a, b, shift, before, after):
     old = a.quoted_post.nested_quote if a.quoted_post is not None else None
     new = b.quoted_post.nested_quote if b.quoted_post is not None else None
-    if old is None and new is None:
-        return True
     if old is None:
-        return (
+        return new is None or (
             a.quoted_post is not None
             and shift < -_jitter(after)
             and not a.actions
@@ -1936,10 +1935,8 @@ def _quoted_reply_continuity(a, b, shift, after):
     old, new = a.quoted_post, b.quoted_post
     x = old.reply_visibility if old else None
     y = new.reply_visibility if new else None
-    if x is None and y is None:
-        return True
     if x is None:
-        return old is None or (
+        return y is None or old is None or (
             shift < -_jitter(after) and y.bounds[1] - shift >= old.visibility.bounds[3]
         )
     if y is None:
@@ -2258,6 +2255,18 @@ def _text_edge_visible(screen):
     )
 
 
+def _content_viewport(screen):
+    if screen.content_viewport is None:
+        raise XError("The X screen shows no content area.")
+    return screen.content_viewport
+
+
+def _detail_of(screen):
+    if screen.detail is None:
+        raise XError("The X post detail has no readable content.")
+    return screen.detail
+
+
 class X:
     name = "x"
 
@@ -2346,15 +2355,19 @@ class X:
         return result
 
     def _wait_for(self, predicate, description, *, interval=0.3):
-        for attempt in range(READ_ATTEMPTS):
+        attempt = 1
+        while True:
             screen = self._snapshot()
             if screen.kind == "drawer":
                 self._verify_account(screen)
             if predicate(screen):
                 return screen
-            if attempt < READ_ATTEMPTS - 1:
-                self.phone.wait(interval, purpose="readiness")
-        raise XError(f"Cannot verify {description}: {screen.reason or screen.kind}.")
+            if attempt == READ_ATTEMPTS:
+                raise XError(
+                    f"Cannot verify {description}: {screen.reason or screen.kind}."
+                )
+            self.phone.wait(interval, purpose="readiness")
+            attempt += 1
 
     def _tap(self, screen, label):
         targets = [target for target in screen.controls if target.label == label]
@@ -2536,11 +2549,28 @@ class X:
                 and screen.query == self.query
                 and screen.tab == SEARCH_TABS[self.result_tab]
             )
-        return screen.kind == "home" and screen.tab == TIMELINES[self.timeline]
+        return screen.kind == "home" and screen.tab == self._timeline_tab()
+
+    def _timeline_tab(self):
+        if self.timeline is None:
+            raise XError("Start X and verify its account before browsing.")
+        return TIMELINES[self.timeline]
 
     def _require_started(self):
-        if self.verified_account is None or self._screen is None:
+        if self.verified_account is None:
             raise XError("Start X and verify its account before browsing.")
+        return self._selected_screen()
+
+    def _selected_screen(self):
+        """The verified screen that holds the selected occurrence."""
+        if self._screen is None:
+            raise XError("Start X and verify its account before browsing.")
+        return self._screen
+
+    def _selected_index(self):
+        if self._index is None:
+            raise XError("The selected X post is no longer observable.")
+        return self._index
 
     def _check_timeline(self, screen, before=None, *, scrolling=False):
         if screen.kind == "unsupported":
@@ -2580,7 +2610,7 @@ class X:
             if (
                 self.verified_account is None
                 or not (self._on_timeline(before) or before.collapsed)
-                or (screen.tab is not None and screen.tab != TIMELINES[self.timeline])
+                or (screen.tab is not None and screen.tab != self._timeline_tab())
             ):
                 raise XError("Collapsed X Home has no verified timeline continuity.")
             return
@@ -2616,6 +2646,7 @@ class X:
             elif last:
                 self._check_timeline(screen, before, scrolling=True)
             self.phone.wait(0.3, purpose="readiness")
+        raise XError("Cannot verify X advancement past the Home composer.")
 
     def _advance_alignment(self, before, screen, pending):
         self._check_timeline(screen, before, scrolling=True)
@@ -2670,6 +2701,12 @@ class X:
         if screen.collapsed and not before.collapsed and not moved:
             raise XError("Cannot verify movement into collapsed X Home.")
         return screen, offset, moved
+
+    def _native_motion(self):
+        """The shift and evidence of an advance that only native motion verified."""
+        if self._motion_shift is None or self.last_scroll_evidence is None:
+            raise XError("X advanced without verified native motion.")
+        return self._motion_shift, self.last_scroll_evidence
 
     def _select(self, screen, index):
         self._screen, self._index = screen, index
@@ -2827,10 +2864,10 @@ class X:
         from .links import wait_for_clipboard_dismissal
 
         with self._operation():
-            self._require_started()
+            before = self._require_started()
             screen = wait_for_clipboard_dismissal(self, self._snapshot())
-            self._check_timeline(screen, self._screen)
-            if self._screen.empty and screen.empty:
+            self._check_timeline(screen, before)
+            if before.empty and screen.empty:
                 return self._select(screen, None)
             self._refresh_alignment(screen)
             if self._index is None or not screen.posts[self._index].observable:
@@ -2843,17 +2880,15 @@ class X:
             source = self.observe()
             if source is None:
                 raise XError("An X inspection requires a selected post.")
-            if (
-                sum(p.content_key == source.content_key for p in self._screen.posts)
-                != 1
-            ):
+            browsing = self._selected_screen()
+            if sum(p.content_key == source.content_key for p in browsing.posts) != 1:
                 raise XError("The selected X inspection target is ambiguous.")
             targets = [t for t in source.targets if t.label == label]
             if len(targets) != 1 or targets[0].visibility.visible_bounds is None:
                 raise XError(f"No visible X {label} target.")
             target = targets[0].visibility
             minimum = (
-                self._screen.content_viewport[2] - self._screen.content_viewport[0]
+                browsing.content_viewport[2] - browsing.content_viewport[0]
             ) * 0.04
             regions = [
                 r
@@ -2868,8 +2903,9 @@ class X:
             if kind == "detail":
                 from .inspection import _verify_main_source
 
-                _verify_main_source(source, screen.detail.main_post)
-                if screen.detail.main_header_visible is False:
+                detail = _detail_of(screen)
+                _verify_main_source(source, detail.main_post)
+                if detail.main_header_visible is False:
                     screen = self._restore_main_header(screen, source=source)
             yield source, screen
             current = self._snapshot()
@@ -2879,12 +2915,12 @@ class X:
                 from .inspection import _detail_context, _verify_main_source
 
                 _detail_context(screen, current)
-                _verify_main_source(source, current.detail.main_post)
+                _verify_main_source(source, _detail_of(current).main_post)
             self._inspection_back(
                 current, source=source if kind == "detail" else None, reference=screen
             )
             restored = self._wait_for(
-                lambda s: s.kind == self._screen.kind,
+                lambda s: s.kind == self._selected_screen().kind,
                 "return to the X browsing context",
             )
             self._check_timeline(restored, self._screen)
@@ -2903,11 +2939,12 @@ class X:
             screen = self._snapshot()
             _detail_context(before, screen)
             _detail_context(reference, screen)
-            _verify_main_source(source, screen.detail.main_post)
+            detail = _detail_of(screen)
+            _verify_main_source(source, detail.main_post)
             shift = _scroll_motion(screen, before)
-            if screen.detail.main_header_visible is True:
+            if detail.main_header_visible is True:
                 return screen
-            if screen.detail.main_header_visible is None or shift >= -_jitter(screen):
+            if detail.main_header_visible is None or shift >= -_jitter(screen):
                 raise XError("Cannot verify progress toward the X main-post header.")
         raise XError("Cannot restore the X main-post header within the limit.")
 
@@ -2937,7 +2974,7 @@ class X:
             _detail_context(before, screen)
             _detail_context(reference, screen)
             if source is not None:
-                _verify_main_source(source, screen.detail.main_post)
+                _verify_main_source(source, _detail_of(screen).main_post)
             shift = _scroll_motion(screen, before)
             if screen.collapsed and shift >= -_jitter(screen):
                 raise XError(
@@ -3008,13 +3045,14 @@ class X:
         return not_interested(self)
 
     def _refresh_alignment(self, screen):
+        previous, selected_index = self._selected_screen(), self._index
         try:
-            _alignment(self._screen, screen, refresh_index=self._index)
+            _alignment(previous, screen, refresh_index=selected_index)
             return
         except XError:
-            if self._index is None:
+            if selected_index is None:
                 raise
-        selected = self._screen.posts[self._index]
+        selected = previous.posts[selected_index]
         positions = [p.visibility.bounds[1] for p in screen.posts]
         if positions != sorted(set(positions)):
             raise XError("X post ordering changed outside adapter scrolling.")
@@ -3028,7 +3066,7 @@ class X:
             index, current = candidates[0]
             try:
                 _alignment(
-                    replace(self._screen, posts=(selected,), fragments=()),
+                    replace(previous, posts=(selected,), fragments=()),
                     replace(screen, posts=(current,), fragments=()),
                 )
             except XError:
@@ -3038,13 +3076,13 @@ class X:
                 return
         rejected = {
             item.bounds
-            for item in self._screen.rejected_posts
+            for item in previous.rejected_posts
             if item.bounds and item.bounds[1] >= selected.visibility.bounds[3]
         }
         revealed = [
             post
             for index, post in enumerate(screen.posts)
-            if index > self._index and post.visibility.bounds in rejected
+            if index > selected_index and post.visibility.bounds in rejected
         ]
         if not revealed or len({p.visibility.bounds for p in revealed}) != len(
             revealed
@@ -3057,7 +3095,7 @@ class X:
         stable = replace(
             screen, posts=tuple(p for p in screen.posts if p not in revealed)
         )
-        _alignment(self._screen, stable, refresh_index=self._index)
+        _alignment(previous, stable, refresh_index=selected_index)
 
     def _scroll_on_unanchored(self, screen, passed, scroll_budget):
         """Pass content that leaves no anchor for a verified scroll.
@@ -3100,9 +3138,10 @@ class X:
         """Select the next visible occurrence, scrolling with bounded verification."""
         with self._operation():
             self.observe()
-            if self._screen.empty:
+            screen = self._selected_screen()
+            if screen.empty:
                 return None
-            screen, index = self._screen, self._index
+            index = self._selected_index()
             self.navigation_gaps = []
             selected_key = screen.posts[index].content_key
             geometric_cursor = False
@@ -3140,14 +3179,15 @@ class X:
                 after, offset, moved = self._advance_snapshot(screen, pending)
                 if offset is None:
                     geometric_cursor = True
-                    self.navigation_gaps.append(dict(self.last_scroll_evidence))
+                    motion_shift, evidence = self._native_motion()
+                    self.navigation_gaps.append(dict(evidence))
                     # Native motion gives a geometric cursor, not an assertion
                     # that every intervening item parsed or was observed.
                     cursor = (
                         screen.posts[index].visibility.bounds[1]
                         if 0 <= index < len(screen.posts)
-                        else screen.content_viewport[1] - 1
-                    ) + self._motion_shift
+                        else _content_viewport(screen)[1] - 1
+                    ) + motion_shift
                     new_index = (
                         sum(p.visibility.bounds[1] <= cursor + _jitter(after) for p in after.posts)
                         - 1

@@ -1,6 +1,11 @@
 """Native post-detail toolbar ownership, separate from authored Close labels."""
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .models import DetailHeader
 from .nodes import controls, native, visible
@@ -31,8 +36,8 @@ def toolbar_owner(chain, viewport):
         or owner[0] is not shell
         or owner[1].get("class") != "android.widget.FrameLayout"
         or not native(owner[1])
-        or bounds(shell) is None
-        or bounds(owner[1]) != (viewport[0], bounds(shell)[3], *viewport[2:])
+        or (shell_rect := bounds(shell)) is None
+        or bounds(owner[1]) != (viewport[0], shell_rect[3], *viewport[2:])
     ):
         return False
     return all(
@@ -74,7 +79,7 @@ def close_target(header, chain, viewport, overlays):
     for button in (close, search):
         if len(button) != 1 or len(button[0]) or text_of(button[0]):
             return None
-    rect = bounds(header)
+    rect = required_bounds(header)
     for node in chain[1:]:
         if (
             len(node) != 1
@@ -84,7 +89,7 @@ def close_target(header, chain, viewport, overlays):
             or node.get("clickable") != ("true" if node is chain[-1] else "false")
         ):
             return None
-    left, middle, right = map(bounds, (close, title, search))
+    left, middle, right = map(required_bounds, (close, title, search))
     if (
         rect[:3] != viewport[:3]
         or not 0 < rect[3] - rect[1] < (rect[2] - rect[0]) * 0.25

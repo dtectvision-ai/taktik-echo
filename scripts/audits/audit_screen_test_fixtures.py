@@ -215,6 +215,8 @@ MINIMAL_TREES: dict[str, tuple[int, str]] = {
         (2, "the tree normalisation d.xpath() applies, on the shape of a real dump."),
     "tests/unit/shared/ui/test_language_engine.py":
         (5, "the language scoring rules shared by both platforms."),
+    "tests/unit/shared/ui/test_bounds.py":
+        (1, "a node's rectangle, read leniently or required: one laid-out node under the root."),
     "tests/unit/social_media/instagram/workflows/automation/feed/test_feed_suggestions_carousel_framing.py":
         (1,
          ("a carousel with no visible band (no feed list, no tab bar): the framing guard; every "

@@ -5,7 +5,12 @@ from dataclasses import dataclass
 
 from lxml.etree import _Element
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .constants import PACKAGE
 from .nodes import controls, exposed, uncovered_part, visible
@@ -64,6 +69,7 @@ def _photo_card(photo, viewport, overlays):
     rect = bounds(card)
     if (
         not _native(card)
+        or rect is None
         or card.get("class") != "android.view.ViewGroup"
         or card.get("clickable") != "false"
         or text_of(card)
@@ -118,24 +124,24 @@ def _photo_caption_order(metadata, caption_group, viewport, overlays):
         )
     ):
         return False
-    return bounds(caption_group)[1] >= max(bounds(node)[3] for node in roles)
+    return required_bounds(caption_group)[1] >= max(
+        required_bounds(node)[3] for node in roles
+    )
 
 
 def _photo_caption(card, viewport, overlays):
     authors = [
-        node
+        (node, details)
         for node in card.iter("node")
         if node.get("class") == "android.widget.Button"
-        and read_reel_author(node) is not None
+        and (details := read_reel_author(node)) is not None
     ]
-    if (
-        len(authors) != 1
-        or not _native(authors[0])
-        or not visible(authors[0], viewport, overlays)
-    ):
+    if len(authors) != 1:
         return None
-    author = authors[0]
-    name = read_reel_author(author).display_name
+    author, details = authors[0]
+    if not _native(author) or not visible(author, viewport, overlays):
+        return None
+    name = details.display_name
     metadata = author.getparent()
     if (
         not _native(metadata)
@@ -179,7 +185,7 @@ def _photo_caption(card, viewport, overlays):
     rail = [
         c
         for c in controls(card, viewport, overlays)
-        if c.bounds[0] >= bounds(metadata)[2]
+        if c.bounds[0] >= required_bounds(metadata)[2]
     ]
     if sum(re.fullmatch(r"[\d.,KMB]+ comments", c.label) is not None for c in rail) > 1:
         return None

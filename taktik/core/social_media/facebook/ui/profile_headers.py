@@ -2,7 +2,7 @@
 
 from itertools import pairwise
 
-from taktik.core.shared.ui.geometry import bounds, text_of
+from taktik.core.shared.ui.geometry import bounds, required_bounds, text_of
 
 from .constants import PACKAGE
 from .nodes import visible
@@ -24,10 +24,10 @@ def _passive(node):
 
 def _partition(owner, children):
     outer = bounds(owner)
-    rects = [bounds(child) for child in children]
+    rects = [rect for child in children if (rect := bounds(child)) is not None]
     return (
         outer is not None
-        and all(rect is not None for rect in rects)
+        and len(rects) == len(children)
         and rects[0][0] == outer[0]
         and rects[-1][2] == outer[2]
         and all(rect[1] == outer[1] and rect[3] == outer[3] for rect in rects)
@@ -45,7 +45,7 @@ def _is_toolbar(bar, viewport, overlays):
         or not _partition(bar, bar)
     ):
         return False
-    rect = bounds(bar)
+    rect = required_bounds(bar)
     width = viewport[2] - viewport[0]
     return (
         rect[0] == viewport[0]

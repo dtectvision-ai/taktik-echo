@@ -38,8 +38,7 @@ class RedditBrowser(PlatformBrowser):
     error_type = RedditError
 
     def __init__(self, phone, enabled_workflows):
-        self.enabled = self.checked_workflows(enabled_workflows)
-        super().__init__(phone)
+        super().__init__(phone, enabled_workflows)
         self.browser = Reddit(phone)
         self._occurrence = 0
         self._session_id = uuid4().hex

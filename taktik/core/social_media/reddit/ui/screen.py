@@ -6,7 +6,12 @@ from typing import Protocol
 
 from lxml import etree
 
-from taktik.core.shared.ui.geometry import bounds, free_regions, intersection
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    free_regions,
+    intersection,
+    required_bounds,
+)
 from taktik.core.social_media.reddit.ui.constants import PACKAGE
 from taktik.core.social_media.reddit.ui.detail import Detail, read_detail
 from taktik.core.social_media.reddit.ui.labels import (
@@ -34,14 +39,16 @@ from taktik.core.social_media.reddit.ui.visits import (
 )
 
 # Kinds that browsing leaves with one Back: they cover the feed instead of replacing a tab.
-OVERLAYS = {
-    "community_menu",
-    "media_viewer",
-    "post_menu",
-    "sheet",
-    "leave_dialog",
-    "unknown",
-}
+OVERLAYS = frozenset(
+    {
+        "community_menu",
+        "media_viewer",
+        "post_menu",
+        "sheet",
+        "leave_dialog",
+        "unknown",
+    }
+)
 # Screens an inspection opens from a post, which browsing leaves through their Back control.
 VISITS = {"post_detail", "user_profile"}
 SYSTEM_NAVIGATION = "com.android.systemui:id/navigation_bar_frame"
@@ -165,9 +172,16 @@ class Screen:
     user: UserProfile | None = None
     viewer: Viewer | None = None
 
+    @property
+    def feed_viewport(self):
+        """The viewport of a feed screen, which every feed reading needs."""
+        if self.viewport is None:
+            raise ValueError(f"A Reddit {self.kind} screen has no feed viewport.")
+        return self.viewport
+
     def posts_within(self, items=None):
         """The posts whose header the viewport shows, in feed order."""
-        top, bottom = self.viewport[1], self.viewport[3]
+        top, bottom = self.feed_viewport[1], self.feed_viewport[3]
         return [
             item
             for item in (self.items if items is None else items)
@@ -191,7 +205,7 @@ class Screen:
     def passed(self, key):
         """The kinds of the items between the post of `key` and the next post that does not start
         above the viewport."""
-        top, bottom = self.viewport[1], self.viewport[3]
+        top, bottom = self.feed_viewport[1], self.feed_viewport[3]
         kinds = []
         for item in self.after(key):
             if item.kind != "post":
@@ -207,7 +221,7 @@ class Screen:
     def scroll_region(self, narrowest):
         """The tallest part of the viewport that no interactive post covers, at least `narrowest`
         wide."""
-        regions = free_regions(self.viewport, self.interactive, narrowest)
+        regions = free_regions(self.feed_viewport, self.interactive, narrowest)
         return max(regions, key=lambda r: (r[3] - r[1], r[2] - r[0]), default=None)
 
 
@@ -249,7 +263,7 @@ def read_screen(xml, size):
             empty=EMPTY_RESULTS in ids,
         )
     if kind == "leave_dialog":
-        return replace(screen, community=leave_question(ids)["community"])
+        return replace(screen, community=leave_community(ids))
     if kind == "subreddit":
         screen = replace(
             screen, community=shown_community(ids), membership=membership(root, ids)
@@ -267,7 +281,7 @@ def read_screen(xml, size):
 
 
 def screen_kind(root, ids):
-    if leave_question(ids):
+    if leave_community(ids):
         return "leave_dialog"
     if dialog_shown(root):
         return "unknown"
@@ -298,14 +312,15 @@ def screen_kind(root, ids):
     return "unknown"
 
 
-def leave_question(ids):
-    """The match of the leave dialog's question, or None where no such dialog shows."""
+def leave_community(ids):
+    """The community the leave dialog's question names, or None where no such dialog shows."""
     message = ids.get(DIALOG_MESSAGE)
-    return (
+    found = (
         LEAVE_QUESTION.fullmatch(message.get("text", ""))
         if message is not None
         else None
     )
+    return found["community"] if found else None
 
 
 def membership(root, ids):
@@ -317,14 +332,16 @@ def membership(root, ids):
         *(
             button
             for button in membership_buttons(ids.get(HEADER_MEMBERSHIP))
-            if toolbar is None or bounds(button)[1] >= bounds(toolbar)[3]
+            if toolbar is None
+            or required_bounds(button)[1] >= required_bounds(toolbar)[3]
         ),
     ]
     if not candidates:
         return None
     control = candidates[0]
-    action = MEMBERSHIP.fullmatch(control.get("content-desc"))["action"]
-    return Membership(joined=action == LEAVE, bounds=bounds(control))
+    return Membership(
+        joined=membership_action(control) == LEAVE, bounds=required_bounds(control)
+    )
 
 
 def membership_buttons(scope):
@@ -333,8 +350,14 @@ def membership_buttons(scope):
     return [
         node
         for node in scope.iter("node")
-        if MEMBERSHIP.fullmatch(node.get("content-desc") or "") and shown(node)
+        if membership_action(node) is not None and shown(node)
     ]
+
+
+def membership_action(node):
+    """The action a membership control offers, or None for a node that is no such control."""
+    found = MEMBERSHIP.fullmatch(node.get("content-desc") or "")
+    return found["action"] if found else None
 
 
 def dialog_shown(root):
@@ -455,12 +478,15 @@ def feed_items(column, kind, community):
 def viewport(ids, size, top_bar=TOP_BAR):
     """The part of the feed that no bar covers."""
     screen = (0, 0, *size)
-    left, top, right, bottom = intersection(bounds(ids["feed_lazy_column"]), screen)
+    feed = intersection(required_bounds(ids["feed_lazy_column"]), screen)
+    if feed is None:
+        raise ValueError("The Reddit feed column is off the screen.")
+    left, top, right, bottom = feed
     if shown(ids.get(top_bar)):
-        top = max(top, bounds(ids[top_bar])[3])
+        top = max(top, required_bounds(ids[top_bar])[3])
     for lower in (BOTTOM_BAR, SYSTEM_NAVIGATION):
         if shown(ids.get(lower)):
-            bottom = min(bottom, bounds(ids[lower])[1])
+            bottom = min(bottom, required_bounds(ids[lower])[1])
     return left, top, right, bottom
 
 
@@ -488,5 +514,5 @@ def detail_viewport(root, ids, size):
     """The part of a post detail that neither its app bar nor its comment field covers."""
     left, top, right, bottom = viewport(ids, size, DETAIL_BAR)
     for comment_field in described_controls(root, (JOIN_CONVERSATION,)):
-        bottom = min(bottom, bounds(comment_field)[1])
+        bottom = min(bottom, required_bounds(comment_field)[1])
     return left, top, right, bottom

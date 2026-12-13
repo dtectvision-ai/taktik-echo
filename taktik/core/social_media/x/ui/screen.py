@@ -1946,7 +1946,10 @@ def _market_card(container, media, actions, viewport, overlays, quote_card=None)
     ):
         raise _Unsupported("Unrecognized market card icon.")
     return MarketCard(
-        *(n.get("text") for n in (name, symbol, price, change)),
+        name.get("text"),
+        symbol.get("text"),
+        price.get("text"),
+        change.get("text"),
         _visibility(wrapper if adjacent_assets else card, viewport, overlays),
         adjacent_assets=adjacent_assets,
     ), set(wrapper.iter())
@@ -2602,7 +2605,7 @@ def _post(header, viewport, overlaps, *, header_cover=None, allow_missing_handle
     body_view = _visibility(body, viewport, overlaps) if body is not None else None
     body_text = body.get("text") if body is not None else None
     if handle is None:
-        if body is None or not (
+        if body_view is None or not (
             body_view.unobscured
             or (
                 header_cover is not None
@@ -3359,6 +3362,7 @@ def _fragment(container, viewport, overlays, *, collapsed=False):
         )
     if (
         collapsed
+        and body is not None
         and _clipped_gif_before_footer(container, body, media, viewport)
         and _visibility(body, viewport, overlays).accessible
     ):
@@ -3828,12 +3832,13 @@ def _read_window(window, area, external, keyboard, system_bars):
         top, bottom = _collapsed_home(scope, landing, area, system_bars)
         overlays.append((area[0], bottom, area[2], area[3]))
     else:
+        search_back = None
         if standalone:
             if kind not in {"search_results", "profile", "detail"}:
                 raise _Unsupported("Unsupported standalone X screen.")
             if kind == "search_results" and not collapsed:
-                back = _one(_desc(scope, "Back"), "search Back")
-                back_target = _target(back, "Back", scope, area, external)
+                search_back = _one(_desc(scope, "Back"), "search Back")
+                back_target = _target(search_back, "Back", scope, area, external)
                 if not back_target.visibility.unobscured:
                     raise _Unsupported("Search Back control is obscured.")
                 controls.append(back_target)
@@ -3957,8 +3962,9 @@ def _read_window(window, area, external, keyboard, system_bars):
                     or _rect(target)[3] > top
                     or not _visibility(query_node, area, external).unobscured
                     or (
-                        standalone
-                        and _header_bar(back, scope) is not _header_bar(search, scope)
+                        search_back is not None
+                        and _header_bar(search_back, scope)
+                        is not _header_bar(search, scope)
                     )
                 ):
                     raise _Unsupported("Invalid noneditable query header.")

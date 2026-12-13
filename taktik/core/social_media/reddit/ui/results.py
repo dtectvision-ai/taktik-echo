@@ -3,7 +3,7 @@ merged description, and the headers and modules between them."""
 
 from dataclasses import dataclass
 
-from taktik.core.shared.ui.geometry import bounds
+from taktik.core.shared.ui.geometry import required_bounds
 from taktik.core.social_media.reddit.ui.labels import SEARCH_COUNTS, SEARCH_RESULT
 from taktik.core.social_media.reddit.ui.posts import Post, content_key, has_content
 
@@ -70,8 +70,8 @@ def read_result(node):
     if any(n.get("resource-id") == RESULT for n in node.iter("node")):
         post = read_card(node)
         if post is not None:
-            return ResultCard("post", bounds(node), post)
-    return ResultCard("unknown", bounds(node))
+            return ResultCard("post", required_bounds(node), post)
+    return ResultCard("unknown", required_bounds(node))
 
 
 def read_card(node):

@@ -3,7 +3,14 @@
 import re
 from dataclasses import dataclass
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from lxml.etree import _Element
+
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .constants import PACKAGE
 from .models import Span
@@ -12,7 +19,7 @@ from .nodes import native, visible
 
 @dataclass(frozen=True)
 class SharedPost:
-    scope: object
+    scope: _Element
     author: str
     destination: str
     metadata: str
@@ -71,8 +78,8 @@ class SharedPost:
             node
             for node in self.caption_nodes
             if visible(node, self.viewport, self.overlays)
-            and self.viewport[1] < bounds(node)[1]
-            and bounds(node)[3] < self.viewport[3]
+            and self.viewport[1] < required_bounds(node)[1]
+            and required_bounds(node)[3] < self.viewport[3]
         )
         truncated = any(
             re.search(r"(?:…|\.\.\.)\s*(?:more|See more)$", text) for text in self.body
@@ -89,7 +96,7 @@ class SharedPost:
             "metadata": self.metadata,
             "metadata_complete": all(
                 visible(node, self.viewport, self.overlays)
-                and bounds(node)[3] < self.viewport[3]
+                and required_bounds(node)[3] < self.viewport[3]
                 for node in self.scope[0]
                 if text_of(node) == self.metadata
             ),
@@ -103,7 +110,7 @@ class SharedPost:
             "caption_complete": bool(self.caption_nodes)
             and len(readable) == len(self.caption_nodes)
             and not truncated
-            and bounds(self.scope)[3] < self.viewport[3],
+            and required_bounds(self.scope)[3] < self.viewport[3],
         }
 
 
@@ -143,11 +150,11 @@ def attribution(header):
         or text_of(picture) != text_of(author) + " profile picture"
         or not text_of(author)
         or not text_of(destination)
-        or bounds(picture)[2] > bounds(author)[0]
-        or bounds(author)[2] >= bounds(destination)[0]
-        or bounds(author)[1::2] != bounds(destination)[1::2]
-        or bounds(meta)[1] < bounds(row)[3]
-        or bounds(meta)[0] != bounds(author)[0]
+        or required_bounds(picture)[2] > required_bounds(author)[0]
+        or required_bounds(author)[2] >= required_bounds(destination)[0]
+        or required_bounds(author)[1::2] != required_bounds(destination)[1::2]
+        or required_bounds(meta)[1] < required_bounds(row)[3]
+        or required_bounds(meta)[0] != required_bounds(author)[0]
     ):
         raise ValueError("unverified shared-post attribution geometry")
     return author, destination, meta
@@ -195,8 +202,8 @@ def image_pair_surfaces(scope):
             images.append(cell[0])
         if len(images) != 2:
             continue
-        left, right = map(bounds, images)
-        outer = bounds(row)
+        left, right = map(required_bounds, images)
+        outer = required_bounds(row)
         if (
             left[1::2] == right[1::2]
             and left[1] == outer[1]
@@ -250,10 +257,13 @@ def shared_layout(card, header, viewport, overlays):
             or not native(node)
             for node in (card, wrapper, inset)
         )
-        or not bounds(card)[0] < bounds(inset)[0] < bounds(inset)[2] < bounds(card)[2]
-        or bounds(wrapper)[1] != bounds(inset)[1]
-        or bounds(inset)[1] != bounds(inner_header)[1]
-        or bounds(wrapper)[1] < bounds(header)[3]
+        or not required_bounds(card)[0]
+        < required_bounds(inset)[0]
+        < required_bounds(inset)[2]
+        < required_bounds(card)[2]
+        or required_bounds(wrapper)[1] != required_bounds(inset)[1]
+        or required_bounds(inset)[1] != required_bounds(inner_header)[1]
+        or required_bounds(wrapper)[1] < required_bounds(header)[3]
     ):
         raise ValueError("unverified nested shared ownership")
     outer_author, _, _ = attribution(header)
@@ -295,7 +305,9 @@ def shared_layout(card, header, viewport, overlays):
 def shared_evidence(shared):
     return tuple(
         Span(
-            text_of(node), bounds(node), visible(node, shared.viewport, shared.overlays)
+            text_of(node),
+            required_bounds(node),
+            visible(node, shared.viewport, shared.overlays),
         )
         for node in shared.scope[0].iter("node")
         if node.get("class") == "android.widget.Button" and native(node)

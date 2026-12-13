@@ -52,7 +52,12 @@ class CaptionReading:
 
     @property
     def exceeds_viewport(self):
-        if not self._consistent or not self.body or not set(self.body) <= self.readable:
+        if (
+            not self._consistent
+            or not self.body
+            or not set(self.body) <= self.readable
+            or self._viewport is None
+        ):
             return False
         top = min(rect[1] for rect in self._positions.values())
         bottom = max(rect[3] for rect in self._positions.values())

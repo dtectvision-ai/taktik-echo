@@ -44,7 +44,9 @@ def heading_indicator(node, surface):
 
 def photo_sphere_heading(node):
     wrapper = node.getparent()
-    surface = wrapper.getparent() if wrapper is not None else None
+    if wrapper is None:
+        return False
+    surface = wrapper.getparent()
     return (
         surface is not None
         and photo_sphere(surface)
@@ -89,10 +91,9 @@ def photo_sphere(node):
         or node.get("clickable") != "true"
         or node.get("enabled") != "true"
         or text_of(node)
-        or bounds(node) is None
+        or (rect := bounds(node)) is None
     ):
         return False
-    rect = bounds(node)
     for owner in (node, *node.iterancestors()):
         if owner.tag == "hierarchy":
             continue
@@ -166,8 +167,8 @@ def photo_sphere(node):
             and options[0].get("enabled") == "true"
             and options[0].get("visible-to-user") != "false"
             and card[0] is not wrapper
-            and bounds(card[0]) is not None
-            and rect[1] >= bounds(card[0])[3]
+            and (header := bounds(card[0])) is not None
+            and rect[1] >= header[3]
         )
     row = card
     while (

@@ -142,8 +142,7 @@ class XBrowser(PlatformBrowser):
     error_type = XError
 
     def __init__(self, phone, enabled_workflows):
-        self.enabled = self.checked_workflows(enabled_workflows)
-        super().__init__(phone)
+        super().__init__(phone, enabled_workflows)
         self.browser = X(phone)
         self.workflow = None
         self.target = ""
@@ -164,7 +163,7 @@ class XBrowser(PlatformBrowser):
         self._expanded_source_key = None
         self._post_link = None
 
-    def start(self, username, workflow, target="", *, search_tab="top"):
+    def start(self, account, workflow, target="", *, search_tab="top"):
         if search_tab not in {"top", "latest"} or (
             workflow != "search" and search_tab != "top"
         ):
@@ -176,10 +175,10 @@ class XBrowser(PlatformBrowser):
                 "X requires an enabled workflow; only search accepts a target."
             )
         if workflow == "search":
-            self.browser.start(username, workflow, query=target, result_tab=search_tab)
+            self.browser.start(account, workflow, query=target, result_tab=search_tab)
         else:
-            self.browser.start(username, workflow)
-        self.workflow, self.target, self._username = workflow, target, username
+            self.browser.start(account, workflow)
+        self.workflow, self.target, self._username = workflow, target, account
         self.search_tab = search_tab
         self._occurrence += 1
         self._valid = True
@@ -208,7 +207,7 @@ class XBrowser(PlatformBrowser):
         self.workflow = self.browser.timeline
         self.target = self.browser.query or ""
         self.search_tab = self.browser.result_tab
-        self._username = self.browser.verified_account.removeprefix("@")
+        self._username = self._verified_username()
         self._occurrence += 1
         self._valid = True
 
@@ -218,12 +217,22 @@ class XBrowser(PlatformBrowser):
         self.browser.resume()
         self._occurrence += 1
 
-    def observe(self, frame_count=1, interval=1.0, previous=None):
-        if not self.browsing_valid:
+    def _verified_username(self):
+        account = self.browser.verified_account
+        if account is None:
+            raise XError("X recovery verified no account.")
+        return account.removeprefix("@")
+
+    def _browsing_workflow(self):
+        if not self.browsing_valid or self.workflow is None:
             raise XError("Start X and verify its account before browsing.")
+        return self.workflow
+
+    def observe(self, frame_count=1, interval=1.0, previous=None):
+        workflow = self._browsing_workflow()
         post = self.browser.observe()
         if post is None:
-            raise FeedEmpty(f"The X {self.workflow} timeline is empty.")
+            raise FeedEmpty(f"The X {workflow} timeline is empty.")
         identity_key = self._expanded_source_key or post.content_key
         identity = f"x:{self._occurrence}:{identity_key}"
         self._require_same_post_while_gathering(previous, post.content_key)
@@ -240,7 +249,7 @@ class XBrowser(PlatformBrowser):
             self.browser.verified_account,
             self.browser.timeline,
         )
-        if self.workflow == "search":
+        if workflow == "search":
             context["search_query"] = self.browser.query
             context["search_tab"] = self.browser.result_tab
         if self.browser.navigation_gaps:
@@ -284,7 +293,7 @@ class XBrowser(PlatformBrowser):
             username=post.author.removeprefix("@"),
             caption=post.body or "",
             identity=identity,
-            workflow=self.workflow,
+            workflow=workflow,
             platform="x",
             source_key=post.content_key,
             frames=frames,

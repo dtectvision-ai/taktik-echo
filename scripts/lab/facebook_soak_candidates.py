@@ -58,6 +58,14 @@ def _rect(node):
     return rect if rect[2] > rect[0] and rect[3] > rect[1] else None
 
 
+def _native_rect(node):
+    """The rectangle of a node `_native` accepted, which always has one."""
+    rect = _rect(node)
+    if rect is None:
+        raise ValueError(f"A {node.get('class')} node has no positive bounds.")
+    return rect
+
+
 def _contains(outer, inner):
     return (
         outer is not None
@@ -132,7 +140,7 @@ def _search_context(nodes):
         node
         for node in nodes
         if node.get("class") == "android.widget.TabWidget"
-        and TAB.fullmatch(_label(node))
+        and _tab_category(node) is not None
         and _actionable(node)
     ]
     edits = [
@@ -145,20 +153,23 @@ def _search_context(nodes):
         return None
     return {
         "query": edits[0].get("text"),
-        "category": TAB.fullmatch(_label(selected[0])).group(1).lower(),
+        "category": _tab_category(selected[0]),
         "tabs": [_metadata(node) for node in tabs],
-        "available_tabs": [
-            TAB.fullmatch(_label(node)).group(1).lower() for node in tabs
-        ],
+        "available_tabs": [_tab_category(node) for node in tabs],
         "query_control": _metadata(edits[0]),
     }
+
+
+def _tab_category(node):
+    match = TAB.fullmatch(_label(node))
+    return match.group(1).lower() if match else None
 
 
 def _empty_candidate(nodes, search):
     if search is None:
         return None
     bottom = max(_rect_from_attributes(tab)[3] for tab in search["tabs"])
-    body = [node for node in nodes if _native(node) and _rect(node)[1] >= bottom]
+    body = [node for node in nodes if _native(node) and _native_rect(node)[1] >= bottom]
     empty_labels = [
         node
         for node in body
@@ -203,7 +214,7 @@ def _empty_candidate(nodes, search):
 
 
 def _rect_from_attributes(attributes):
-    return _rect(ET.Element("node", attributes))
+    return _native_rect(ET.Element("node", attributes))
 
 
 def _empty_label(label):
@@ -314,6 +325,7 @@ def _shared_candidates(xml, viewport):
 
 def _reels_photo_owner(photo, parents):
     owner = parents.get(photo)
+    pager = None
     while owner is not None:
         if not _native(owner):
             return None
@@ -326,6 +338,7 @@ def _reels_photo_owner(photo, parents):
         owner = pager
     if (
         owner is None
+        or pager is None
         or not _native(owner)
         or owner.get("class") != "android.view.ViewGroup"
         or not _native(pager)

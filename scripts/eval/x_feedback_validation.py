@@ -34,6 +34,8 @@ def _find_undo(app, source, *, preference=None):
             lambda s: _receipt(app, source, s) is not None, "feedback Undo"
         )
         receipt = _receipt(app, source, screen)
+        if receipt is None:
+            raise XError("The screen the wait accepted shows no feedback Undo receipt.")
         if receipt.preference is not None:
             if preference is not None and receipt.preference != preference:
                 raise XError("The X feedback preference changed while revealing Undo.")

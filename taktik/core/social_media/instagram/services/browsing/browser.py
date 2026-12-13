@@ -4,10 +4,10 @@ from contextlib import suppress
 from datetime import datetime, timezone
 
 from taktik.core.compat.selectors.platforms import register_platform
-from taktik.core.shared.browsing import PlatformError, PostObservation
+from taktik.core.shared.browsing import ActionResult, PlatformError, PostObservation
 from taktik.core.shared.native_app_browser import NativeAppBrowser
 from taktik.core.shared.phone_interaction import Result, Status
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.social_media.instagram.services.browsing.framing import HomeScroll
 from taktik.core.social_media.instagram.ui.posts import (
     FOLLOWING_LABEL,
@@ -70,29 +70,30 @@ class GridWorkflow:
 
     def open_next(self, app):
         for _ in range(4):
-            root = app.snapshot()
-            tiles = self._tiles(app, root)
-            image = app.phone.read("screenshot") if tiles else None
-            for index, tile in enumerate(tiles):
-                rect = bounds(tile)
-                if index < self.cursor:
-                    continue
-                digest = hashlib.sha256(
-                    image.crop(rect).resize((32, 32)).tobytes()
-                ).hexdigest()
-                if digest in self.seen:
-                    continue
-                if len(self.seen) >= 1000:
-                    self.seen.clear()
-                self.seen.add(digest)
-                self.cursor = index + 1
-                app.tap(tile)
-                app.sleep(1)
+            tiles = self._tiles(app, app.snapshot())
+            if tiles and self._open_unseen_tile(app, tiles):
                 return
             self._scroll_grid(app)
             app.sleep(0.6)
             self.cursor = 0
         raise PlatformError("No new post thumbnail could be opened from the grid.")
+
+    def _open_unseen_tile(self, app, tiles):
+        image = app.phone.read("screenshot")
+        for index, tile in enumerate(tiles[self.cursor :], start=self.cursor):
+            digest = hashlib.sha256(
+                image.crop(required_bounds(tile)).resize((32, 32)).tobytes()
+            ).hexdigest()
+            if digest in self.seen:
+                continue
+            if len(self.seen) >= 1000:
+                self.seen.clear()
+            self.seen.add(digest)
+            self.cursor = index + 1
+            app.tap(tile)
+            app.sleep(1)
+            return True
+        return False
 
     def _scroll_grid(self, app):
         app.phone.gesture(
@@ -174,9 +175,8 @@ class Instagram(NativeAppBrowser):
         register_platform(cls.name, lambda: CATALOGUES)
 
     def __init__(self, phone, enabled_workflows, *, scroll=None):
-        super().__init__(phone)
+        super().__init__(phone, enabled_workflows)
         self.scroll = scroll if scroll is not None else HomeScroll(phone)
-        self.enabled = self.checked_workflows(enabled_workflows)
         self.workflows = {
             "home": HomeWorkflow(),
             "reels": ReelsWorkflow(),
@@ -257,16 +257,16 @@ class Instagram(NativeAppBrowser):
             "Cannot read the active Instagram username from the profile."
         )
 
-    def start(self, username, workflow, target=""):
+    def start(self, account, workflow, target=""):
         self.launch()
         self.go_tab("profile_tab")
-        if self._profile_handle().casefold() != username.casefold():
+        if self._profile_handle().casefold() != account.casefold():
             raise PlatformError(
                 "The active Instagram username does not match the configured account mapping."
             )
         self.transition(workflow, target)
 
-    def transition(self, workflow, target):
+    def transition(self, workflow, target=""):
         if workflow not in self.enabled:
             raise PlatformError("The requested workflow is disabled.")
         self.close_caption()
@@ -294,7 +294,7 @@ class Instagram(NativeAppBrowser):
             return "ad"
         return "reel" if nodes(root, FEED_SELECTORS.reel_indicators) else "post"
 
-    def observe(self, frame_count, interval, previous=None):
+    def observe(self, frame_count=1, interval=1.0, previous=None):
         try:
             view = self._view()
             if previous and not same_content(view, previous, self.expanded):
@@ -498,6 +498,10 @@ class Instagram(NativeAppBrowser):
             ) from error
 
     def act(self, action, observation):
+        self._perform(action, observation)
+        return ActionResult()
+
+    def _perform(self, action, observation):
         self._require_action(action)
         if action in ("skip", "watch"):
             return
