@@ -1129,7 +1129,7 @@ No review of the acceptance list and the tests was recorded before the implement
 ### Mixed soak accounting
 
 - [x] `validated on device` A rotation opens the community, the search and Home, browses a few posts in each with one operation per post, leaves Reddit with the Home key and recovers; rotations repeat until the soak lasted its duration.
-  Run 06: 9 rotations of 6 posts in each feed, each ending with `leave` and `recover` steps, until 3916.2 seconds (the `soak` step).
+  Run 06: 9 rotations of 6 post steps in each feed, each ending with `leave` and `recover` steps, until 3916.2 seconds (the `soak` step).
 - [x] `validated on device` Each post takes the operation it offers that ran least so far, and each round trip runs at most 3 times.
   Run 06: each round trip ran 3 times and each visit 25 times, refusals included (`soak.coverage.operations`).
 - [x] `validated on device` A refusal is logged and the soak goes on; a refused round trip changed nothing.
@@ -1189,10 +1189,12 @@ Each run is listed, failed ones included, with what it showed; every failure was
 - `run-05`, commit `4d965dc6e`: the profile without a username and the age-gated profile were refused as planned, then the run failed at 1060 seconds on `r02-search-5` when the phone left adb; the host's lid was closed at 18:11 and the host suspended at 18:17, so the cleanup and the keyboard restore could not reach the phone and its failure capture is unavailable.
   The phone kept its uptime; once it was back, no controller had reserved it, the account lock was free, it showed the launcher, and the Samsung keyboard was selected again by hand; no change was pending, since the failed step was a visit.
 
-- `run-06`, commit `17120665f`: passed in 3923.2 seconds with every gate held: 9 rotations, 54 posts in each feed, no unhandled stop, a clean cleanup, the keyboard back, the locks released and no pending mutation.
+- `run-06`, commit `17120665f`: passed in 3923.2 seconds with every gate held: 9 rotations, 54 post steps in each feed, no unhandled stop, a clean cleanup, the keyboard back, the locks released and no pending mutation.
+  The 54 steps of each feed met 22 distinct community posts, 9 distinct search results and 45 distinct Home posts, as each rotation opens the community and the search at their top.
   Every operation was verified at least once: the vote, save, membership and Show fewer posts like this round trips 3, 2, 3 and 3 times, and `read_more` 23, `inspect_thread` 24, `inspect_profile` 5, `inspect` 25, `copy_link` 21 and `watch` 25 times.
   It refused `inspect_profile` on 13 video posts of the community and Home, whose title opens the media viewer, and 15 operations on search results (`inspect_profile` 7, `copy_link` 4, `read_more` 2, `inspect_thread` 1, save 1), where a result's detail visit can open the media viewer; the log keeps no refusal message, so those 15 are not broken down by reason.
   No failure needed a recovery, and the 9 planned recoveries after the Home key all held.
   It met 17 promoted posts and 9 community modules, skipped, and video, album, image and text posts; `not_reached` names only the `link` media type.
 
+Every one of the 255 screenshots of `run-06` was reviewed against its step on 2026-12-13, in `docs/validation/2026-12-13-reddit.md`: none shows a wrong screen, a menu, sheet, dialog or keyboard left open, or a state its step record contradicts.
 Still open: the user's look at a sample of the screenshots of `run-06`.

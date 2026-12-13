@@ -310,6 +310,7 @@ Use case flow:
    The operation is the one the post offers that ran least so far, round trips first on a tie: the vote, save, membership and Show fewer posts like this round trips of the engagement run, `read_more`, `inspect_thread`, `inspect_profile`, `inspect` (on a post with media), `copy_link`, or `watch`.
    Each round trip runs at most 3 times in a soak, since it changes the account for a moment.
 4. It ends each rotation by leaving Reddit with the Home key and calling `recover()`.
+   The community and the search open at their top in each rotation, so a rotation browses their first posts again, each with the operation that ran least by then; Home comes back where the recovery left it, whose flick back to the bars selects an earlier post, so Home's first post may be one browsed before.
 5. The last step, `soak`, counts the rotations and the seconds browsed.
 
 What the soak handles, and goes on after:
@@ -373,3 +374,4 @@ Known limits:
 - A share link names no native post ID; only a comments link does.
 - Votes on comments, awards, replies, commenting and posting are out of scope.
 - The vote is read from the colors of the vote control in a screenshot, as no hierarchy tells it.
+- A post is framed only until its header, title and media type read, so in a community feed the selected post can sit in the lower third of the screen with most of its media below it; `watch`, which sends no input, then dwells on a video that is mostly out of view.
