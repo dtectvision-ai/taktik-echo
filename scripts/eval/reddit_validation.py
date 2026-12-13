@@ -26,7 +26,7 @@ Run from the repository root:
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow inspection \
         --community cats --query cats --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow engagement \
-        --community cats --query cats --output RUN_FOLDER
+        --community cats --query "cat advice" --output RUN_FOLDER
 """
 
 import argparse

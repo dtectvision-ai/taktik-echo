@@ -242,7 +242,7 @@ python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow home --advances 12 --output tests/smoke/reddit-plan/2-home/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --query cats --output tests/smoke/reddit-plan/4-inspection/run-01
-python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow engagement --community cats --query cats --output tests/smoke/reddit-plan/5-engagement/run-01
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow engagement --community cats --query "cat advice" --output tests/smoke/reddit-plan/5-engagement/run-04
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
@@ -270,6 +270,7 @@ It selects Taktik Keyboard first, starts on the community `--community`, and on 
 It then transitions to the search `--query` and runs the save round trip on the first result that opens its detail, within `--advances` advances, and transitions to Home, where it hides the first post that offers Show fewer posts like this and brings it back with `undo_feedback`.
 Each state on the way is snapshotted as `<n>-<step>-<state>.xml` and `.png`.
 A round trip whose last state differs from its first fails the run, and so does an uncertain outcome, after which the account needs to be checked by hand.
+A query whose results are mostly videos, such as `cats`, opens the media viewer for each of them and leaves no result to save; `cat advice` returns text posts.
 The log keeps the states and the hashes of the posts, and names neither the community nor the queries.
 
 ## Screen sizes
