@@ -3,9 +3,11 @@
 import json
 import re
 import time
+from itertools import pairwise
 
 import pytest
 from unit.scripts.lab.test_controller_reservations import controller
+from unit.social_media.reddit import engagement as engaged
 from unit.social_media.reddit.home import ACCOUNT, home_replay
 from unit.social_media.reddit.inspection import COMMUNITY as INSPECTED_COMMUNITY
 from unit.social_media.reddit.inspection import (
@@ -562,4 +564,179 @@ def test_the_inspection_log_names_no_account_author_or_post_text(tmp_path, monke
     assert "fixture_account" not in log and "fixture_sub" not in log
     assert "fixture_author" not in log
     assert "Gadodag" not in log and "Bobid" not in log
+    assert TEXT_QUERY not in log
+
+
+ENGAGEMENT = [
+    "keyboard",
+    "start",
+    "vote",
+    "save",
+    "join",
+    "search",
+    "search-save",
+    "home",
+    "not-interested",
+]
+# The menus each long press or Post menu shows over a save round trip, which reads the state,
+# saves, reads it, saves again, unsaves and reads it again: Save, Save then Unsave, Unsave,
+# Unsave, Unsave then Save, Save.
+SAVE_MENUS = ["menu", "menu", "saved", "saved", "saved", "saved", "menu", "menu"]
+# The same round trip from a saved post.
+SAVED_FIRST_MENUS = ["saved", "saved", "menu", "menu", "menu", "menu", "saved", "saved"]
+COMMUNITY_MENUS = {
+    "menu": "engage-community-menu",
+    "saved": "engage-community-saved-menu",
+}
+
+
+def engagement_replay(save_menus=SAVE_MENUS, *, joined=False):
+    """The community of the engagement scenarios, the results of `TEXT_QUERY` with the menus of
+    its first result's detail, and Home on the post that Show fewer hides. The menus of both saves
+    follow `save_menus`, and with `joined` the account starts as a member of the community."""
+    community_menus = [COMMUNITY_MENUS[name] for name in save_menus]
+    replay = engaged.community_replay(menus=community_menus)
+    if joined:
+        member = "engage-community-joined"
+        replay.transitions["search-typed", f"r/{engaged.COMMUNITY}"] = member
+        engaged.with_menus(replay, member, community_menus)
+    replay.variants["search-typed"] = xml("search-typed").replace(
+        f"r/{COMMUNITY}", f"r/{engaged.COMMUNITY}"
+    )
+    search = engaged.search_save_replay()
+    replay.transitions["search-typed", "Send"] = {TEXT_QUERY: "search-text"}
+    replay.transitions |= {
+        key: value
+        for key, value in search.transitions.items()
+        if key[0].startswith(("search-text", "detail-from-search", "post-menu"))
+        or key[0] == "engage-detail-saved-menu"
+    }
+    replay.transitions["detail-from-search", "Post menu"] = [
+        "post-menu" if name == "menu" else "engage-detail-saved-menu"
+        for name in save_menus
+    ]
+    replay.returns |= search.returns
+    replay.transitions["search-text", "Back"] = "feed-bars"
+    home = engaged.home_replay()
+    replay.transitions |= {
+        key: value for key, value in home.transitions.items() if "engage-home" in key[0]
+    }
+    replay.long_presses |= home.long_presses
+    # The community's sheet and dialog return to the community the run joins in.
+    replay.returns |= {
+        key: value for key, value in home.returns.items() if "engage-home" in key
+    }
+    replay.variants |= home.variants
+    replay.transitions["profile", "Home"] = "engage-home"
+    replay.transitions["engage-home", "Search Reddit"] = "search-entry"
+    return replay
+
+
+def engagement_run(tmp_path, monkeypatch, replay=None):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or engagement_replay(),
+        tmp_path,
+        workflow="engagement",
+        config=config,
+        targets=Targets(engaged.COMMUNITY, TEXT_QUERY, EMPTY_QUERY),
+    )
+
+
+def test_the_engagement_run_restores_every_round_trip(tmp_path, monkeypatch):
+    replay = engagement_replay()
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(ENGAGEMENT, "passed")
+    assert steps["vote"]["states"] == [
+        "none",
+        "up",
+        "down",
+        "none",
+        "down",
+        "up",
+        "none",
+    ]
+    assert steps["vote"]["no_op"] == "none"
+    assert steps["save"]["states"] == [False, True, False]
+    assert steps["join"]["states"] == [False, True, False]
+    assert steps["search-save"]["states"] == [False, True, False]
+    hidden = steps["not-interested"]
+    assert hidden["hidden"] == hidden["restored"] != hidden["successor"]
+    assert set(replay.votes.values()) == {"none"}
+
+
+def test_round_trips_that_start_from_what_the_account_had_end_on_it(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay(SAVED_FIRST_MENUS, joined=True)
+    replay.votes[engaged.description("engage-community")] = "down"
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    votes = steps["vote"]["states"]
+    assert votes[0] == votes[-1] == "down"
+    assert len(set(pairwise(votes))) == 6
+    assert steps["save"]["states"] == [True, False, True]
+    assert steps["join"]["states"] == [True, False, True]
+    assert steps["search-save"]["states"] == [True, False, True]
+
+
+def test_a_round_trip_that_does_not_restore_its_state_fails_the_run(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay([*SAVE_MENUS[:-1], "saved"])
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record)["save"] == "failed"
+    assert "The save state was not restored." in record["failure"]
+
+
+def test_a_refusal_after_a_change_fails_the_run_instead_of_passing_the_post(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay()
+    replay.variants["engage-home-hidden"] = xml("engage-home-hidden").replace(
+        'resource-id="hidden_post_undo_button"', 'resource-id=""'
+    )
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    hidden = {step["step"]: step for step in record["steps"]}["not-interested"]
+
+    assert hidden["status"] == "failed"
+    assert "refused after it may have changed the account" in record["failure"]
+    assert replay.taps.count(engaged.SHOW_FEWER) == 1
+
+
+def test_an_uncertain_engagement_fails_the_run_and_nothing_more_runs(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay()
+    replay.votes_ignored = True
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record) == {
+        "keyboard": "passed",
+        "start": "passed",
+        "vote": "failed",
+    }
+    assert "do not repeat" in record["failure"]
+
+
+def test_the_engagement_log_names_no_account_community_author_or_post_text(
+    tmp_path, monkeypatch
+):
+    record, _ = engagement_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
     assert TEXT_QUERY not in log

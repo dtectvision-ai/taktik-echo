@@ -10,6 +10,7 @@ from taktik.core.shared.ui.geometry import bounds, required_bounds
 from taktik.core.social_media.reddit.ui.labels import (
     DESCRIBED_MEDIA,
     FLAIR,
+    HIDDEN_COMMUNITY,
     POST_DESCRIPTION,
 )
 
@@ -19,6 +20,9 @@ APP_POST = "post_dev_platform_custom_post"
 # A community feed shows the module's header as an item of its own; Home holds it in the module.
 COMMUNITIES = {"communities_grid", "communities_grid_header"}
 HIGHLIGHTS = "community_highlight_section"
+# What a hidden post leaves in its place: a receipt with an Undo control.
+HIDDEN = "hidden_post_header"
+UNDO = "hidden_post_undo_button"
 FLAIR_BOX = "flair_box"
 BODY = "post_preview_text"
 FOOTER = "post_footer"
@@ -68,13 +72,23 @@ class Split(NamedTuple):
 
 
 @dataclass(frozen=True)
+class Receipt:
+    """What a post hidden as not interesting leaves in its place: its community, and the bounds of
+    the Undo control that brings it back, None until drawn."""
+
+    community: str | None
+    undo: tuple | None
+
+
+@dataclass(frozen=True)
 class FeedItem:
-    """One item of the feed: `post`, `promoted`, `app_post`, `communities`, `highlights` or
-    `unknown`.
+    """One item of the feed: `post`, `promoted`, `app_post`, `communities`, `highlights`, `hidden`
+    (the receipt of a hidden post) or `unknown`.
 
     A post also holds `description_top`, the top of its merged description, and `header_top`, the
-    top of the node drawn after it. `title_bounds` is its title, which opens the post detail, and
-    `media_bounds` its image, gallery or video, which opens the media viewer, each None until drawn.
+    top of the node drawn after it. `title_bounds` is its title, which opens the post detail,
+    `media_bounds` its image, gallery or video, which opens the media viewer, and `vote_bounds` its
+    vote control, each None until drawn. A hidden post holds its `receipt`.
     """
 
     kind: str
@@ -84,6 +98,8 @@ class FeedItem:
     header_top: int | None = None
     title_bounds: tuple | None = None
     media_bounds: tuple | None = None
+    vote_bounds: tuple | None = None
+    receipt: Receipt | None = None
 
     @property
     def key(self):
@@ -112,6 +128,8 @@ def read_item(node, community=None):
     """
     ids = resource_ids(node)
     kind = passed_kind(ids)
+    if kind == "hidden":
+        return FeedItem(kind, required_bounds(node), receipt=read_receipt(node))
     if kind is None:
         unit = next(n for n in node.iter("node") if n.get("resource-id") == POST)
         post = read_post(unit, required_bounds(node), community)
@@ -133,7 +151,24 @@ def passed_kind(ids):
         return "app_post"
     if HIGHLIGHTS in ids:
         return "highlights"
+    if HIDDEN in ids:
+        return "hidden"
     return None if POST in ids else "unknown"
+
+
+def read_receipt(node):
+    """The receipt of a hidden post: the community it names and its clickable Undo control."""
+    named = (
+        HIDDEN_COMMUNITY.fullmatch(n.get("content-desc", "")) for n in node.iter("node")
+    )
+    community = next((match["community"] for match in named if match), None)
+    undo = next((n for n in node.iter("node") if n.get("resource-id") == UNDO), None)
+    clickable = (
+        [n for n in undo.iter("node") if n.get("clickable") == "true"]
+        if undo is not None
+        else []
+    )
+    return Receipt(community, bounds(clickable[0]) if clickable else None)
 
 
 def has_content(node):
@@ -171,7 +206,15 @@ def read_post(unit, rect, community):
         header_top,
         title_bounds=bounds(following[1]) if len(following) > 1 else None,
         media_bounds=media_bounds(unit, following, post.media_type),
+        vote_bounds=vote_bounds(children),
     )
+
+
+def vote_bounds(children):
+    """The vote control: the first node of the post's footer, which draws nothing else first."""
+    footer = next((c for c in children if c.get("resource-id") == FOOTER), None)
+    control = next(footer.iterchildren("node"), None) if footer is not None else None
+    return bounds(control) if control is not None else None
 
 
 def media_bounds(unit, following, media):

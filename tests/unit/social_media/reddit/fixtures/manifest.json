@@ -507,6 +507,153 @@
       "sha256": "a7b1085ef64804d9870bad56226643e5f182a7eabab19481de4734b1ba0286da",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "engage-community.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/000-community.xml",
+      "source_sha256": "c41f6f213b546ebb78c6c47c15161f2d07b1fafd9cb5d0c5421d26fa93729633",
+      "sha256": "a36dca85178d9b2d202da0c16746f6954e6946392349e3c8315967ccfd000eac",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-community-menu.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/001-community-menu.xml",
+      "source_sha256": "7f9c05502bd2f3ef49e6dd1cf721731d7d9e914b92f53c0afa33ad8c865e0272",
+      "sha256": "5b6171e90e6bac0e4a0c5b5cfa49a4a2a74c8dc484de7eeb548918d132d4aa2d",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-community-saved-menu.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/006-community-menu-saved.xml",
+      "source_sha256": "b8769ad9e239a4ad3053ab03770ee1d64eea9840f3366cf909088d8e40b876eb",
+      "sha256": "893a47538c10ce31ac203e14b463e02a31f944c54d22c8b90c1a2f9f41ca3cb8",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-welcome-sheet.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/008-joined-sheet.xml",
+      "source_sha256": "55da29c582a72219422000475ae0730b3c918f99f78e5550719a770de1cdf087",
+      "sha256": "5d26dd2a82898241094282e15e2d0a6a0ab6996984c3ee8dac75df8cc7c14743",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-community-joined.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/009-joined.xml",
+      "source_sha256": "1824b06d98eb2e163c264a98ab0acd52240d1fcd36bfc6fb808248f195aa9b4a",
+      "sha256": "a765dabb368d07e43c6a171e95485c9cc3d16e1b8f6bef2ac3270c048bd0919e",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-leave-dialog.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/010-leave-dialog.xml",
+      "source_sha256": "ce0ec7fab7a1c3f741dc47cb9ac3d7e00e4bbd7096a148dd13147acc96ce7f96",
+      "sha256": "e19f5c4aef5853558bd06d9476ddfbf3e05b9b6700bb44622f41575290ce3cb5",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-community-toolbar.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/012-toolbar.xml",
+      "source_sha256": "562583e89d4ddd97ce6f4e673168f3668ee4b55fc30a3ddbec59a39ee2c011cd",
+      "sha256": "c3e91d12c661c09990dbbc75fb974a7c43e793ac04fdbd5097caead29a4f928e",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/000-home.xml",
+      "source_sha256": "055436ad9e23d1a202383d766ba85ec63c6b47557491dacf39eb23a0c3f94319",
+      "sha256": "6bc1c53f8d4392338d8f9acf974083efc1e7ac83920f09a582fb2862e1e30877",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-menu.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/001-home-menu.xml",
+      "source_sha256": "8e6759cdb9a0a1bb32219d585b2b721c8c08cbaf793afcdd26a82d69a738af70",
+      "sha256": "04f1ef4559a82a1ad76c52bbd2eacb0a13d69cedb720a78e6be5bb54b860467f",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-detail.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/002-detail.xml",
+      "source_sha256": "b2e30868894006a683031db1e3962b0e1eb9f80e83e146dca6a3aeb6a6558ff3",
+      "sha256": "64ae4f1d761eb643f44100a01390dc35c54afee9ca9d009a4a80162b76630d4f",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-community.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/003-community.xml",
+      "source_sha256": "cf4908884a8fe586af4f3d66649a5470c355fdc47ee9e0e67a2cbacc7fa6a6ea",
+      "sha256": "f4342121ec5d8ecb63766a3ae36f97b806e3d157c5a110cb5e3e061af66f4861",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-community-joined.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/005-joined.xml",
+      "source_sha256": "9d0006395d9e0ebdeb5b4f99f8d71f19e13b44e77de5400b172cfca285243f94",
+      "sha256": "3985d5f47a98e5cf6b100bded213e089c198dcb6f18184e2c0bf0c872c5a1dc5",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-hidden.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/010-hidden.xml",
+      "source_sha256": "7d0f4367f2f42e102c5b5b783fb9823fc97dc4cd416d06fb3f9b2b1b708d0a5b",
+      "sha256": "8f245f8b37697ee69ed549391436526b6b607e96b78f92e5d411fd5724b87b1e",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-home-undone.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-02/011-undone.xml",
+      "source_sha256": "cc880c9b77150efb7c45e86800b396405c853832073e5be8eb4356ddd5b9658f",
+      "sha256": "6bc1c53f8d4392338d8f9acf974083efc1e7ac83920f09a582fb2862e1e30877",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-detail-saved-menu.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-03/003-detail-menu-saved.xml",
+      "source_sha256": "7a47661d91d91ebc430d00c776238ba09d55ef8189b0a64482fb73607f6940d2",
+      "sha256": "0fa638ef6c6c4425a1a68d8d067738cf821a9035377aa7238a87b1932ea02e57",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "engage-alerts-sheet.xml": {
+      "source": "tests/smoke/reddit-plan/5-engagement/probe-09/read-00112-hierarchy.xml",
+      "source_sha256": "058edb8cd7ba3d0b98acf45da02c4598e7a3408a21efc711255b4d10cfb4f618",
+      "sha256": "9afb3e66851effed9c37c0969baf9ed9a97f0b0ec1425fb58dc83dae62851096",
+      "synthetic_variant": false,
+      "anonymized": true
+    }
+  },
+  "images": {
+    "vote-none.png": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/000-community.png",
+      "source_sha256": "86a0d07065a1afdeb89df0d257fc27ebf354f26d6fd6ae3f8bd28a0c9da38660",
+      "sha256": "c5b869d10584970f45c3612a59b5fe41509aaea5a561a6394760cc84364426f0",
+      "crop": [
+        30,
+        1218,
+        231,
+        1278
+      ]
+    },
+    "vote-up.png": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/002-vote-up.png",
+      "source_sha256": "1bd48777cd769963986c25c48f945778afaf100d8da25d974c56f1706e3bee02",
+      "sha256": "59f1b6c7cb6ce58e5fec4e064f5d6b5239e2b2bb56689cdbadf55daacc00302b",
+      "crop": [
+        30,
+        1218,
+        231,
+        1278
+      ]
+    },
+    "vote-down.png": {
+      "source": "tests/smoke/reddit-plan/5-engagement/capture-01/003-vote-down.png",
+      "source_sha256": "bb2e1d88a24465e63c5c57337d02a6821a02e4e2bb236373859f38983e06303e",
+      "sha256": "9a4a88bb806b198a47818ca7a8a454a3d44738594896417851bd277280b91f19",
+      "crop": [
+        30,
+        1218,
+        231,
+        1278
+      ]
     }
   }
 }

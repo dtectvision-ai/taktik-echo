@@ -7,7 +7,7 @@ Milestone 1 (foundation) is in place: the pinned build, its version guard, the a
 Milestone 2 adds read-only browsing of the Home feed: the `home` workflow with the actions `skip` and `watch`.
 Milestone 3 adds read-only browsing of a search and of a community's own feed: the `search` and `subreddit` workflows, and `transition` between the three.
 Milestone 4 adds inspection: visits that read the selected post's full body, its comments, its author's profile, its media and its link, and come back.
-Engagement comes with milestone 5.
+Milestone 5 adds engagement: the post's vote, its save, the membership of its community, and Show fewer posts like this on Home, with `undo_feedback`.
 
 ## Pinned build
 
@@ -34,7 +34,8 @@ A new session builds a new guard, which checks again from the start.
 ## Home browsing
 
 `RedditBrowser` (`taktik/core/social_media/reddit/services/browsing/browser.py`) is the `PlatformBrowser` named `reddit`, and `Reddit` (`navigation.py`, next to it) is its navigator.
-Its workflows are `home`, `search` and `subreddit`, and its actions are `skip` and `watch`, which send no input, and the visits of [Inspection](#inspection): browsing is read-only.
+Its workflows are `home`, `search` and `subreddit`.
+Its actions are `skip` and `watch`, which send no input, the visits of [Inspection](#inspection), and the engagements of [Engagement](#engagement), the only calls that change the account.
 Any other workflow is refused with "Reddit supports Home, Search and Subreddit.", and any other action is unsupported before the screen is read.
 
 Use case flow, for one Home session:
@@ -137,6 +138,64 @@ A refusal after the visit opened carries `returned` as a report does, and lands 
 A refusal leaves browsing valid when it lands on a feed.
 Any other failure ends browsing until `recover()`, which leaves a post detail, a post menu or a profile with their Back controls.
 
+## Engagement
+
+`engagement.py` holds the engagements; the navigator runs each one as one operation.
+Each change is sent once and verified by bounded rereads.
+What a feed offers is a rule of its class in `feeds.py`: the actions it refuses, whether its posts show a vote control, whether a long press opens a post's menu, and whether it shows its community's membership.
+
+| Call | Action | Uses | Verified by |
+| --- | --- | --- | --- |
+| `set_vote(observation, direction)` | `like` (`"up"`), `downvote` (`"down"`) | the arrows of the post's vote control | the colors of the arrows in screenshots |
+| `set_saved(observation, selected=True)` | `save` | the menu a long press on the post's title opens; for a search result, the Post menu of its detail | Unsave or Save in the menu opened again |
+| `saved_state(observation)` | - | the same menu | - |
+| `follow(observation)`, `unfollow(observation)` | `follow`, `unfollow` | Join or Leave of the community's own feed; elsewhere, of the community the icon in the post's detail opens | the community's control |
+| `not_interested(observation)` | `not_interested` | Show fewer posts like this in the post's menu, on Home | the post gone and its receipt in its place |
+| `undo_feedback(observation)` | - | the Undo control of that receipt | the post back on screen |
+
+`direction` is `"up"`, `"down"` or `None`, which clears the vote.
+Observations of a feed post carry `post_context["vote"]`: `up`, `down`, `none`, or `unknown` while the post's vote control does not show whole or cannot be read.
+Observations in a community's own feed carry `post_context["joined"]`.
+`post_context["available_actions"]` leaves out what the post refuses for certain.
+
+Use case flow, for a vote:
+
+1. The call checks that `observation` is of the selected post and that `direction` is one of the three, before any input.
+2. It scrolls the post up until its whole vote control shows, as the inspections scroll a title into view.
+   Reddit draws a post's footer, and its vote control with it, only once the post scrolled far enough into view.
+3. It reads the vote from a screenshot, and reads the screen again to be sure the feed did not move in between; a moved feed or a screenshot of another size reads as `unknown`, which refuses the vote.
+4. A vote that already matches is a verified no-op: no input is sent.
+5. It taps the one arrow the change needs: the arrow of the wanted vote, or to clear a vote, the arrow of the vote it clears.
+6. It rereads the screen and a screenshot until the vote shows, within 20 rereads half a second apart; Reddit may first show a rating toast in a window of its own for a few seconds, which the rereads wait out.
+
+No hierarchy tells the vote, and the score of the post's description lags behind it, so the vote is read from the screen: an upvote fills the up arrow orange, a downvote the down arrow violet, and without a vote both arrows are outlines.
+The arrows are squares as tall as the control at its two ends, so no position comes from the capture phone.
+
+A save in a feed opens the post's menu with a long press on its title, taps Save or Unsave, opens the menu again to read the new entry, and closes it with Back.
+A menu opened again that still shows the old entry, or neither entry yet, is closed and opened again, at most three times.
+A search result's card opens no menu on a long press, so its save opens the post's detail, its Post menu, and comes back like a visit.
+
+A membership in the community's own feed uses its Join or Leave control: the toolbar's once the header scrolled under the toolbar, else the header's.
+Join shows a welcome sheet, which gets one Back; Leave asks in a dialog, whose Leave the call taps.
+On Home and in a search, the call opens the post's detail, taps the community's icon left of the author line, checks that the community is the post's, changes its membership, and comes back through the community and the detail like a visit.
+Starting on a joined community may first show a sheet offering its alerts, which gets one Back.
+
+Show fewer posts like this hides the post in place: a receipt with an Undo control takes its place.
+The call then selects the first post that starts on screen below the receipt, without scrolling, so that the receipt stays on screen for `undo_feedback`; only when none starts on screen does it scroll to the next one.
+`act` returns `ActionResult(advanced=True)`.
+`undo_feedback` takes the receipt right above that post, since a post of the same community hidden earlier leaves a receipt of the same text, checks that it names the hidden post's community, taps its Undo while it shows, and selects the post it brings back as a new occurrence.
+
+What is refused, as `UNSUPPORTED`, before any change is sent:
+
+- `like` and `downvote` on a search result, whose card shows no vote control, on a post whose vote control does not show whole even at the top of the screen, and on a vote the screenshot does not show;
+- `not_interested` outside Home, and on a menu that does not offer Show fewer posts like this, which is closed first;
+- `follow` and `unfollow` on a post of a user's profile, and on a community that shows no Join or Leave control;
+- `save` on a menu that offers neither Save nor Unsave, which is closed first, and on a search result that opens the media viewer, after the visit came back;
+- `undo_feedback` without a hidden post, or when the receipt's Undo does not show.
+
+A refusal leaves browsing valid when it lands on a feed.
+Once a change was sent, a failure to verify it raises `RedditError` with `Status.UNCERTAIN` and the message `do not repeat it`: the change may have happened, so it is never sent again, and browsing needs `recover()`.
+
 ## Captures and fixtures
 
 `scripts/lab/reddit_capture.py` is the capture session for the pinned build, on the shared `scripts/lab/pinned_capture.py` that Facebook also uses.
@@ -178,7 +237,7 @@ The local configuration is a JSON file under ignored storage, such as `tests/smo
 
 `LocalConfig` refuses a configuration without a reservation database, so a run never skips the controller check.
 The check reads the controller's `personas` and `jobs` tables read-only, and a driver of any platform passes it to its capture session as `partial(check_reservations, databases=config.reservation_databases)`.
-The `home`, `subreddit-search` and `inspection` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
+The `home`, `subreddit-search`, `inspection` and `engagement` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
 The file holds exactly these keys, so the account never comes from the command line or the log.
 
 Run it from the repository root into a new run folder:
@@ -188,6 +247,7 @@ python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow home --advances 12 --output tests/smoke/reddit-plan/2-home/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --query cats --output tests/smoke/reddit-plan/4-inspection/run-01
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow engagement --community cats --query "cat advice" --output tests/smoke/reddit-plan/5-engagement/run-04
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
@@ -204,6 +264,21 @@ It then transitions to the search `--query` and runs `read_more` on its first re
 It then transitions to Home and runs `inspect` on the first post with media, within `--advances` advances, and then on the next video post within as many advances, which is logged as not encountered when none shows.
 It snapshots each visited screen right before the visit leaves it, as `<n>-<step>-visit.xml` and `.png`, and saves the frames as `media-frame-<n>.jpg` and `video-frame-<n>.jpg`.
 The log keeps counts and outcomes only: the paragraphs, the kinds and depths of the comments, which profile highlights showed, whether the link was a share or a comments link, whether the search result was refused, and the frames and whether they were partial.
+
+The engagement run changes the account only in round trips that end on the state they started from.
+It selects Taktik Keyboard first, starts on the community `--community`, and on its first post:
+
+1. sets the vote it shows again, which must send nothing, then goes through the two other votes and back, and through them the other way round: each of the six transitions once;
+2. saves the post if it is not saved, else unsaves it, reads the new state, does it again as a no-op, restores the first state, and reads it;
+3. joins the community if the account has not, else leaves it, does it again as a no-op, and restores the first membership.
+
+It then transitions to the search `--query` and runs the save round trip on the first result that opens its detail, within `--advances` advances, and transitions to Home, where it hides the first post that offers Show fewer posts like this and brings it back with `undo_feedback`.
+Each state on the way is snapshotted as `<n>-<step>-<state>.xml` and `.png`.
+A save's state shows only in the post's menu, so each menu a save reads is snapshotted while it shows, as `<n>-<step>-menu-<saved, unsaved or neither>`.
+A round trip whose last state differs from its first fails the run, and so does an uncertain outcome, after which the account needs to be checked by hand.
+A refusal after a round trip may have changed the account fails the run too, instead of passing on to the next post.
+A query whose results are mostly videos, such as `cats`, opens the media viewer for each of them and leaves no result to save; `cat advice` returns text posts.
+The log keeps the states and the hashes of the posts, and names neither the community nor the queries.
 
 ## Screen sizes
 

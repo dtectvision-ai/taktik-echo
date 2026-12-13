@@ -11,6 +11,12 @@ SEND = "Send"
 POSTS_TAB = "Posts"
 POST_MENU = "Post menu"
 COPY_LINK = "Copy link"
+SAVE = "Save"
+UNSAVE = "Unsave"
+SHOW_FEWER = "Show fewer posts like this"
+# The Leave control of a community asks first, in a dialog whose confirming button reads Leave.
+LEAVE = "Leave"
+CANCEL = "Cancel"
 # The comment field at the bottom of a post detail, drawn over the end of its column.
 JOIN_CONVERSATION = "Join the conversation"
 NEXT_COMMENT = "Next comment"
@@ -18,6 +24,16 @@ ACCOUNT_PREFIX = "u/"
 COMMUNITY_PREFIX = "r/"
 # Reddit draws an invisible byte order mark after `r/` in the community header and toolbar.
 INVISIBLE = "\ufeff"
+
+# A community's membership control, in its header and in its toolbar, and the dialog Leave asks in.
+MEMBERSHIP = re.compile(
+    rf"(?P<action>Join|Leave) r/{INVISIBLE}?(?P<community>[A-Za-z0-9_]+)"
+)
+LEAVE_QUESTION = re.compile(rf"Leave r/{INVISIBLE}?(?P<community>[A-Za-z0-9_]+)\?")
+# The receipt a hidden post leaves in its place names its community in the choice not to
+# recommend it, and offers to undo the hiding.
+HIDDEN_COMMUNITY = re.compile(r"Don't recommend r/(?P<community>[A-Za-z0-9_]+)")
+UNDO_HIDE = "Undo hide and all feed adjustments"
 
 # A post's visible text is merged into one content description, in this order. `From` names the
 # community on Home and the author in a community's own feed, where a moderator is marked. The

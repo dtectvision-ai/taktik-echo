@@ -34,14 +34,26 @@ class ResultCard:
     @property
     def title_bounds(self):
         """The band where the card draws its title: left of its thumbnail, between its community
-        line and its counts. A tap there opens the post detail of most results."""
+        line and its counts. A tap there opens the post detail of most results.
+
+        The band is the card's middle fifth: on device the touch target of the community line
+        reaches into the top third of a card with a one-line title, and opens the community."""
         left, top, right, bottom = self.bounds
-        third = (bottom - top) // 3
-        return left, top + third, (left + right) // 2, bottom - third
+        fifth = (bottom - top) // 5
+        return left, top + 2 * fifth, (left + right) // 2, bottom - 2 * fifth
 
     @property
     def media_bounds(self):
         """A card opens its media only through its detail or its whole card."""
+        return None
+
+    @property
+    def vote_bounds(self):
+        """A card shows no vote control."""
+        return None
+
+    @property
+    def receipt(self):
         return None
 
     def starts_within(self, top, bottom):

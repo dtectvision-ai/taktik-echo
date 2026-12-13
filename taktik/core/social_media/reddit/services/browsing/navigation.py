@@ -1,17 +1,24 @@
-"""Account-verified, read-only browsing of a Reddit feed through one owned Phone: the For You feed
-of Home, the Posts results of a search, or a community's own feed."""
+"""Account-verified browsing of a Reddit feed through one owned Phone, and engagement with its
+selected post: the For You feed of Home, the Posts results of a search, or a community's own feed."""
 
 from contextlib import contextmanager
+from typing import NamedTuple
 
 from taktik.core.shared.device.apps import APPS
-from taktik.core.social_media.reddit.services.browsing import inspection, links
+from taktik.core.social_media.reddit.services.browsing import (
+    engagement,
+    inspection,
+    links,
+)
 from taktik.core.social_media.reddit.services.browsing.feeds import HomeFeed, feed_of
 from taktik.core.social_media.reddit.services.browsing.version import (
     RedditError,
+    Refusal,
     VersionGuard,
 )
 from taktik.core.social_media.reddit.ui.constants import PACKAGE
 from taktik.core.social_media.reddit.ui.labels import BACK, FOR_YOU, HOME, YOU
+from taktik.core.social_media.reddit.ui.posts import Post
 from taktik.core.social_media.reddit.ui.screen import (
     OVERLAYS,
     SEARCH_SCREENS,
@@ -47,9 +54,19 @@ NARROWEST_REGION = 0.08
 LEAD = 0.02
 
 
+class Selection(NamedTuple):
+    """The selected post, its vote where its feed shows votes (`up`, `down`, `none`, or `unknown`
+    while its vote control does not show whole), and whether the account joined the community
+    whose own feed shows."""
+
+    post: Post
+    vote: str | None
+    joined: bool | None
+
+
 class Reddit:
-    """Browsing of one feed: one verified account, one selected post, and what was passed to
-    reach it."""
+    """Browsing of one feed: one verified account, one selected post, what was passed to reach it,
+    and the post `not_interested` hid, which `undo_feedback` can bring back."""
 
     def __init__(self, phone):
         self.phone = phone
@@ -59,6 +76,7 @@ class Reddit:
         self._expected = None
         self._selected = None
         self._passed = (None, ())
+        self._hidden = None
 
     @property
     def browsing_valid(self):
@@ -66,10 +84,13 @@ class Reddit:
 
     @contextmanager
     def _operation(self):
+        """Browsing ends on any failure but a refusal, which tells where it landed itself."""
         try:
             self.guard.check()
             yield
             self.guard.check()
+        except Refusal:
+            raise
         except BaseException:
             self.verified_account = None
             raise
@@ -93,6 +114,7 @@ class Reddit:
         with self._operation():
             self.verified_account = None
             self.feed = feed
+            self._hidden = None
             screen = self._leave_to_tabs(self._in_front())
             profile = self._own_profile(self._bottom_navigation(screen))
             if (profile.account or "").casefold() != expected.casefold():
@@ -106,15 +128,33 @@ class Reddit:
         """The selected post: the one advance chose while it still starts on screen, else the
         first post that does. None when the search found nothing."""
         with self._operation():
-            self._require_valid()
-            screen = self._snapshot()
-            if self.feed.shows(screen) and screen.empty:
+            found = self._selected_on_screen()
+            if found is None:
                 return None
-            item = self._selection(screen)
-            if item is None:
-                raise RedditError("Reddit shows no selectable post.")
-            self._selected = item.key
-            return item.post
+            screen, item = found
+            vote = None
+            if self.feed.shows_votes:
+                vote = engagement.shown_vote(self, screen, item)
+            joined = screen.membership.joined if screen.membership else None
+            return Selection(selected_post(item), vote, joined)
+
+    def selected_key(self):
+        """The key of the post `observe` would select, read without its vote; None when the search
+        found nothing."""
+        with self._operation():
+            found = self._selected_on_screen()
+            return None if found is None else found[1].key
+
+    def _selected_on_screen(self):
+        self._require_valid()
+        screen = self._snapshot()
+        if self.feed.shows(screen) and screen.empty:
+            return None
+        item = self._selection(screen)
+        if item is None:
+            raise RedditError("Reddit shows no selectable post.")
+        self._selected = item.key
+        return screen, item
 
     def read_more(self, *, max_scrolls):
         """The full body of the selected post, read in its post detail."""
@@ -139,6 +179,25 @@ class Reddit:
     def copy_link(self):
         """The link of the selected post, copied from the menu of its post detail."""
         return links.copy_link(self)
+
+    def set_vote(self, direction):
+        engagement.set_vote(self, direction)
+
+    def saved_state(self):
+        return engagement.saved_state(self)
+
+    def set_saved(self, selected):
+        return engagement.set_saved(self, selected)
+
+    def set_joined(self, selected):
+        return engagement.set_joined(self, selected)
+
+    def not_interested(self):
+        self._hidden = engagement.not_interested(self)
+
+    def undo_feedback(self):
+        engagement.undo_feedback(self, self._hidden)
+        self._hidden = None
 
     def passed_before(self, key):
         """The kinds of items the last movement passed to reach the post of `key`."""
@@ -177,13 +236,18 @@ class Reddit:
         """Select the post `item` of `screen` once it is framed, with the kinds passed to reach
         it."""
         self._frame(screen, item)
-        self._selected = item.key
-        self._passed = (item.key, tuple(dict.fromkeys(passed)))
+        self._choose(item.key, passed)
+
+    def _choose(self, key, passed=()):
+        """Make the post of `key` the selected one, reached past items of the kinds `passed`."""
+        self._selected = key
+        self._passed = (key, tuple(dict.fromkeys(passed)))
 
     def _enter_feed(self):
-        screen = self._settled(
-            lambda s: self.feed.shows(s) and (s.empty or s.items),
-            f"the Reddit {self.feed.workflow} feed",
+        """Settle on the feed, after one Back on a sheet it opened with, such as the alerts a
+        joined community offers."""
+        screen = self._settled_past_sheet(
+            self._loaded, f"the Reddit {self.feed.workflow} feed"
         )
         if screen.empty:
             return
@@ -192,6 +256,31 @@ class Reddit:
             self._select(*self._scan(screen, None))
         else:
             self._select(screen, item, ())
+
+    def _loaded(self, screen):
+        return self.feed.shows(screen) and (screen.empty or screen.items)
+
+    def _settled_past_sheet(self, accept, description):
+        """The screen `accept` takes, after one Back on a sheet that opened over it."""
+        screen = self._settled(lambda s: s.kind == "sheet" or accept(s), description)
+        if screen.kind == "sheet":
+            self._back()
+            screen = self._settled(accept, description)
+        return screen
+
+    def _select_after(self, screen, place):
+        """Select the first post below the item at `place`, which took the place of the selected
+        post, that starts on screen, else the first a scroll brings; its key. It is not scrolled
+        into place, so that the item stays on screen."""
+        stand_in = screen.items[place]
+        item = next(iter(screen.posts_within(screen.items[place + 1 :])), None)
+        passed = (stand_in.kind,)
+        if item is None:
+            above = [i.key for i in screen.items[:place] if i.kind == "post"]
+            screen, item, kinds = self._scan(screen, above[-1] if above else None)
+            passed = (stand_in.kind, *kinds)
+        self._choose(item.key, passed)
+        return item.key
 
     def _scan(self, screen, previous):
         """Scroll until a post below `previous` starts on screen: the screen, that post, and the
@@ -308,8 +397,7 @@ class Reddit:
             return "off_feed"
         if item.key == source_key:
             return "same_post"
-        self._selected = item.key
-        self._passed = (None, ())
+        self._choose(item.key)
         return "other_post"
 
     def _bottom_navigation(self, screen):
@@ -396,6 +484,11 @@ class Reddit:
     def _press(self, target):
         self.guard.check()
         self.phone.tap(target).require()
+        self.phone.wait(INPUT_SECONDS, purpose="readiness")
+
+    def _hold(self, target):
+        self.guard.check()
+        self.phone.tap(target, kind="long_press").require()
         self.phone.wait(INPUT_SECONDS, purpose="readiness")
 
     def _back(self):

@@ -78,7 +78,8 @@ class Detail:
     The header and the title show only near the top. `paragraphs` are the body's paragraphs the
     screen draws, each in full even where the screen cuts it, and `body_ended` tells that what
     follows the body, its counts row or the thread, is drawn too. `author_target` is the author
-    line that opens the author's profile.
+    line that opens the author's profile, and `community_target` the community's icon left of it,
+    which opens the community's own feed.
     """
 
     title: str | None = None
@@ -90,6 +91,7 @@ class Detail:
     body_ended: bool = False
     rows: tuple[Comment | MoreReplies, ...] = ()
     author_target: tuple | None = None
+    community_target: tuple | None = None
 
 
 def read_detail(column):
@@ -107,6 +109,7 @@ def read_detail(column):
         body_ended=bool(rows) or counts_shown(column) or first(column, AD) is not None,
         rows=rows,
         author_target=author_line(column) if found else None,
+        community_target=community_icon(column) if found else None,
     )
 
 
@@ -135,6 +138,18 @@ def author_line(column):
     metadata = first(column, METADATA)
     line = next(metadata.iterchildren("node"), None) if metadata is not None else None
     return bounds(line) if line is not None else None
+
+
+def community_icon(column):
+    """The node of the header between its description and its metadata: the community's icon."""
+    header = first(column, HEADER)
+    children = list(header.iterchildren("node"))
+    metadata = first(header, METADATA)
+    if metadata not in children:
+        return None
+    before = children[: children.index(metadata)]
+    icons = [node for node in before if not node.get("content-desc")]
+    return bounds(icons[-1]) if icons else None
 
 
 def paragraphs(body):

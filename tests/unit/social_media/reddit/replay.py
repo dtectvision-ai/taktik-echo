@@ -15,9 +15,20 @@ rescaled to that screen, geometry only.
 `copies` maps a tap, as `transitions` names it, to the text it puts on `clipboard`.
 `arriving` maps a capture to a synthetic hierarchy that the first read after a tap leads to it
 shows instead, as a screen still moving into place.
-`touch_targets` maps a capture to the resource IDs of nodes that Reddit answers touches on
-without marking them clickable, such as the author line of a post detail; a tap inside one is
-named by that resource ID.
+`touch_targets` maps a capture to the resource IDs or descriptions of nodes that Reddit answers
+touches on without marking them clickable, such as the author line of a post detail or a
+community's Join button; a tap inside one is named by that resource ID or description, the
+innermost one where they nest.
+`long_presses` maps a long press, named as `transitions` names a tap, to the capture it leads to,
+and `taps` records it as `("long press", label)`. A transition to a list plays its captures in
+turn, then its last one again, as the same tap does once a change it made shows.
+
+Every vote control drawn on a capture shows in screenshots as captured on the capture phone, in
+the state `votes` names for its post's description, `none` by default, and not at all for None.
+A tap on the arrow at the left or the right end of a control whose post `votes` names, a square
+as tall as the control, is named `Upvote` or `Downvote` and changes the vote as Reddit does,
+unless `votes_ignored`; then `vote_delay` screenshots still show the vote from before the tap.
+A tap on the score between the arrows fails the test.
 
 Taktik Keyboard types into the one search field: a tap on a text field only focuses it, the
 field of the captures in `typing` shows the typed text, a tap that opens one of them empties it,
@@ -53,6 +64,11 @@ LAUNCHER = "com.sec.android.app.launcher"
 LAUNCHER_ACTIVITY = ".activities.LauncherActivity"
 INTERACTIVE_POST = "post_dev_platform_custom_post"
 EDIT_TEXT = "android.widget.EditText"
+LONG_PRESS_SECONDS = 0.4
+VOTE_PILLS = {
+    state: Image.open(FIXTURES / f"vote-{state}.png").convert("RGB")
+    for state in ("none", "up", "down")
+}
 # The keyboard helpers name the phone by its serial, so each replay has its own.
 REPLAYS = weakref.WeakValueDictionary()
 
@@ -87,6 +103,12 @@ class Replay:
         self.copies = {}
         self.clipboard = ""
         self.touch_targets = {}
+        self.long_presses = {}
+        self.votes = {}
+        self.votes_ignored = False
+        self.vote_delay = 0
+        self._delayed = {}
+        self._played = {}
         self.gestures = []
         self.keys = []
         self.typing = {}
@@ -147,9 +169,14 @@ class Replay:
         return self.screen
 
     def dump_hierarchy(self):
+        displayed = self.displayed()
+        self.in_motion = None
+        return displayed
+
+    def displayed(self):
+        """The hierarchy the screen shows, without moving it further into place."""
         shown = self.shown()
         captured = self.in_motion or self.variants.get(shown) or xml(shown)
-        self.in_motion = None
         if shown in self.typing or shown in self.typing.values():
             captured = with_field_text(captured, self.typed)
         if self.size == CAPTURED_SIZE:
@@ -172,10 +199,25 @@ class Replay:
             self.running = False
 
     def screenshot(self):
-        return Image.new("RGB", self.size)
+        image = Image.new("RGB", self.size)
+        if not self.running:
+            return image
+        for post, (left, top, right, bottom) in vote_pills(self.displayed()):
+            state = self._delayed.get(post, (self.votes.get(post, "none"),))[0]
+            if state is not None and right > left and bottom > top:
+                pill = VOTE_PILLS[state].resize((right - left, bottom - top))
+                image.paste(pill, (left, top))
+        self._delayed = {
+            post: (state, reads - 1)
+            for post, (state, reads) in self._delayed.items()
+            if reads > 1
+        }
+        return image
 
     def click(self, x, y):
         hierarchy = self.dump_hierarchy()
+        if self._voted(hierarchy, x, y):
+            return
         label = touched_target(hierarchy, self.touch_targets.get(self.screen, ()), x, y)
         if label is None:
             if tapped_node(hierarchy, x, y).get("class") == EDIT_TEXT:
@@ -189,13 +231,59 @@ class Replay:
         following = self.transitions[self.screen, label]
         if isinstance(following, dict):
             following = following[self.typed]
+        self._move(self._next_of(following, (self.screen, label)))
+
+    def _next_of(self, following, key):
+        if not isinstance(following, list):
+            return following
+        played = self._played.get(key, 0)
+        self._played[key] = played + 1
+        return following[min(played, len(following) - 1)]
+
+    def _move(self, following):
         if following in self.typing:
             self.typed = ""
         self.screen = following
         self.in_motion = self.arriving.get(following)
 
     def long_click(self, x, y, duration=0):
-        self.click(x, y)
+        """A touch held for `duration` seconds: a tap, or a long press once Android's long press
+        timeout passed."""
+        if duration < LONG_PRESS_SECONDS:
+            self.click(x, y)
+            return
+        hierarchy = self.dump_hierarchy()
+        label = tapped_label(hierarchy, x, y)
+        self.taps.append(("long press", label))
+        self.points.append((x, y))
+        if (self.screen, label) not in self.long_presses:
+            pytest.fail(f"Unexpected long press on {label!r} over {self.screen}.")
+        key = (self.screen, label)
+        self._move(self._next_of(self.long_presses[key], ("long press", *key)))
+
+    def _voted(self, hierarchy, x, y):
+        """Whether the tap landed on an arrow of a vote control, which it then answers."""
+        for post, (left, top, right, bottom) in vote_pills(hierarchy):
+            if not (left <= x < right and top <= y < bottom):
+                continue
+            arrow_width = bottom - top
+            if left + arrow_width <= x < right - arrow_width:
+                pytest.fail(f"A tap at {(x, y)} hit the score of a vote control.")
+            arrow = "up" if x < left + arrow_width else "down"
+            if post not in self.votes:
+                pytest.fail(f"Unexpected vote over {self.screen}.")
+            self.taps.append("Upvote" if arrow == "up" else "Downvote")
+            self.points.append((x, y))
+            if not self.votes_ignored:
+                self._vote(post, arrow)
+            return True
+        return False
+
+    def _vote(self, post, arrow):
+        before = self.votes[post]
+        self.votes[post] = "none" if before == arrow else arrow
+        if self.vote_delay:
+            self._delayed[post] = (before, self.vote_delay)
 
     def press(self, key):
         self.keys.append(key)
@@ -277,19 +365,49 @@ def tapped_node(hierarchy, x, y):
     return hits[-1]
 
 
-def touched_target(hierarchy, resource_ids, x, y):
-    """The resource ID of the listed node under the point, or None."""
+def touched_target(hierarchy, names, x, y):
+    """The resource ID or description of the innermost listed node under the point, or None."""
     root = etree.fromstring(hierarchy.encode("utf-8"))
+    touched = None
     for node in root.iter("node"):
         rect = bounds(node)
-        if (
-            node.get("resource-id") in resource_ids
-            and rect
-            and rect[0] <= x < rect[2]
-            and rect[1] <= y < rect[3]
-        ):
-            return node.get("resource-id")
-    return None
+        name = next(
+            (
+                v
+                for v in (node.get("resource-id"), node.get("content-desc"))
+                if v in names
+            ),
+            None,
+        )
+        if name and rect and rect[0] <= x < rect[2] and rect[1] <= y < rect[3]:
+            touched = name
+    return touched
+
+
+def vote_pills(hierarchy):
+    """The description of each post whose vote control the hierarchy draws, with its bounds: the
+    first node of the post's footer."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    for unit in root.iter("node"):
+        if unit.get("resource-id") != "post_unit":
+            continue
+        footer = next(
+            (
+                n
+                for n in unit.iterchildren("node")
+                if n.get("resource-id") == "post_footer"
+            ),
+            None,
+        )
+        pill = next(footer.iterchildren("node"), None) if footer is not None else None
+        if pill is not None:
+            yield description(unit), bounds(pill)
+
+
+def description(unit):
+    return next(
+        n.get("content-desc") for n in unit.iter("node") if n.get("content-desc")
+    )
 
 
 def tapped_label(hierarchy, x, y):
