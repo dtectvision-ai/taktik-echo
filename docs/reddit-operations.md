@@ -321,6 +321,9 @@ What the soak handles, and goes on after:
 What stops the soak: a recovery that fails, an `uncertain` outcome, and any failure of a round trip once it may have changed the account.
 The log of a post notes its operation before it runs, so a round trip that did not end shows in the log even when it raised.
 
+Every failure keeps its evidence in the run folder before anything moves away from it: the screen as `failure-<n>-<step>.png` and its hierarchy as `failure-<n>-<step>.xml`, named after the step's number and name, and listed in the step's `failure_evidence`.
+That holds for a failure that stops the run and for one the soak recovers from, where the capture comes before `recover()`, so a replay fixture for the failure can start from what the phone showed.
+
 ### Coverage evaluator
 
 `scripts/eval/reddit_coverage.py` evaluates a soak's log; the driver writes its report into `run.json` as `soak`, and it can read a run log again:
