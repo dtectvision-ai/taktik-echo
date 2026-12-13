@@ -2,7 +2,12 @@
 
 import re
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .lengths import bounds_tolerance, rect_size
 from .models import NavigationModule, Span
@@ -59,9 +64,9 @@ def reel_footer_signature(footer, *, compact_reactions=False):
         return None
     if labels[1] != f"Comment, {counts[1]} comment" + ("" if counts[1] == "1" else "s"):
         return None
-    rect = bounds(footer)
-    if any(bounds(button)[1::2] != rect[1::2] for button in footer) or any(
-        bounds(left)[2] > bounds(right)[0]
+    rect = required_bounds(footer)
+    if any(required_bounds(button)[1::2] != rect[1::2] for button in footer) or any(
+        required_bounds(left)[2] > required_bounds(right)[0]
         for left, right in zip(footer, list(footer)[1:])
     ):
         return None
@@ -131,7 +136,7 @@ def reel_tail(row, body, viewport, overlays):
         text_of(node) for part in list(content)[:-2] for node in part.iter("node")
     ):
         return None
-    media_rect, sound_rect, footer_rect = map(bounds, (media, sound, footer))
+    media_rect, sound_rect, footer_rect = map(required_bounds, (media, sound, footer))
     if (
         not visible(media, viewport, overlays)
         or not visible(sound, viewport, overlays)
@@ -140,9 +145,9 @@ def reel_tail(row, body, viewport, overlays):
         or not 0
         <= footer_rect[1] - media_rect[3]
         <= bounds_tolerance(rect_size(viewport))
-        or media_rect[0::2] != bounds(row)[0::2]
-        or bounds(surface)[0:3] != media_rect[0:3]
-        or bounds(surface)[3] != footer_rect[1]
+        or media_rect[0::2] != required_bounds(row)[0::2]
+        or required_bounds(surface)[0:3] != media_rect[0:3]
+        or required_bounds(surface)[3] != footer_rect[1]
     ):
         return None
     owner = None

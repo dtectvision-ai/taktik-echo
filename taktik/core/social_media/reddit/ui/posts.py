@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from taktik.core.shared.ui.geometry import bounds
+from taktik.core.shared.ui.geometry import bounds, required_bounds
 from taktik.core.social_media.reddit.ui.labels import (
     DESCRIBED_MEDIA,
     FLAIR,
@@ -95,7 +95,7 @@ class FeedItem:
         A post cut by the top edge keeps its description, but its next node then starts at the
         description's own top.
         """
-        if self.header_top is None:
+        if self.header_top is None or self.description_top is None:
             return False
         return top <= self.description_top < self.header_top < bottom
 
@@ -114,13 +114,13 @@ def read_item(node, community=None):
     kind = passed_kind(ids)
     if kind is None:
         unit = next(n for n in node.iter("node") if n.get("resource-id") == POST)
-        post = read_post(unit, bounds(node), community)
+        post = read_post(unit, required_bounds(node), community)
         if post is not None:
             return post
         kind = "unknown"
     if kind == "unknown" and not has_content(node):
         return None
-    return FeedItem(kind, bounds(node))
+    return FeedItem(kind, required_bounds(node))
 
 
 def passed_kind(ids):
@@ -156,7 +156,7 @@ def read_post(unit, rect, community):
     if match is None:
         return None
     following = children[children.index(described) + 1 :]
-    header_top = bounds(following[0])[1] if following else None
+    header_top = required_bounds(following[0])[1] if following else None
     ids = resource_ids(unit)
     if community is None:
         community, author = match["origin"], ""
@@ -167,7 +167,7 @@ def read_post(unit, rect, community):
         "post",
         rect,
         post,
-        bounds(described)[1],
+        required_bounds(described)[1],
         header_top,
         title_bounds=bounds(following[1]) if len(following) > 1 else None,
         media_bounds=media_bounds(unit, following, post.media_type),
@@ -249,15 +249,18 @@ def split_title(text, evidence):
         return Split(text, "", "full" if evidence == "absent" else "unknown", False)
     cut = cut_body(text)
     if cut is not None:
-        return Split(*cut, "truncated", False)
+        title, body = cut
+        return Split(title, body, "truncated", False)
     separators = [m.start() for m in re.finditer(SEPARATOR, text)]
     before_capital = [i for i in separators if text[i + len(SEPARATOR) :][:1].isupper()]
     for candidates in (before_capital, separators):
         if len(candidates) == 1:
-            return Split(*split_at(text, candidates[0]), "full", False)
+            title, body = split_at(text, candidates[0])
+            return Split(title, body, "full", False)
     if not separators:
         return Split(text, "", "full", True)
-    return Split(*split_at(text, separators[0]), "full", True)
+    title, body = split_at(text, separators[0])
+    return Split(title, body, "full", True)
 
 
 def flaired_split(text):

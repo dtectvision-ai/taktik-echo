@@ -9,6 +9,8 @@ the same errors): ``taktik``, ``bridges`` and ``scripts``; mode ``standard`` (py
 which adds to ``basic`` the possibly unbound variable and the incompatible override); Python 3.10,
 the oldest version the engine supports; platform Windows, where the desktop app runs it, so that
 every machine counts the same. Tests are not checked: their doubles are duck-typed on purpose.
+``typings`` holds the stubs of compiled modules pyright cannot read, such as ``lxml.etree``: without
+one, every import of such a module counts as an error.
 
 The tool is pyright ``PYRIGHT_VERSION`` exactly: another version counts differently. It is found,
 in order, at ``TAKTIK_PYRIGHT`` (a path), in the engine's virtual environment (``.venv``), or on the
@@ -16,7 +18,8 @@ PATH. It is never a requirement of the bot. Without it the gate is red and says 
 ``INSTALL``): a gate that passes because its tool is missing guards nothing.
 
 Imports are resolved with the Python that runs the gate (``--pythonpath``), which must have the
-packages of ``requirements.lock`` and ``requirements-media.txt``, at their exact versions: the
+packages of ``requirements.lock`` and ``requirements-media.txt``, at their exact versions (so Python
+3.12 or later, which mitmproxy needs; CI runs the gate on 3.14): the
 baseline is measured with them, and another version of a package types its API differently
 (SQLAlchemy 1.4 and 2.0 did not give the same counts). An absolute import that pyright cannot resolve is not counted: it is
 reported as an incomplete environment and the gate is red, because a module without types hides
@@ -55,8 +58,8 @@ CONFIG_NAME = "pyrightconfig.json"
 BASELINE = ROOT / "scripts" / "audits" / "audit_type_errors_baseline.json"
 PYRIGHT_VERSION = "1.1.414"
 NOUN = "type error(s)"
-INSTALL = (f"python -m venv .venv, then .venv/Scripts/python -m pip install pyright=={PYRIGHT_VERSION} "
-           "-r requirements.lock -r requirements-media.txt "
+INSTALL = ("python -m venv .venv with Python 3.12 or later, then .venv/Scripts/python -m pip install "
+           f"pyright=={PYRIGHT_VERSION} -r requirements.lock -r requirements-media.txt "
            "(.venv/bin/python outside Windows), from the root of the engine; or TAKTIK_PYRIGHT=<path to "
            "pyright>. Never in the bot's requirements.")
 

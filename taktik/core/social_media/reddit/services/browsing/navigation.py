@@ -95,7 +95,7 @@ class Reddit:
             self.feed = feed
             screen = self._leave_to_tabs(self._in_front())
             profile = self._own_profile(self._bottom_navigation(screen))
-            if profile.account.casefold() != expected.casefold():
+            if (profile.account or "").casefold() != expected.casefold():
                 raise RedditError("The Reddit profile names another account.")
             self._for_you(profile)
             feed.open(self)
@@ -209,7 +209,12 @@ class Reddit:
                 return screen, following, passed
         raise RedditError(f"No next Reddit post within {MAX_SCROLLS} scrolls.")
 
-    def _frame(self, screen, item, framed=lambda screen, item: item.post.content_known):
+    def _frame(
+        self,
+        screen,
+        item,
+        framed=lambda screen, item: selected_post(item).content_known,
+    ):
         """Scroll a post up toward the top of the viewport until `framed` accepts it on the screen,
         by default once its body and its media are drawn, or until it starts at the top. The screen
         and the post as the scrolling left them."""
@@ -444,15 +449,22 @@ def is_feed(screen):
     return screen.kind == "feed"
 
 
+def selected_post(item):
+    """The post of an item that `posts_within` selected, which always holds one."""
+    if item.post is None:
+        raise RedditError("Reddit selected an item that holds no post.")
+    return item.post
+
+
 def frame_travel(screen, item):
     """How far a scroll brings `item` up to just below the top of the viewport."""
-    return item.description_top - screen.viewport[1] - screen.size[1] * LEAD
+    return item.description_top - screen.feed_viewport[1] - screen.size[1] * LEAD
 
 
 def scroll_travel(screen, region, previous):
     """Bring the item below `previous` just below the top of the viewport, within what the region
     allows."""
-    top, bottom = screen.viewport[1], screen.viewport[3]
+    top, bottom = screen.feed_viewport[1], screen.feed_viewport[3]
     upcoming = [
         item.bounds[1] for item in screen.after(previous) if item.bounds[1] > top
     ]

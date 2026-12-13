@@ -13,7 +13,7 @@ from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
 from taktik.core.shared import browsing_evidence
-from taktik.core.shared.browsing import PlatformError
+from taktik.core.shared.browsing import ActionResult, PlatformError
 from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.instagram.services.browsing import (
@@ -161,7 +161,7 @@ def test_a_discarded_action_leaves_browsing_usable(feed, browser):
 def test_skip_and_watch_return_without_reading_the_screen(feed, browser, action):
     observation = browser.observe(0, 1.0)
     reads = feed.reads
-    assert browser.act(action, observation) is None
+    assert browser.act(action, observation) == ActionResult()
     assert feed.reads == reads
 
 

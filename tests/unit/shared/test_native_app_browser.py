@@ -53,7 +53,7 @@ class SampleApp(NativeAppBrowser):
     error_type = SampleError
 
     def __init__(self, phone):
-        super().__init__(phone)
+        super().__init__(phone, {"feed"})
         self.tabs = []
 
     def go_tab(self, name):

@@ -1,6 +1,11 @@
 """Reads that prove one app stayed in front from their start to their end."""
 
+from collections.abc import Callable
+from typing import TypeVar, overload
+
 from ._session import InteractionError
+
+_Read = TypeVar("_Read")
 
 
 class NotInFront(InteractionError):
@@ -15,6 +20,10 @@ class NotInFront(InteractionError):
         )
 
 
+@overload
+def read_in_front(reader, package: str) -> tuple[str, tuple[int, int]]: ...
+@overload
+def read_in_front(reader, package: str, read: Callable[[], _Read]) -> _Read: ...
 def read_in_front(reader, package, read=None):
     """Run `read` between two foreground reads, and raise NotInFront unless both name `package`.
 

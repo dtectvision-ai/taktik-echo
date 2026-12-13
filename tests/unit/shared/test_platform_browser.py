@@ -44,8 +44,7 @@ def sample(monkeypatch):
         post_changed_error_type = AnotherSamplePost
 
         def __init__(self, phone, enabled_workflows):
-            super().__init__(phone)
-            self.enabled = self.checked_workflows(enabled_workflows)
+            super().__init__(phone, enabled_workflows)
             self.on_screen = "first post"
             self.performed = []
 

@@ -12,11 +12,25 @@ import json
 import math
 import os
 import random
+from collections.abc import Sequence
 from functools import lru_cache
+from typing import Protocol, TypeVar
 
 from loguru import logger
 
 from taktik.core.shared.behavior.sampling import sample_within
+
+_T = TypeVar("_T")
+
+
+class RandomSource(Protocol):
+    """What a sampler draws from: a seeded `random.Random`, or the `random` module itself."""
+
+    def random(self) -> float: ...
+    def uniform(self, a: float, b: float) -> float: ...
+    def randint(self, a: int, b: int) -> int: ...
+    def choice(self, seq: Sequence[_T]) -> _T: ...
+
 
 _CALIBRATION_FILE = os.path.join(
     os.path.dirname(__file__), "human_scroll_calibration.json"
@@ -264,7 +278,7 @@ def sample_swipe(
     start_band: tuple[float, float] | None = None,
     dist_floor_h: float = SWIPE_FLOOR_H,
     dist_cap_h: float = 0.34,
-    rng: random.Random | None = None,
+    rng: RandomSource | None = None,
 ) -> tuple[list[list[int]], float]:
     """Build a human swipe for the target screen.
 
@@ -370,7 +384,7 @@ def sample_swipe(
     return path, duration_ms / 1000.0
 
 
-def sample_reading_pause(rng: random.Random | None = None) -> float:
+def sample_reading_pause(rng: RandomSource | None = None) -> float:
     """Reading pause between scroll bursts, in seconds.
 
     Bootstrapped from the calibrated inter-scroll gaps, falling back to the dwell figures and
@@ -382,7 +396,7 @@ def sample_reading_pause(rng: random.Random | None = None) -> float:
     return rng.choice(pool) / 1000.0 * rng.uniform(0.9, 1.12)
 
 
-def sample_burst_gap(rng: random.Random | None = None) -> float:
+def sample_burst_gap(rng: RandomSource | None = None) -> float:
     """The pause between two flicks of the SAME burst, in seconds (real inter-flick gaps,
     median ~1.18s, range ~0.6-2.4s). This length is essential for smoothness: it lets the
     previous fling's coast die before the next finger-down, so the next flick does not CATCH

@@ -625,14 +625,13 @@ class PostSelectors:
     like_count_line: List[str] = field(default_factory=lambda: [
         '//*[@resource-id="com.instagram.android:id/row_feed_textview_likes"]',
     ])
-    #: Every text view, whether the dump names its class as the tag or as an attribute.
+    #: Every text view.
     text_views: List[str] = field(default_factory=lambda: [
-        '//*[self::android.widget.TextView or @class="android.widget.TextView"]',
+        "//android.widget.TextView",
     ])
-    #: Every caption layout of the feed, by tag or by class attribute alike.
+    #: Every caption layout of the feed.
     caption_layouts: List[str] = field(default_factory=lambda: [
-        "//*[self::com.instagram.ui.widget.textview.IgTextLayoutView"
-        ' or @class="com.instagram.ui.widget.textview.IgTextLayoutView"]',
+        "//com.instagram.ui.widget.textview.IgTextLayoutView",
     ])
     #: The feed's list, whose bottom edge ends a scrolled post.
     feed_list: List[str] = field(default_factory=lambda: [

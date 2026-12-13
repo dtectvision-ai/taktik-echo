@@ -62,9 +62,10 @@ CHECKS = {
 
 def load_ts_arrays() -> dict[str, list[str]] | None:
     """The app's typed workflow arrays by name, or None without the app checkout."""
-    texts = [read_app_file(TS_REGISTRY_PATH), read_app_file(RENDERER_TYPES_PATH)]
-    if None in texts:
+    registry, renderer_types = read_app_file(TS_REGISTRY_PATH), read_app_file(RENDERER_TYPES_PATH)
+    if registry is None or renderer_types is None:
         return None
+    texts = (registry, renderer_types)
     return {
         match.group("name"): TS_STRING_RE.findall(strip_ts_comments(match.group("body")))
         for text in texts

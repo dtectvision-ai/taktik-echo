@@ -2,13 +2,19 @@
 
 import random
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
+from typing import TypeVar, cast
 
 from taktik.core.shared.behavior.session_state import BehaviorSessionState
 from taktik.core.shared.device.app_inspection import ForegroundApp
 from taktik.core.shared.telemetry.sink import emit_step
+
+from ._reads import ReadsByKind
+
+_Value = TypeVar("_Value")
 
 
 class Status(str, Enum):
@@ -67,7 +73,7 @@ class ExecutionAborted(BaseException):
         self.error = error
 
 
-class Phone:
+class Phone(ReadsByKind):
     """One running device session, with one Taktik behavior state.
 
     Mutations return Result; callers must require success before proceeding.
@@ -185,13 +191,16 @@ class Phone:
         )
         return result
 
-    def read(self, what):
-        """Read screenshot, hierarchy, screen_reader_hierarchy, size or clipboard."""
-        return self._run("read_" + what, lambda: self._backend.read(what)).require()
+    def _require(self, action: str, operation: Callable[[], _Value]) -> _Value:
+        """The operation's value, or the InteractionError of its failed result."""
+        return cast(_Value, self._run(action, operation).require())
+
+    def _read(self, what: str) -> object:
+        return self._require("read_" + what, lambda: self._backend.read(what))
 
     def foreground_app(self) -> ForegroundApp:
         """The app that owns the focused activity."""
-        return self._run("read_app", self._backend.foreground_app).require()
+        return self._require("read_app", self._backend.foreground_app)
 
     def command(self, name, value=None):
         """Android back/home/enter, launch, stop, or a package-scoped VIEW intent.

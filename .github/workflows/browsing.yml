@@ -73,3 +73,10 @@ jobs:
         run: python -m pytest -o addopts='' -q -rs tests/unit/scripts
       - name: Check nesting depth
         run: python scripts/audits/audit_nesting_depth.py
+      # The gate counts with the packages it types the engine against, and mitmproxy, among
+      # them, needs Python 3.12 or later. Its counts are the same on any Python from 3.12 on.
+      - name: Check type errors
+        if: matrix.python == '3.14'
+        run: |
+          python -m pip install pyright==1.1.414 -r requirements.lock -r requirements-media.txt
+          python scripts/audits/audit_type_errors.py

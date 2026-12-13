@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from taktik.core.shared.browsing import PlatformError
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.shared.ui.post_time import post_time_utc
 from taktik.core.social_media.instagram.ui.selectors.shell.navigation import (
     NAVIGATION_SELECTORS,
@@ -181,7 +181,7 @@ def read_metadata(root, crop, window, captured_at):
             + [(window["buttons_bounds"] or window["header_bounds"])[3]]
         )
         date_nodes = nodes(root, POST_SELECTORS.text_views, crop)
-        labels = [text_of(n) for n in date_nodes if bounds(n)[1] >= bottom]
+        labels = [text_of(n) for n in date_nodes if required_bounds(n)[1] >= bottom]
     else:
         # Dates are separate elements in the reel caption or its expanded sheet.
         containers = nodes(root, POST_SELECTORS.reel_date_containers, crop)
@@ -189,16 +189,19 @@ def read_metadata(root, crop, window, captured_at):
         for container in containers:
             caption_bottom = max(
                 [
-                    bounds(n)[3]
+                    node_rect[3]
                     for n in container.iter()
-                    if bounds(n) and re.search(rf" {speech_verb()} ", text_of(n))
+                    if (node_rect := bounds(n))
+                    and re.search(rf" {speech_verb()} ", text_of(n))
                 ]
-                or [bounds(container)[1]]
+                or [required_bounds(container)[1]]
             )
             labels.extend(
                 text_of(n)
                 for n in container.iter()
-                if bounds(n) and bounds(n)[1] >= caption_bottom and not len(n)
+                if (node_rect := bounds(n))
+                and node_rect[1] >= caption_bottom
+                and not len(n)
             )
     for label in labels:
         result = post_time_utc(label, captured_at)
@@ -243,16 +246,26 @@ def read_scrolled_post_time(root, reference, width, height, captured_at):
     ]
     if len(matches) != 1:
         return None
-    caption_top, caption_bottom = bounds(matches[0])[1::2]
+    caption_top, caption_bottom = required_bounds(matches[0])[1::2]
     headers = nodes(root, POST_SELECTORS.header_selectors)
-    above = [node for node in headers if bounds(node)[1] < caption_top]
-    if above and text_of(max(above, key=lambda node: bounds(node)[1])) != header:
+    above = [node for node in headers if required_bounds(node)[1] < caption_top]
+    if (
+        above
+        and text_of(max(above, key=lambda node: required_bounds(node)[1])) != header
+    ):
         return None
     bottom = min(
         [height]
-        + [bounds(node)[1] for node in headers if bounds(node)[1] >= caption_top]
-        + [bounds(node)[1] for node in nodes(root, NAVIGATION_SELECTORS.bottom_bar)]
-        + [bounds(node)[3] for node in nodes(root, POST_SELECTORS.feed_list)]
+        + [
+            required_bounds(node)[1]
+            for node in headers
+            if required_bounds(node)[1] >= caption_top
+        ]
+        + [
+            required_bounds(node)[1]
+            for node in nodes(root, NAVIGATION_SELECTORS.bottom_bar)
+        ]
+        + [required_bounds(node)[3] for node in nodes(root, POST_SELECTORS.feed_list)]
     )
     for node in nodes(
         root, POST_SELECTORS.text_views, (0, caption_bottom, width, bottom)

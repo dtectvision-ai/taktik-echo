@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from taktik.core.shared.ui.geometry import bounds, text_of
+from taktik.core.shared.ui.geometry import bounds, required_bounds, text_of
 
 from ..constants import PACKAGE
 from ..nodes import visible
@@ -90,7 +90,10 @@ def tail_clipped(window, controls, spans, labels, viewport, overlays):
         not len(node)
         and len(group) == 2
         and listing[-1] is group
-        and tail.bounds[3] == bounds(group)[3] == bounds(listing)[3] == viewport[3]
+        and tail.bounds[3]
+        == required_bounds(group)[3]
+        == required_bounds(listing)[3]
+        == viewport[3]
         and 0 < tail.bounds[3] - tail.bounds[1] < height
     ):
         return True

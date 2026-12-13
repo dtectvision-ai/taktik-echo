@@ -1,6 +1,11 @@
 """Native Reel playback confirmation, separate from underlying post evidence."""
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .constants import PACKAGE
 from .models import Control, PlaybackPrompt
@@ -133,6 +138,10 @@ def playback_prompt(window, viewport, overlays):
             raise ValueError("Unexposed native playback confirmation.")
     return PlaybackPrompt(
         rect,
-        Control("Continue watching", bounds(button), button.get("selected") == "true"),
+        Control(
+            "Continue watching",
+            required_bounds(button),
+            button.get("selected") == "true",
+        ),
         spans(panel, viewport, overlays),
     )

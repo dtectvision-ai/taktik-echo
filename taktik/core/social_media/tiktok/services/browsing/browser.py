@@ -9,7 +9,7 @@ from taktik.core.shared.browsing import (
 )
 from taktik.core.shared.native_app_browser import NativeAppBrowser
 from taktik.core.shared.phone_interaction import Result, Status
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.social_media.tiktok.services.browsing import short_links
 from taktik.core.social_media.tiktok.ui.posts import (
     FOLLOW_LABELS,
@@ -48,8 +48,7 @@ class TikTok(NativeAppBrowser):
         register_platform(cls.name, lambda: CATALOGUES)
 
     def __init__(self, phone, enabled_workflows):
-        super().__init__(phone)
-        self.enabled = self.checked_workflows(enabled_workflows)
+        super().__init__(phone, enabled_workflows)
         self.workflow = "for_you"
 
     @classmethod
@@ -188,11 +187,11 @@ class TikTok(NativeAppBrowser):
             raise PlatformError("Cannot verify the TikTok profile handle.")
         return handle
 
-    def start(self, username, workflow, target=""):
+    def start(self, account, workflow, target=""):
         try:
             self.launch()
             self.go_tab("profile_tab")
-            if self._profile_handle().casefold() != username.casefold():
+            if self._profile_handle().casefold() != account.casefold():
                 raise PlatformError(
                     "The active TikTok handle does not match the configured account mapping."
                 )
@@ -397,7 +396,8 @@ class TikTok(NativeAppBrowser):
                 buttons = self._survey_buttons(panel, label)
                 if len(buttons) != 1:
                     raise PlatformError("Unrecognized TikTok survey reasons.")
-                reasons.append((bounds(buttons[0])[1], bounds(buttons[0])[0], label))
+                left, top, *_ = required_bounds(buttons[0])
+                reasons.append((top, left, label))
             if not self._survey_buttons(panel, SURVEY_SUBMIT):
                 root = self._survey_click(
                     panel,
@@ -413,7 +413,7 @@ class TikTok(NativeAppBrowser):
             )
         return root
 
-    def observe(self, frame_count, interval, previous=None):
+    def observe(self, frame_count=1, interval=1.0, previous=None):
         try:
             root = self._answer_survey(self.snapshot())
             if excluded_content(root, self.width, self.height):
@@ -483,7 +483,7 @@ class TikTok(NativeAppBrowser):
         _, _, media, *_ = catalogs()
         caption = self._one(view.root, media.video_description)
         # TikTok's ellipsis is at the end of the last line; the centre can be a hashtag.
-        left, top, right, bottom = bounds(caption)
+        left, top, right, bottom = required_bounds(caption)
         try:
             self.caption_reference = observation
             self.phone.tap(

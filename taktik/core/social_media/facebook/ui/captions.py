@@ -6,6 +6,7 @@ from taktik.core.shared.ui.geometry import (
     bounds,
     free_regions,
     intersection,
+    required_bounds,
     screen_length,
     text_of,
 )
@@ -53,7 +54,10 @@ def _inline_caption_target(window, caption, viewport, overlays, *, expansion=Non
         or not uncovered_part(caption, viewport, overlays)
     ):
         return None
-    rect = intersection(bounds(caption), viewport)
+    caption_rect = required_bounds(caption)
+    rect = intersection(caption_rect, viewport)
+    if rect is None:
+        return None
     ancestors = set(caption.iterancestors())
     descendants = set(caption.iterdescendants("node"))
     competitors = []
@@ -65,13 +69,13 @@ def _inline_caption_target(window, caption, viewport, overlays, *, expansion=Non
             return None
         if node is expansion:
             # This owned control has the same expansion intent as the parent.
-            if intersection(bounds(caption), other) is None:
+            if intersection(caption_rect, other) is None:
                 return None
             continue
         if node in descendants and (
             not exposed(node)
             or node.get("enabled") != "true"
-            or intersection(bounds(caption), other) != other
+            or intersection(caption_rect, other) != other
         ):
             return None
         if node in descendants or intersection(rect, other):
@@ -79,7 +83,7 @@ def _inline_caption_target(window, caption, viewport, overlays, *, expansion=Non
     if competitors:
         body = text_of(caption)
         lines = body.splitlines()
-        if not lines or not lines[0].strip() or rect[1] != bounds(caption)[1]:
+        if not lines or not lines[0].strip() or rect[1] != caption_rect[1]:
             return None
         if any(
             not text_of(node)
@@ -89,7 +93,9 @@ def _inline_caption_target(window, caption, viewport, overlays, *, expansion=Non
         ):
             return None
         # Native link hit areas can extend upward into lower leading text rows.
-        rect = rect[:3] + (min(rect[3], *(bounds(node)[1] for node in competitors)),)
+        rect = rect[:3] + (
+            min(rect[3], *(required_bounds(node)[1] for node in competitors)),
+        )
     band_height = screen_length(rect_size(viewport), CAPTION_TAP_BAND)
     if rect[3] - rect[1] < band_height or intersection(rect, viewport) != rect:
         return None
@@ -97,7 +103,10 @@ def _inline_caption_target(window, caption, viewport, overlays, *, expansion=Non
         return rect
     band = rect[:3] + (rect[1] + band_height,)
     # Native links can also receive taps above their declared first row.
-    columns = [(bounds(n)[0], band[1], bounds(n)[2], band[3]) for n in competitors]
+    columns = [
+        (required_bounds(n)[0], band[1], required_bounds(n)[2], band[3])
+        for n in competitors
+    ]
     regions = (
         area
         for area in free_regions(band, [*columns, *overlays], band_height)
@@ -187,12 +196,12 @@ def reel_caption_details(card, target, viewport, overlays):
             or date.get("content-desc") != label
             or PUBLICATION_DATE.fullmatch(label) is None
             or not visible(date, viewport, overlays)
-            or bounds(date)[1] < target.bounds[3]
+            or required_bounds(date)[1] < target.bounds[3]
             or intersection(bounds(date), bounds(group)) != bounds(date)
         ):
             return None
         publication_date = label
-        bottom = bounds(date)[3]
+        bottom = required_bounds(date)[3]
     if translation and translation["bounds"][1] < bottom:
         return None
     return {
@@ -227,4 +236,4 @@ def _reel_translation(node, group, viewport, overlays):
         or intersection(bounds(child), bounds(node)) != bounds(child)
     ):
         return None
-    return {"bounds": bounds(node), "text_bounds": bounds(child)}
+    return {"bounds": required_bounds(node), "text_bounds": required_bounds(child)}

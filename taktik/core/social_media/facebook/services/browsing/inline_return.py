@@ -37,7 +37,7 @@ def retained_header(source, expanded, current, displacement):
     original_body, expanded_body, current_body = map(
         body_bounds, (source, expanded, current)
     )
-    if None in (original_body, expanded_body, current_body):
+    if original_body is None or expanded_body is None or current_body is None:
         return False
     original_spans = header_spans(source)
     expected_spans = tuple(

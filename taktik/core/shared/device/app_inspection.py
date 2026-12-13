@@ -69,10 +69,9 @@ def current_app(device: Any) -> ForegroundApp:
 
 
 def _library_app(device: Any) -> ForegroundApp:
-    app_current = getattr(device, "app_current", None)
-    if not callable(app_current):
+    if not callable(getattr(device, "app_current", None)):
         raise NotImplementedError("Device does not support app_current.")
-    answer = app_current()
+    answer = device.app_current()
     try:
         return ForegroundApp(answer["package"], answer["activity"])
     except (KeyError, TypeError, ValueError) as error:
@@ -91,11 +90,10 @@ def focused_app(window_displays: str) -> ForegroundApp | None:
 
 def _window_displays(device: Any) -> str:
     """The text of `dumpsys window displays`, or "" when the device cannot give it."""
-    shell = getattr(device, "shell", None)
-    if not callable(shell):
+    if not callable(getattr(device, "shell", None)):
         return ""
     try:
-        reply = shell(WINDOW_DISPLAYS_COMMAND, timeout=_WINDOW_DISPLAYS_TIMEOUT_S)
+        reply = device.shell(WINDOW_DISPLAYS_COMMAND, timeout=_WINDOW_DISPLAYS_TIMEOUT_S)
         return reply.output if reply.exit_code == 0 else ""
     except Exception as exc:  # noqa: BLE001 -- the library read answers instead
         logger.debug(f"dumpsys window displays unreadable: {exc}")

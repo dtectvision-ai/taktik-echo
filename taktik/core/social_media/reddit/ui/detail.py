@@ -3,7 +3,7 @@ and the rows of its comment thread."""
 
 from dataclasses import dataclass, replace
 
-from taktik.core.shared.ui.geometry import bounds
+from taktik.core.shared.ui.geometry import bounds, required_bounds
 from taktik.core.social_media.reddit.ui.labels import (
     COMMENT_AGE,
     COMMENT_HEADER,
@@ -195,13 +195,13 @@ def read_comment(row):
         depth=int(found["depth"]),
         author=found["author"],
         age=tail["age"] if tail else None,
-        score=int(tail["score"].replace(",", "")) if score_label else None,
+        score=int(tail["score"].replace(",", "")) if tail and score_label else None,
         score_label=score_label,
         body=comment_text(body),
         collapsed=collapsed,
         complete=collapsed or footer is not None,
-        left=bounds(header)[0],
-        top=bounds(header)[1],
+        left=required_bounds(header)[0],
+        top=required_bounds(header)[1],
     )
 
 
@@ -225,7 +225,7 @@ def read_more_replies(button):
     found = MORE_REPLIES.fullmatch(button.get("text") or "")
     if not found:
         return None
-    left, top = bounds(button)[:2]
+    left, top = required_bounds(button)[:2]
     return MoreReplies(int(found["count"]), found[0], left, top)
 
 

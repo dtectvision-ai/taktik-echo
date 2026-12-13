@@ -1,6 +1,6 @@
 """Non-post feed modules can prove movement without supplying observations."""
 
-from taktik.core.shared.ui.geometry import bounds, text_of
+from taktik.core.shared.ui.geometry import required_bounds, text_of
 
 from .feed_modules import feed_modules
 from .models import Control, NavigationModule
@@ -33,7 +33,7 @@ def reel_trays(window, viewport, overlays):
         if scope.get("class") != "android.view.ViewGroup":
             continue
         surfaces = tuple(
-            Control(text_of(n), bounds(n))
+            Control(text_of(n), required_bounds(n))
             for n in tiles
             if uncovered_part(n, viewport, overlays)
         )

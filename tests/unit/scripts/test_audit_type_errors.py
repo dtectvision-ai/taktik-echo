@@ -8,11 +8,12 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from unit.paths import CORE
 
 sys.path.insert(0, str(CORE / "scripts/audits"))
 
-import audit_type_errors as audit  # noqa: E402
+import audit_type_errors as audit
 
 ROOT = Path("C:/engine") if sys.platform == "win32" else Path("/engine")
 
@@ -106,3 +107,41 @@ def test_pyright_on_a_throwaway_tree_turns_the_gate_red_when_it_should():
     if audit.find_pyright() is None:
         pytest.skip(f"pyright not installed: {audit.INSTALL}")
     assert audit.self_test() == 0
+
+
+def _pinned_pyright_or_skip():
+    executable = audit.find_pyright()
+    if executable is None:
+        pytest.skip(f"pyright not installed: {audit.INSTALL}")
+    if audit.pyright_version(executable) != audit.PYRIGHT_VERSION:
+        pytest.skip(f"the gate counts with pyright {audit.PYRIGHT_VERSION}: {audit.INSTALL}")
+
+
+def test_the_engine_has_no_file_above_its_type_error_baseline(proof_flow, capsys):
+    _pinned_pyright_or_skip()
+    flow = proof_flow("type-audit-green-on-the-engine", actor="Type audit")
+    flow.spy(
+        audit, f"pyright {audit.PYRIGHT_VERSION}", "pyright_version", "run_pyright"
+    )
+    flow.spy(audit, "Ratchet", "enforce")
+
+    verdict = audit.main([])
+    (summary,) = capsys.readouterr().out.splitlines()
+
+    assert verdict == 0
+    assert flow.record_outcome(summary).startswith("Type errors OK (")
+    assert summary.endswith("none above the baseline)")
+
+
+def _ci_step(name):
+    workflow = yaml.safe_load((CORE / ".github/workflows/browsing.yml").read_text(encoding="utf-8"))
+    (step,) = [s for s in workflow["jobs"]["audits"]["steps"] if s.get("name") == name]
+    return step
+
+
+def test_ci_runs_the_gate_with_the_pyright_it_counts_with_and_the_packages_it_types_against():
+    step = _ci_step("Check type errors")
+    install, run = step["run"].splitlines()
+    assert f"pyright=={audit.PYRIGHT_VERSION}" in install.split()
+    assert {"requirements.lock", "requirements-media.txt"} <= set(install.split())
+    assert run == "python scripts/audits/audit_type_errors.py"

@@ -24,8 +24,7 @@ class FacebookBrowser(PlatformBrowser):
     post_changed_error_type = AnotherPost
 
     def __init__(self, phone, enabled_workflows):
-        self.enabled = self.checked_workflows(enabled_workflows)
-        super().__init__(phone)
+        super().__init__(phone, enabled_workflows)
         self.browser = Facebook(phone)
         self.workflow = None
         self.target = ""
@@ -154,6 +153,9 @@ class FacebookBrowser(PlatformBrowser):
         if post is None:
             self._invalidate_source()
             raise FeedEmpty("Facebook has a recognized empty result.")
+        workflow = self.workflow
+        if workflow is None:
+            raise FacebookError("Facebook observed a post before any workflow started.")
         source_key = self._public_source_key(post.content_key)
         identity = f"facebook:{self._session_id}:{self._occurrence}:{source_key}"
         self._require_same_post_while_gathering(previous, source_key)
@@ -185,7 +187,7 @@ class FacebookBrowser(PlatformBrowser):
             username="",
             caption=post.caption or "",
             identity=identity,
-            workflow=self.workflow,
+            workflow=workflow,
             platform=self.name,
             source_key=source_key,
             author_display_name=post.author_display_name,

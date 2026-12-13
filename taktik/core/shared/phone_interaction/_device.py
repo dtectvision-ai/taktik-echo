@@ -1,6 +1,7 @@
 """Explicit Taktik backend. Raw device access never leaves this package."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import uiautomator2 as u2
 
@@ -8,10 +9,11 @@ from taktik.core.shared.behavior.tap import (
     free_tap_zone,
     sample_tap_point,
 )
-from taktik.core.shared.device.app_inspection import current_app
+from taktik.core.shared.device.app_inspection import ForegroundApp, current_app
 from taktik.core.shared.device.facade import BaseDeviceFacade
 
 from ._in_front import read_in_front
+from ._reads import ReadsByKind
 from ._session import ExecutionAborted, InteractionError, Result, Status
 
 
@@ -30,7 +32,7 @@ def _uncertain(name, error):
     )
 
 
-class TaktikDevice:
+class TaktikDevice(ReadsByKind):
     def __init__(self, device, serial, selector_platforms=()):
         self._raw, self.serial = device, serial
         self.selector_platforms = tuple(selector_platforms)
@@ -66,7 +68,7 @@ class TaktikDevice:
         self.phone = phone
         self._gestures = Gestures(self)
 
-    def _call(self, method, *args, **kwargs):
+    def _call(self, method, *args, **kwargs) -> Any:
         self.phone._check()
         function = getattr(self._raw, method, None)
         if not callable(function):
@@ -79,7 +81,7 @@ class TaktikDevice:
         except Exception as error:
             raise _uncertain(method, error) from error
 
-    def read(self, what):
+    def _read(self, what: str) -> object:
         if what == "size":
             return self._call("window_size")
         if what == "hierarchy":
@@ -103,7 +105,7 @@ class TaktikDevice:
                 ) from error
         raise NotImplementedError(f"Unknown phone read: {what}")
 
-    def foreground_app(self):
+    def foreground_app(self) -> ForegroundApp:
         self.phone._check()
         try:
             return current_app(self._raw)

@@ -2,7 +2,12 @@
 
 from itertools import pairwise
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .lengths import bounds_tolerance, rect_size
 from .models import NavigationModule, Span
@@ -49,8 +54,9 @@ def survey_scope(row, viewport, overlays):
         return None
     if not all(visible(n, viewport, overlays) for n in (title, description)):
         return None
-    rectangles = list(map(bounds, (title, description, *buttons)))
-    if any(rect is None for rect in rectangles):
+    nodes = (title, description, *buttons)
+    rectangles = [rect for rect in map(bounds, nodes) if rect is not None]
+    if len(rectangles) != len(nodes):
         return None
     if any(a[3] > b[1] for a, b in pairwise(rectangles)):
         return None
@@ -59,10 +65,10 @@ def survey_scope(row, viewport, overlays):
         for parent in row.iterancestors()
         if parent.getparent() is not None and parent.getparent().tag == "hierarchy"
     )
-    edge = bounds(window)[3]
-    height = bounds(buttons[0])[3] - bounds(buttons[0])[1]
+    edge = required_bounds(window)[3]
+    height = required_bounds(buttons[0])[3] - required_bounds(buttons[0])[1]
     for index, button in enumerate(buttons):
-        rect = bounds(button)
+        rect = required_bounds(button)
         if (
             button.get("class") != "android.widget.Button"
             or button.get("clickable") != "true"
@@ -70,7 +76,7 @@ def survey_scope(row, viewport, overlays):
             or button.get("enabled") != "true"
             or not native(button)
             or text_of(button) != ANSWERS[index]
-            or rect[0::2] != bounds(title)[0::2]
+            or rect[0::2] != required_bounds(title)[0::2]
         ):
             return None
         clipped = (
@@ -87,13 +93,15 @@ def survey_scope(row, viewport, overlays):
             or text_of(button[0]) != ANSWERS[index]
         ):
             return None
-    gap = bounds(buttons[1])[1] - bounds(buttons[0])[3]
+    gap = required_bounds(buttons[1])[1] - required_bounds(buttons[0])[3]
     if gap <= 0 or any(
-        bounds(b)[1] - bounds(a)[3] != gap for a, b in pairwise(buttons)
+        required_bounds(b)[1] - required_bounds(a)[3] != gap
+        for a, b in pairwise(buttons)
     ):
         return None
     if len(buttons) < len(ANSWERS) and (
-        bounds(scope)[3] != edge or bounds(buttons[-1])[3] + gap < edge
+        required_bounds(scope)[3] != edge
+        or required_bounds(buttons[-1])[3] + gap < edge
     ):
         return None
     return scope, title
@@ -114,7 +122,7 @@ def owned_blocks(scope, row):
     if card is None or not passive(card) or len(card) != 2 or card[1] is not wrapper:
         return None
     body = card[0]
-    if not passive(body) or bounds(body)[3] != bounds(scope)[1]:
+    if not passive(body) or required_bounds(body)[3] != required_bounds(scope)[1]:
         return None
     current = card
     while current is not row:
@@ -152,9 +160,12 @@ def playback_landmark(body, media, viewport, overlays):
             or not visible(item, viewport, overlays)
         ):
             return None
-    if any(bounds(a)[2] > bounds(b)[0] for a, b in zip(group, list(group)[1:])):
+    if any(
+        required_bounds(a)[2] > required_bounds(b)[0]
+        for a, b in zip(group, list(group)[1:])
+    ):
         return None
-    if len({bounds(item)[1::2] for item in group}) != 1:
+    if len({required_bounds(item)[1::2] for item in group}) != 1:
         return None
     if intersection(bounds(button), bounds(media)) != bounds(button):
         return None
@@ -188,9 +199,9 @@ def survey_tail(row, body_module, viewport, overlays):
         or not native(media)
         or not visible(media, viewport, overlays)
         or not visible(footer, viewport, overlays)
-        or bounds(footer)[3] != bounds(scope)[1]
+        or required_bounds(footer)[3] != required_bounds(scope)[1]
         or not 0
-        <= bounds(footer)[1] - bounds(media)[3]
+        <= required_bounds(footer)[1] - required_bounds(media)[3]
         <= bounds_tolerance(rect_size(viewport))
     ):
         return None
@@ -206,7 +217,7 @@ def survey_tail(row, body_module, viewport, overlays):
     return NavigationModule(
         ("survey_tail", signature),
         tuple(
-            Span(label, bounds(node), True)
+            Span(label, required_bounds(node), True)
             for label, node in (
                 ("Reel", media),
                 ("Reel playback", playback),

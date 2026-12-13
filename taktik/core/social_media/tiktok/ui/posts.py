@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 from loguru import logger
 
 from taktik.core.shared.browsing import PlatformError
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.shared.ui.post_time import tiktok_post_time_utc
 
 UTC = timezone.utc
@@ -184,11 +184,11 @@ def unlabeled_for_you_card_bounds(root, width, height):
         selected = nodes(root, [s + '[@selected="true"]' for s in selectors], area)
         if len(selected) != 1:
             return None
-        tabs.append(bounds(selected[0]))
+        tabs.append(required_bounds(selected[0]))
     pagers = nodes(root, state.for_you_pager, area)
     if len(pagers) != 1:
         return None
-    content = nodes(pagers[0], [".//*"], bounds(pagers[0]))
+    content = nodes(pagers[0], [".//*"], required_bounds(pagers[0]))
     # Community and topic cards render their labels outside the accessibility tree.
     if not any(
         n.get("class", n.tag) == "android.widget.ImageView" for n in content
@@ -197,7 +197,7 @@ def unlabeled_for_you_card_bounds(root, width, height):
         for n in content
     ):
         return None
-    left, top, right, bottom = bounds(pagers[0])
+    left, top, right, bottom = required_bounds(pagers[0])
     top, bottom = max(top, tabs[1][3]), min(bottom, tabs[0][1])
     return (left, top, right, bottom) if top < bottom else None
 
@@ -282,7 +282,7 @@ def read_post(root, width, height, *, captured_at=None):
     indicators = nodes(root, state.video_page_indicator, area)
     if not containers and not indicators:
         raise PlatformError("The screen is not an attributable TikTok post.")
-    crop = bounds(containers[0]) if len(containers) == 1 else area
+    crop = required_bounds(containers[0]) if len(containers) == 1 else area
     dates = nodes(root, media.post_time, area)
     date_label = text_of(dates[0]) if len(dates) == 1 else ""
     avatars = nodes(root, creator.creator_profile_image_resource_id_selectors, area)

@@ -1,14 +1,21 @@
 """`read_in_front` proves an app stayed in front for a whole screen read."""
 
 import pytest
+from unit.shared.device.window_displays import (
+    ANDROID_13,
+    FACEBOOK_LOGIN,
+    WindowDisplaysPhone,
+)
 
 from taktik.core.shared.phone_interaction import (
     ForegroundApp,
     InteractionError,
     NotInFront,
     Phone,
+    _device,
     read_in_front,
 )
+from taktik.core.shared.phone_interaction._device import TaktikDevice
 
 PACKAGE = "example.app"
 SIZE = (1080, 2400)
@@ -46,6 +53,45 @@ def test_the_hierarchy_and_size_are_read_between_two_foreground_reads():
 
     assert read_in_front(Phone(backend), PACKAGE) == (HIERARCHY, SIZE)
     assert backend.reads == ["app", "hierarchy", "size", "app"]
+
+
+class FacebookLoginPhone(WindowDisplaysPhone):
+    """A uiautomator2 device on the Facebook login screen that also lays out its window."""
+
+    def __init__(self):
+        super().__init__(ANDROID_13)
+
+    def window_size(self):
+        return SIZE
+
+    def dump_hierarchy(self):
+        return HIERARCHY
+
+
+def test_platform_code_gets_a_typed_hierarchy_and_size_while_facebook_stays_in_front(
+    proof_flow,
+):
+    flow = proof_flow("typed-reads-in-front", actor="Platform code")
+    raw = flow.spy(
+        FacebookLoginPhone(),
+        "Android device (fake)",
+        "shell",
+        "window_size",
+        "dump_hierarchy",
+    )
+    device = flow.spy(
+        TaktikDevice(raw, "fixture"), "TaktikDevice", "read", "foreground_app"
+    )
+    phone = flow.spy(Phone(device), "Phone", "read", "foreground_app")
+    flow.spy(_device, "App inspection", "current_app")
+
+    hierarchy, size = flow.record_outcome(
+        read_in_front(phone, FACEBOOK_LOGIN["package"])
+    )
+
+    assert (hierarchy, size) == (HIERARCHY, SIZE)
+    assert isinstance(hierarchy, str)
+    assert isinstance(size, tuple) and all(isinstance(side, int) for side in size)
 
 
 def test_an_app_that_is_not_in_front_is_refused_before_any_screen_read():

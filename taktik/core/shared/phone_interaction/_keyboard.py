@@ -1,5 +1,7 @@
 """Field targeting and submission around Taktik's keyboard helpers."""
 
+from typing import Any
+
 from taktik.core.shared.input import taktik_keyboard as keyboard
 
 from ._session import InteractionError
@@ -151,7 +153,7 @@ class Keyboard:
         phone._emit("text_verified", length=len(text))
         phone._check()
         if callable(submit):
-            result = submit()
+            result: Any = submit()
             if hasattr(result, "require"):
                 result.require()
         elif submit == "enter":

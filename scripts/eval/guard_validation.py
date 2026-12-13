@@ -24,7 +24,7 @@ from scripts.eval.device_run import (
     expect,
     keyboard_restored,
 )
-from taktik.core.shared.browsing import PlatformError
+from taktik.core.shared.browsing import PlatformError, PostObservation
 from taktik.core.shared.input import taktik_keyboard as keyboard
 from taktik.core.shared.phone_interaction import Phone, Status
 from taktik.core.shared.phone_interaction.host import device_details
@@ -76,6 +76,10 @@ class GuardRun(DeviceRun):
     Each step settles on the posts that later steps act on: the observed, selected and liked post.
     """
 
+    observed_post: PostObservation
+    selected_post: PostObservation
+    liked_post: PostObservation
+
     def __init__(self, browser, phone, platform, output, *, candidates=8, seek=4):
         super().__init__(phone, output, [])
         self.browser = browser
@@ -85,7 +89,6 @@ class GuardRun(DeviceRun):
         self.like_may_remain = False
         self.earlier_decision_accepted = False
         self.failure = None
-        self.observed_post = self.selected_post = self.liked_post = None
 
     def run(self, account, workflow, target="", **start_options):
         try:

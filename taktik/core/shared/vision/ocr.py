@@ -21,19 +21,11 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Union
 
 from loguru import logger
+from PIL import Image
 
-try:  # Pillow is a hard dep; keep the import defensive anyway.
-    from PIL import Image
-
-    _PIL_IMAGE = Image.Image
-except (ImportError, OSError):  # pragma: no cover
-    Image = None  # type: ignore
-    _PIL_IMAGE = object  # type: ignore
-
-ImageInput = Union["_PIL_IMAGE", str, bytes]
+ImageInput = Image.Image | str | bytes
 Region = tuple[int, int, int, int]  # (x1, y1, x2, y2) in image pixels
 
 # Strip surrounding punctuation/quotes so an OCR'd "more," or "«more»" still matches "more".
@@ -199,10 +191,8 @@ class OcrService:
             return False
 
     @staticmethod
-    def _load(image: ImageInput):
-        if Image is None:
-            return None
-        if isinstance(image, _PIL_IMAGE):
+    def _load(image: ImageInput) -> Image.Image | None:
+        if isinstance(image, Image.Image):
             return image
         try:
             if isinstance(image, (bytes, bytearray)):

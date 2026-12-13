@@ -2,7 +2,13 @@
 
 from lxml import etree
 
-from taktik.core.shared.ui.geometry import bounds, free_regions, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    free_regions,
+    intersection,
+    required_bounds,
+    text_of,
+)
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
 from .lengths import rect_size, tap_region_minimum
@@ -53,7 +59,7 @@ def status_bar_bounds(window):
     if len(bars) != 1:
         raise ValueError("ambiguous native status-bar background")
     bar = bars[0]
-    rect, outer = bounds(bar), bounds(window)
+    rect, outer = bounds(bar), required_bounds(window)
     if (
         bar.getparent() is not window
         or bar.get("class") != "android.view.View"
@@ -73,6 +79,7 @@ def status_bar_bounds(window):
                 "checkable",
             )
         )
+        or rect is None
         or rect[:3] != outer[:3]
         or rect[3] - rect[1] > (outer[2] - outer[0]) * 0.25
     ):
@@ -191,8 +198,8 @@ def spans(scope, viewport, overlays=()):
         value = text_of(node)
         if (
             value
-            and bounds(node)
+            and (rect := bounds(node))
             and not any(text_of(child) == value for child in node.iterdescendants())
         ):
-            result.append(Span(value, bounds(node), visible(node, viewport, overlays)))
+            result.append(Span(value, rect, visible(node, viewport, overlays)))
     return tuple(result)

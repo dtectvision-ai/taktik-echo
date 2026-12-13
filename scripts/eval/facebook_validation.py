@@ -283,7 +283,8 @@ def check_media(
             or (
                 scrolls == 1
                 and (
-                    type(movement) not in (int, float)
+                    isinstance(movement, bool)
+                    or not isinstance(movement, (int, float))
                     or not isfinite(movement)
                     or movement >= -2
                 )

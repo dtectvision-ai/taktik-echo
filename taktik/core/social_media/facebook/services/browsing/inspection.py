@@ -417,7 +417,7 @@ def indexed_media(source, index):
         if source is not None
         else []
     )
-    if len(matches) != 1:
+    if source is None or len(matches) != 1:
         raise FacebookError.unsupported(
             "The requested native media index is unavailable."
         )
@@ -661,7 +661,7 @@ def _fresh_comment_entry(app, source):
         if root is not None
         else []
     )
-    if len(nodes) != 1:
+    if root is None or len(nodes) != 1:
         raise FacebookError.unsupported(
             "Comments entry requires one fully exposed native source control."
         )

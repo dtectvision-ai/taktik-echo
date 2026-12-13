@@ -43,6 +43,13 @@ def browsing_files(root):
     return {path.relative_to(root).as_posix(): path.read_bytes() for path in paths}
 
 
+def member_bytes(archive, member) -> bytes:
+    stream = archive.extractfile(member)
+    if stream is None:
+        raise ValueError(f"{member.name}: not a regular file")
+    return stream.read()
+
+
 def verify_archive(path, expected):
     path = Path(path)
     if path.suffix == ".whl":
@@ -55,9 +62,9 @@ def verify_archive(path, expected):
             if len(roots) != 1:
                 raise ValueError(f"{path.name}: expected one source distribution root")
             files = {
-                PurePosixPath(
-                    *PurePosixPath(member.name).parts[1:]
-                ).as_posix(): archive.extractfile(member).read()
+                PurePosixPath(*PurePosixPath(member.name).parts[1:]).as_posix(): (
+                    member_bytes(archive, member)
+                )
                 for member in members
             }
     else:
