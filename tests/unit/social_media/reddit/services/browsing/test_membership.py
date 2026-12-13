@@ -19,6 +19,7 @@ from unit.social_media.reddit.replay import xml
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 HOME_TITLE = title_label("engage-home")
 
@@ -60,21 +61,22 @@ def test_unfollow_in_the_community_leaves_it_once_the_dialog_is_confirmed(size):
     assert reddit.observe().post_context["joined"] is False
 
 
-def test_once_the_header_went_under_the_toolbar_the_toolbar_control_joins():
-    replay, reddit = in_community()
+@pytest.mark.parametrize("size", SIZES)
+def test_once_the_header_went_under_the_toolbar_the_toolbar_control_joins(size):
+    replay, reddit = in_community(size)
     toolbar_joined = xml("engage-community-toolbar").replace(JOIN, LEAVE)
     replay.variants["engage-toolbar-joined"] = toolbar_joined
     replay.transitions["engage-community-toolbar", JOIN] = "engage-welcome-sheet"
     replay.returns["engage-welcome-sheet"] = "engage-toolbar-joined"
     replay.touch_targets["engage-community-toolbar"] = (JOIN,)
     replay.screen = "engage-community-toolbar"
+    left, top, right, bottom = read_screen(replay.displayed(), size).membership.bounds
     observation = reddit.observe()
 
     assert reddit.follow(observation) == ActionResult()
 
-    toolbar = (577, 83, 690, 159)
     x, y = replay.points[-1]
-    assert toolbar[0] <= x < toolbar[2] and toolbar[1] <= y < toolbar[3]
+    assert left <= x < right and top <= y < bottom
     assert reddit.observe().source_key == observation.source_key
 
 

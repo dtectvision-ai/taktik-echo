@@ -21,6 +21,10 @@ def screen(name, size=CAPTURED_SIZE):
     return read_screen(captured, size)
 
 
+# The Join control of `engage-community-toolbar`'s toolbar.
+TOOLBAR_MEMBERSHIP = (577, 83, 690, 159)
+
+
 def scaled(rect, size):
     width, height = size[0] / CAPTURED_SIZE[0], size[1] / CAPTURED_SIZE[1]
     left, top, right, bottom = rect
@@ -53,9 +57,10 @@ def test_a_search_result_shows_no_vote_control():
     assert all(card.vote_bounds is None for card in screen("search-text").items)
 
 
-def test_a_search_result_is_opened_from_the_middle_fifth_of_its_card():
+@pytest.mark.parametrize("size", SIZES)
+def test_a_search_result_is_opened_from_the_middle_fifth_of_its_card(size):
     """On device a tap in the card's middle third opened the community of a one-line title."""
-    card = next(item for item in screen("search-text").items if item.post)
+    card = next(item for item in screen("search-text", size).items if item.post)
     left, top, right, bottom = card.bounds
     fifth = (bottom - top) // 5
 
@@ -131,11 +136,12 @@ def test_a_community_feed_shows_its_membership_in_its_header(size):
     assert close(shown.membership.bounds, scaled((577, 206, 690, 290), size))
 
 
-def test_once_the_header_went_under_the_toolbar_the_toolbar_shows_the_membership():
-    shown = screen("engage-community-toolbar")
+@pytest.mark.parametrize("size", SIZES)
+def test_once_the_header_went_under_the_toolbar_the_toolbar_shows_the_membership(size):
+    shown = screen("engage-community-toolbar", size)
 
     assert shown.membership.joined is False
-    assert shown.membership.bounds == (577, 83, 690, 159)
+    assert close(shown.membership.bounds, scaled(TOOLBAR_MEMBERSHIP, size))
 
 
 def test_only_a_community_feed_shows_a_membership():

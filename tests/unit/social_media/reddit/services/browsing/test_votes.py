@@ -97,8 +97,9 @@ def test_a_vote_the_rereads_never_show_is_uncertain_and_not_repeated():
     assert not reddit.browsing_valid
 
 
-def test_a_vote_control_below_the_bottom_bar_is_scrolled_into_view_first():
-    replay, reddit = started()
+@pytest.mark.parametrize("size", SIZES)
+def test_a_vote_control_below_the_bottom_bar_is_scrolled_into_view_first(size):
+    replay, reddit = started(size=size)
     replay.screen = "feed-after-promoted"
     observation = reddit.observe()
     post = description("feed-body")
