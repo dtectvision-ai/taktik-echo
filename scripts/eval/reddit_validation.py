@@ -41,6 +41,7 @@ from typing import NamedTuple
 
 from scripts.eval.device_run import (
     DeviceRun,
+    StepFailed,
     default_keyboard,
     expect,
     keyboard_restored,
@@ -490,11 +491,12 @@ def save_round_trip(run, reddit, name):
     """Save the post if it is not saved, else unsave it, do it again as a no-op, then restore."""
     observation = reddit.observe()
     first = reddit.saved_state(observation)
-    for selected in (not first, not first, first):
-        result = reddit.set_saved(observation, selected)
-        expect(not result.advanced, f"{name} came back to another post.")
-        run.capture.snapshot(f"{name}-{'saved' if selected else 'unsaved'}")
-    last = reddit.saved_state(observation)
+    with refusals_fail(name):
+        for selected in (not first, not first, first):
+            result = reddit.set_saved(observation, selected)
+            expect(not result.advanced, f"{name} came back to another post.")
+            run.capture.snapshot(f"{name}-{'saved' if selected else 'unsaved'}")
+        last = reddit.saved_state(observation)
     expect(last == first, "The save state was not restored.", first=first, last=last)
     return {**logged_post(observation), "states": [first, not first, last]}
 
@@ -528,10 +530,11 @@ def hide_round_trip(run, reddit):
     expect(
         reddit.not_interested(observation).advanced, "The hidden post stayed selected."
     )
-    successor = reddit.observe()
-    run.capture.snapshot("not-interested-hidden")
-    reddit.undo_feedback(successor)
-    restored = reddit.observe()
+    with refusals_fail("not-interested"):
+        successor = reddit.observe()
+        run.capture.snapshot("not-interested-hidden")
+        reddit.undo_feedback(successor)
+        restored = reddit.observe()
     run.capture.snapshot("not-interested-restored")
     expect(
         restored.source_key == observation.source_key,
@@ -542,6 +545,19 @@ def hide_round_trip(run, reddit):
         "successor": logged_post(successor)["post"],
         "restored": logged_post(restored)["post"],
     }
+
+
+@contextmanager
+def refusals_fail(name):
+    """Fail the step on a refusal once the round trip may have changed the account: passing on to
+    the next post would leave the change behind."""
+    try:
+        yield
+    except visits.Refusal as refusal:
+        raise StepFailed(
+            f"{name} was refused after it may have changed the account: {refusal}",
+            returned=refusal.returned,
+        ) from refusal
 
 
 def on_a_post_that_offers(run, reddit, round_trip):

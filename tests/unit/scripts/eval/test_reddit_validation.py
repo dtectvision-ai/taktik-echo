@@ -676,6 +676,22 @@ def test_a_round_trip_that_starts_from_a_vote_ends_on_that_vote(tmp_path, monkey
     assert len(set(pairwise(states))) == 6
 
 
+def test_a_refusal_after_a_change_fails_the_run_instead_of_passing_the_post(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay()
+    replay.variants["engage-home-hidden"] = xml("engage-home-hidden").replace(
+        'resource-id="hidden_post_undo_button"', 'resource-id=""'
+    )
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    hidden = {step["step"]: step for step in record["steps"]}["not-interested"]
+
+    assert hidden["status"] == "failed"
+    assert "refused after it may have changed the account" in record["failure"]
+    assert replay.taps.count(engaged.SHOW_FEWER) == 1
+
+
 def test_an_uncertain_engagement_fails_the_run_and_nothing_more_runs(
     tmp_path, monkeypatch
 ):
