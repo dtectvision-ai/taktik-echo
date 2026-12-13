@@ -38,6 +38,7 @@ import argparse
 import json
 import shutil
 import time
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
@@ -471,15 +472,27 @@ def on_a_post_that_offers(run, reddit, round_trip):
             reddit.advance()
 
 
+class Workflow(NamedTuple):
+    """A workflow's steps, whether they verify the account, and the judge of its record, whose
+    report the record keeps under the workflow's name and which the run must pass too."""
+
+    play: Callable
+    needs_account: bool = True
+    judge: Callable | None = None
+
+
+def judge_soak(record, soak):
+    return reddit_coverage.evaluate(record, minimum_seconds=soak.seconds)
+
+
 WORKFLOWS = {
-    "foundation": foundation,
-    "home": home,
-    "subreddit-search": subreddit_search,
-    "inspection": inspection,
-    "engagement": engagement,
-    "soak": soak,
+    "foundation": Workflow(foundation, needs_account=False),
+    "home": Workflow(home),
+    "subreddit-search": Workflow(subreddit_search),
+    "inspection": Workflow(inspection),
+    "engagement": Workflow(engagement),
+    "soak": Workflow(soak, judge=judge_soak),
 }
-NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection", "engagement", "soak"}
 
 
 def locks_released(config):
@@ -568,15 +581,16 @@ def validate(
         raise FileExistsError(f"{output} holds an earlier run; name a new run folder.")
     host = host or AdbHost()
     began = time.monotonic()
+    workflow = WORKFLOWS[workflow_name]
     record = {"workflow": workflow_name, "device": host.device(config.serial)}
     keyboard_before = host.keyboard(config.serial)
     outcome = SessionOutcome()
-    if workflow_name in NEEDS_ACCOUNT and not config.account:
+    if workflow.needs_account and not config.account:
         steps, failure = [], "The local configuration names no account to verify."
     else:
         steps, failure = play_session(
             config,
-            WORKFLOWS[workflow_name],
+            workflow.play,
             output,
             outcome,
             seconds=seconds,
@@ -595,9 +609,9 @@ def validate(
         cleanup_result=cleanup_record(outcome.cleanup) if outcome.cleanup else None,
         **checks,
     )
-    if workflow_name == "soak":
-        record["soak"] = reddit_coverage.evaluate(record, minimum_seconds=soak.seconds)
-        passed = passed and record["soak"]["passed"]
+    if workflow.judge is not None:
+        report = record[workflow_name] = workflow.judge(record, soak)
+        passed = passed and report["passed"]
     record["status"] = "passed" if passed else "failed"
     output.mkdir(parents=True, exist_ok=True)
     (output / "run.json").write_text(json.dumps(record, indent=2) + "\n")
