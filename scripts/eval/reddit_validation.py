@@ -1,6 +1,6 @@
 """The one driver of every Reddit device run: the foundation run of milestone 1, the Home run of
-milestone 2, the community and search run of milestone 3, the inspection run of milestone 4, and
-the engagement run of milestone 5.
+milestone 2, the community and search run of milestone 3, the inspection run of milestone 4, the
+engagement run of milestone 5, and the mixed soak of milestone 6.
 
 A run owns the phone through one capture session of the pinned build
 (`scripts/lab/reddit_capture.py`) and plays one workflow as named steps. Every step is logged with
@@ -12,7 +12,9 @@ The log names no account and holds no post text; screenshots and hierarchies sho
 stay in the run folder, under ignored local storage. The inspection run also snapshots each screen
 a visit read, right before the visit leaves it, and keeps the media frames it captured there.
 The engagement run changes the account's votes, saves, memberships and feed only in round trips
-that end on the state they started from, and snapshots each state on the way.
+that end on the state they started from, and snapshots each state on the way. The soak browses the
+community, the search and Home in turn for an hour, with one inspection or round trip on each post,
+and `scripts/eval/reddit_coverage.py` evaluates its log into `run.json` as `soak`.
 
 Device-specific values come from the ignored local JSON file that
 `scripts/lab/controller_reservations.LocalConfig` reads.
@@ -27,6 +29,8 @@ Run from the repository root:
         --community cats --query cats --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow engagement \
         --community cats --query "cat advice" --output RUN_FOLDER
+    python -m scripts.eval.reddit_validation --config LOCAL.json --workflow soak \
+        --community cats --query "cat advice" --seconds 5400 --output RUN_FOLDER
 """
 
 import argparse
@@ -34,11 +38,14 @@ import hashlib
 import json
 import shutil
 import time
+from collections import Counter
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
+from scripts.eval import reddit_coverage
 from scripts.eval.device_run import (
     DeviceRun,
     StepFailed,
@@ -46,12 +53,19 @@ from scripts.eval.device_run import (
     expect,
     keyboard_restored,
 )
+from scripts.eval.reddit_coverage import OPERATIONS as SOAK_OPERATIONS
+from scripts.eval.reddit_coverage import SOAK_SECONDS
 from scripts.lab import reddit_capture
 from scripts.lab.controller_reservations import LocalConfig, check_reservations
 from scripts.lab.pinned_capture import SessionOutcome, cleanup_record
 from taktik.core.shared.browsing import FeedEmpty
 from taktik.core.shared.device.apps import APPS
-from taktik.core.shared.phone_interaction import ForegroundApp, Phone, Status
+from taktik.core.shared.phone_interaction import (
+    ForegroundApp,
+    InteractionError,
+    Phone,
+    Status,
+)
 from taktik.core.shared.phone_interaction.host import device_details
 from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
 from taktik.core.social_media.reddit.services.browsing import engagement as engagements
@@ -89,6 +103,22 @@ class Targets(NamedTuple):
 
 
 TARGETS = Targets()
+# Posts each feed visit of the soak browses before it moves on to the next feed.
+SOAK_POSTS = 6
+# A round trip changes the account for a moment, so the soak runs each kind only a few times.
+ROUND_TRIP_LIMIT = 3
+
+
+class Soak(NamedTuple):
+    """How long the soak browses, how many posts each feed visit takes, and in which feeds."""
+
+    seconds: float = SOAK_SECONDS
+    posts: int = SOAK_POSTS
+    feeds: tuple[str, ...] = ("subreddit", "search", "home")
+    clock: Callable[[], float] = time.monotonic
+
+
+SOAK = Soak()
 
 
 class AdbHost:
@@ -109,13 +139,21 @@ class RedditRun(DeviceRun):
     """The steps of one workflow on an open capture session."""
 
     def __init__(
-        self, capture, steps, *, account=None, advances=ADVANCES, targets=TARGETS
+        self,
+        capture,
+        steps,
+        *,
+        account=None,
+        advances=ADVANCES,
+        targets=TARGETS,
+        soak=SOAK,
     ):
         super().__init__(capture.phone, capture.output, steps)
         self.capture = capture
         self.account = account
         self.advances = advances
         self.targets = targets
+        self.soak = soak
 
 
 def select_keyboard(run):
@@ -476,12 +514,19 @@ def vote_round_trip(run, reddit):
     expect(shown_vote(reddit) == first, "A matching vote changed the vote.")
     one, two = (state for state in VOTES if state != first)
     states = [first]
-    for number, state in enumerate((one, two, first, two, one, first), start=1):
-        reddit.set_vote(reddit.observe(), VOTES[state])
-        states.append(shown_vote(reddit))
-        run.capture.snapshot(f"vote-{number}-{state}")
-        expect(states[-1] == state, f"The vote shows {states[-1]} after {state}.")
+    transitions = enumerate((one, two, first, two, one, first), start=1)
+    voted(run, reddit, states, *next(transitions))
+    with refusals_fail("vote"):
+        for number, state in transitions:
+            voted(run, reddit, states, number, state)
     return {**logged_post(observation), "states": states, "no_op": first}
+
+
+def voted(run, reddit, states, number, state):
+    reddit.set_vote(reddit.observe(), VOTES[state])
+    states.append(shown_vote(reddit))
+    run.capture.snapshot(f"vote-{number}-{state}")
+    expect(states[-1] == state, f"The vote shows {states[-1]} after {state}.")
 
 
 def shown_vote(reddit):
@@ -541,17 +586,22 @@ def join_round_trip(run, reddit):
         (reddit.unfollow, reddit.follow) if first else (reddit.follow, reddit.unfollow)
     )
     states = [first]
-    for number, operation in enumerate((change, change, restore), start=1):
-        expect(not operation(observation).advanced, "join came back to another post.")
-        if number != 2:
-            states.append(reddit.observe().post_context.get("joined"))
-            run.capture.snapshot(f"join-{'joined' if states[-1] else 'left'}")
+    joined(run, reddit, observation, change, states)
+    with refusals_fail("join"):
+        expect(not change(observation).advanced, "join came back to another post.")
+        joined(run, reddit, observation, restore, states)
     expect(
         states == [first, not first, first],
         "The membership was not restored.",
         states=states,
     )
     return {**logged_post(observation), "states": states}
+
+
+def joined(run, reddit, observation, operation, states):
+    expect(not operation(observation).advanced, "join came back to another post.")
+    states.append(reddit.observe().post_context.get("joined"))
+    run.capture.snapshot(f"join-{'joined' if states[-1] else 'left'}")
 
 
 def hide_round_trip(run, reddit):
@@ -608,14 +658,210 @@ def on_a_post_that_offers(run, reddit, round_trip):
             reddit.advance()
 
 
+def soak(run):
+    """Rotations over the community, the search and Home, each browsing a few posts with one
+    operation each, until the soak lasted its duration; each rotation ends by leaving Reddit with
+    the Home key and recovering. The last step counts the rotations and the seconds browsed."""
+    reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
+    select_keyboard(run)
+    play = SoakPlay(run, reddit)
+    clock = run.soak.clock
+    began = clock()
+    rotations = 0
+    while not rotations or clock() - began < run.soak.seconds:
+        rotations += 1
+        play.rotation(f"r{rotations:02}")
+    run.step(
+        "soak", lambda: {"rotations": rotations, "seconds": round(clock() - began, 1)}
+    )
+
+
+SOAK_ROUND_TRIPS = {
+    "vote": vote_round_trip,
+    "save": partial(save_round_trip, name="save"),
+    "join": join_round_trip,
+    "not_interested": hide_round_trip,
+}
+
+
+class SoakPlay:
+    """The soak's browsing: which feed and post it is on, and how often each operation ran."""
+
+    def __init__(self, run, reddit):
+        self.run = run
+        self.reddit = reddit
+        self.attempts = Counter()
+        self.started = False
+        # Whether the selected post is one the soak has not browsed yet, so that it needs no
+        # advance: after opening a feed, a recovery, or a visit that came back to another post.
+        self.fresh = False
+        self.ended = False
+
+    def rotation(self, name):
+        for feed in self.run.soak.feeds:
+            self.visit(name, feed)
+        self.run.step(
+            f"{name}-leave",
+            lambda: send_reddit_away(self.run.phone, "home", None, "the Home key"),
+        )
+        self.run.step(f"{name}-recover", self.recovered)
+
+    def visit(self, name, feed):
+        self.run.step(f"{name}-{feed}", lambda: self.opened(feed))
+        for number in range(1, self.run.soak.posts + 1):
+            self.run.step(f"{name}-{feed}-{number}", self.post)
+            if self.ended:
+                return
+
+    def opened(self, feed):
+        target = {
+            "home": "",
+            "search": self.run.targets.query,
+            "subreddit": self.run.targets.community,
+        }[feed]
+        if self.started:
+            self.recovering(lambda: self.reddit.transition(feed, target))
+        else:
+            self.reddit.start(self.run.account, feed, target)
+            self.started = True
+        self.fresh, self.ended = True, False
+        return {"feed": feed}
+
+    def recovered(self):
+        self.reddit.recover()
+        self.fresh = True
+        return logged_post(self.reddit.observe())
+
+    def post(self):
+        """Advance to the next post unless one is fresh, observe it, and run on it the operation
+        it offers that ran least so far."""
+        try:
+            if not self.fresh:
+                self.recovering(self.reddit.advance)
+            observation = self.recovering(self.reddit.observe) or self.reddit.observe()
+        except FeedEmpty:
+            self.ended = True
+            return {"outcome": "empty"}
+        self.fresh = False
+        name = soak_operation(observation, self.attempts)
+        self.attempts[name] += 1
+        self.run.note(**soak_logged(observation), operation=name)
+        if name in SOAK_ROUND_TRIPS:
+            return self.round_trip(name)
+        return self.visited(name, observation)
+
+    def visited(self, name, observation):
+        try:
+            returned = self.recovering(
+                lambda: visit_returned(self.reddit, name, observation)
+            )
+        except visits.Refusal as refusal:
+            return self.landed("refused", refusal.returned)
+        if returned is None:
+            return {"outcome": "recovered"}
+        return self.landed("verified", returned)
+
+    def round_trip(self, name):
+        """A round trip refused before its change changed nothing; any other failure of it ends
+        the soak, as the account may be left changed."""
+        try:
+            detail = SOAK_ROUND_TRIPS[name](self.run, self.reddit)
+        except visits.Refusal as refusal:
+            return self.landed("refused", refusal.returned)
+        return {**detail, "outcome": "verified"}
+
+    def landed(self, outcome, returned):
+        entry = {"outcome": outcome, "returned": returned}
+        if returned == "other_post":
+            self.fresh = True
+        elif returned == "off_feed":
+            self.reddit.recover()
+            self.fresh = True
+            entry["recovered"] = True
+        return entry
+
+    def recovering(self, operation):
+        """The operation's result, or None once browsing recovered from a failure that ended it.
+        A refusal is the caller's to handle, and an uncertain outcome is never recovered from,
+        since the change may have happened; a recovery that fails ends the soak."""
+        try:
+            return operation()
+        except visits.Refusal:
+            raise
+        except InteractionError as error:
+            if error.result.status == Status.UNCERTAIN:
+                raise
+            self.reddit.recover()
+            self.fresh = True
+            # The type and status only: a message may name the community or the query.
+            self.run.note(
+                recovered_from=f"{type(error).__name__}: {error.result.status.value}"
+            )
+            return None
+
+
+def soak_logged(observation):
+    entry = {
+        **logged_post(observation),
+        "feed": observation.workflow,
+        "caption_type": observation.caption_type,
+    }
+    if observation.post_context.get("title_split") == "ambiguous":
+        entry["title_split"] = "ambiguous"
+    return entry
+
+
+def soak_operation(observation, attempts):
+    """The operation the post offers that ran least so far, the first of `SOAK_OPERATIONS` on a
+    tie; a round trip runs at most `ROUND_TRIP_LIMIT` times."""
+    offered = [
+        name
+        for name in SOAK_OPERATIONS
+        if offers(observation, name)
+        and not (name in SOAK_ROUND_TRIPS and attempts[name] >= ROUND_TRIP_LIMIT)
+    ]
+    return min(offered, key=lambda name: attempts[name])
+
+
+def offers(observation, name):
+    """Whether the post offers the operation, as far as its observation tells."""
+    context = observation.post_context
+    actions = set(context.get("available_actions", ()))
+    rules = {
+        "vote": "like" in actions and context.get("vote") in VOTES,
+        "join": "follow" in actions and "joined" in context,
+        "inspect": "inspect" in actions and observation.media_type in MEDIA,
+        "copy_link": True,
+        "watch": True,
+    }
+    return rules.get(name, name in actions)
+
+
+def visit_returned(reddit, name, observation):
+    """Where browsing landed after the visit `name` of the post, which watch never leaves."""
+    if name == "watch":
+        reddit.act("watch", observation)
+        return "same_post"
+    if name == "copy_link":
+        return reddit.copy_link(observation).returned
+    inspections = {
+        "read_more": reddit.read_more,
+        "inspect_thread": reddit.inspect_thread,
+        "inspect_profile": reddit.visit_profile,
+        "inspect": reddit.inspect,
+    }
+    return inspections[name](observation)["returned"]
+
+
 WORKFLOWS = {
     "foundation": foundation,
     "home": home,
     "subreddit-search": subreddit_search,
     "inspection": inspection,
     "engagement": engagement,
+    "soak": soak,
 }
-NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection", "engagement"}
+NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection", "engagement", "soak"}
 
 
 def locks_released(config):
@@ -644,6 +890,7 @@ def play_session(
     connect,
     advances=ADVANCES,
     targets=TARGETS,
+    soak=SOAK,
 ):
     """The logged steps, and the error that ended the run, if any."""
     steps = []
@@ -666,6 +913,7 @@ def play_session(
                     account=config.account,
                     advances=advances,
                     targets=targets,
+                    soak=soak,
                 )
             )
     # KeyboardInterrupt also covers SESSION_ENDED, a cancelled or expired session.
@@ -695,6 +943,7 @@ def validate(
     connect=Phone.connect,
     advances=ADVANCES,
     targets=TARGETS,
+    soak=SOAK,
 ):
     output = Path(output)
     if output.exists():
@@ -716,6 +965,7 @@ def validate(
             connect=connect,
             advances=advances,
             targets=targets,
+            soak=soak,
         )
     checks = session_checks(config, host, keyboard_before, outcome.cleanup)
     passed = failure is None and all(checks.values())
@@ -726,8 +976,11 @@ def validate(
         failure=failure,
         cleanup_result=cleanup_record(outcome.cleanup) if outcome.cleanup else None,
         **checks,
-        status="passed" if passed else "failed",
     )
+    if workflow_name == "soak":
+        record["soak"] = reddit_coverage.evaluate(record, minimum_seconds=soak.seconds)
+        passed = passed and record["soak"]["passed"]
+    record["status"] = "passed" if passed else "failed"
     output.mkdir(parents=True, exist_ok=True)
     (output / "run.json").write_text(json.dumps(record, indent=2) + "\n")
     return record
@@ -749,6 +1002,13 @@ def main():
     parser.add_argument("--community", default=TARGETS.community)
     parser.add_argument("--query", default=TARGETS.query)
     parser.add_argument("--empty-query", default=TARGETS.empty_query)
+    parser.add_argument(
+        "--soak-seconds",
+        type=int,
+        default=SOAK_SECONDS,
+        help="How long the soak browses; give --seconds room for its last rotation.",
+    )
+    parser.add_argument("--soak-posts", type=int, default=SOAK_POSTS)
     args = parser.parse_args()
     record = validate(
         LocalConfig.load(args.config),
@@ -757,6 +1017,7 @@ def main():
         seconds=args.seconds,
         advances=args.advances,
         targets=Targets(args.community, args.query, args.empty_query),
+        soak=Soak(args.soak_seconds, args.soak_posts),
     )
     for step in record["steps"]:
         print(step["status"], step["step"])
