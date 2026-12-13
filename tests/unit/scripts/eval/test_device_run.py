@@ -126,6 +126,20 @@ def test_a_failure_the_ended_session_cannot_show_never_hides_the_step(tmp_path):
     assert entry["error"] == "RuntimeError: Gone."
 
 
+def test_a_failure_whose_evidence_cannot_be_written_never_hides_the_step(tmp_path):
+    run = device_run(tmp_path / "removed")
+    with pytest.raises(RuntimeError):
+        run.step("stop", lambda: (_ for _ in ()).throw(RuntimeError("Gone.")))
+    (entry,) = run.steps
+    assert entry["failure_evidence"] == ["unavailable: FileNotFoundError"]
+    assert (entry["status"], entry["error"]) == ("failed", "RuntimeError: Gone.")
+
+
+def test_a_failure_kept_outside_a_step_is_refused(tmp_path):
+    with pytest.raises(RuntimeError):
+        device_run(tmp_path).keep_failure()
+
+
 def test_a_note_taken_during_a_step_is_kept_when_the_step_raises(tmp_path):
     def noted_then_failed():
         run.note(operation="vote")

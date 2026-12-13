@@ -41,7 +41,7 @@ class DeviceRun:
         self.output = Path(output)
         self.steps = steps
         self._began = time.monotonic()
-        self._current = None
+        self._current: dict | None = None
 
     def step(self, name, operation):
         """Run one step; its operation returns the detail the log keeps."""
@@ -51,12 +51,12 @@ class DeviceRun:
         try:
             entry.update(operation() or {}, status="passed")
         except BaseException as error:
-            self.keep_failure()
             entry.update(
                 error.detail if isinstance(error, StepFailed) else {},
                 status="failed",
                 error=f"{type(error).__name__}: {error}",
             )
+            self.keep_failure()
             raise
         finally:
             self._current = None
@@ -64,26 +64,30 @@ class DeviceRun:
 
     def note(self, **detail):
         """Log detail of the running step now, so that it is kept even when the step raises."""
-        if self._current is None:
-            raise RuntimeError("A note belongs to a running step.")
-        self._current.update(detail)
+        self._running().update(detail)
 
     def keep_failure(self):
         """Keep the screen and hierarchy of a failure of the running step as they are now, before
         anything recovers from it, and log their names under `failure_evidence`."""
-        kept = self._current.setdefault("failure_evidence", [])
-        stem = f"failure-{len(self.steps):02}-{self._current['step']}"
+        entry = self._running()
+        kept = entry.setdefault("failure_evidence", [])
+        stem = f"failure-{len(self.steps):02}-{entry['step']}"
         if kept:
             stem = f"{stem}-{len(kept) + 1}"
         try:
             screenshot = self.phone.read("screenshot")
             hierarchy = self.phone.read("hierarchy")
+            screenshot.save(self.output / f"{stem}.png")
+            (self.output / f"{stem}.xml").write_text(hierarchy, encoding="utf-8")
         except (Exception, *SESSION_ENDED) as error:  # noqa: BLE001 - never hides the failure
             kept.append(f"unavailable: {type(error).__name__}")
             return
-        screenshot.save(self.output / f"{stem}.png")
-        (self.output / f"{stem}.xml").write_text(hierarchy, encoding="utf-8")
         kept.append(f"{stem}.png")
+
+    def _running(self):
+        if self._current is None:
+            raise RuntimeError("Only a running step keeps a note or a failure.")
+        return self._current
 
     def _screenshot(self, number, name):
         filename = f"step-{number:02}-{name}.png"
