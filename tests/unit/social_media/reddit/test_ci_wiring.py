@@ -33,6 +33,11 @@ TESTS = {
         "Check scripts and audits",
         "tests/unit/scripts",
     ),
+    "tests/unit/scripts/eval/test_release_gates_proof.py": (
+        "audits",
+        "Check scripts and audits",
+        "tests/unit/scripts",
+    ),
     "tests/unit/scripts/test_audit_tree_layout.py": (
         "audits",
         "Check scripts and audits",
@@ -51,6 +56,7 @@ LINTED = [
     "tests/unit/scripts/eval/test_device_run.py",
     "scripts/eval/reddit_coverage.py",
     "tests/unit/scripts/eval/test_reddit_coverage.py",
+    "tests/unit/scripts/eval/test_release_gates_proof.py",
 ]
 INTEGRATION_BRANCH = "integration/reddit"
 
