@@ -162,15 +162,11 @@ class SoakPlay:
         return {**detail, "outcome": "verified"}
 
     def landed(self, outcome, returned):
-        entry = {"outcome": outcome, "returned": returned}
         if returned == "other_post":
             self.fresh = True
         elif returned == "off_feed":
-            self.run.keep_failure()
-            self.reddit.recover()
-            self.fresh = True
-            entry["recovered"] = True
-        return entry
+            self.recover_after("off_feed")
+        return {"outcome": outcome, "returned": returned}
 
     def recovering(self, operation):
         """The operation's result, or None once browsing recovered from a failure that ended it.
@@ -183,14 +179,16 @@ class SoakPlay:
         except InteractionError as error:
             if error.result.status == Status.UNCERTAIN:
                 raise
-            self.run.keep_failure()
-            self.reddit.recover()
-            self.fresh = True
             # The type and status only: a message may name the community or the query.
-            self.run.note(
-                recovered_from=f"{type(error).__name__}: {error.result.status.value}"
-            )
+            self.recover_after(f"{type(error).__name__}: {error.result.status.value}")
             return None
+
+    def recover_after(self, cause):
+        """Keep the failure's evidence, recover, and add `cause` to the step's `recovered_from`."""
+        self.run.keep_failure()
+        self.reddit.recover()
+        self.fresh = True
+        self.run.append_note("recovered_from", cause)
 
 
 def soak_logged(observation):

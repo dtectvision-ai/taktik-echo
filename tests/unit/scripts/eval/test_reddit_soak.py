@@ -200,13 +200,30 @@ def test_a_failure_that_ends_browsing_is_recovered_and_the_soak_goes_on(
     first, second = soak_posts(record)
 
     assert first["outcome"] == "recovered"
-    assert first["recovered_from"] == "RedditError: failed"
+    assert first["recovered_from"] == ["RedditError: failed"]
     assert browser.calls.count("recover") == 2  # the failure's and the rotation's
     assert second["status"] == "passed" and record["soak"]["passed"]
     assert record["soak"]["coverage"]["recoveries"] == {
         "after_failure": 1,
         "planned": 1,
     }
+
+
+def test_each_recovery_of_one_post_is_logged_and_counted(tmp_path, monkeypatch):
+    record, _ = scripted_soak(
+        tmp_path,
+        monkeypatch,
+        {
+            "observe": [RedditError("Reddit left its home feed.")],
+            "read_more": [RedditError("Reddit left the post detail.")],
+        },
+        [observed("read_more", number=n) for n in range(2)],
+    )
+    first, _ = soak_posts(record)
+
+    assert first["recovered_from"] == ["RedditError: failed"] * 2
+    assert len(first["failure_evidence"]) == 2
+    assert record["soak"]["coverage"]["recoveries"]["after_failure"] == 2
 
 
 @pytest.mark.parametrize(
@@ -341,8 +358,9 @@ def test_a_visit_that_lands_off_the_feed_is_recovered(tmp_path, monkeypatch):
     )
     first, _ = soak_posts(record)
 
-    assert (first["outcome"], first["recovered"]) == ("verified", True)
+    assert (first["outcome"], first["recovered_from"]) == ("verified", ["off_feed"])
     assert browser.calls.count("recover") == 2
+    assert record["soak"]["coverage"]["recoveries"]["after_failure"] == 1
 
 
 def test_an_empty_feed_ends_the_visit(tmp_path, monkeypatch):

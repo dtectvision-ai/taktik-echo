@@ -107,7 +107,7 @@ def test_coverage_counts_feeds_media_skips_and_the_outcome_of_each_operation():
                 "subreddit",
                 "inspect_thread",
                 "recovered",
-                recovered_from="RedditError: failed",
+                recovered_from=["RedditError: failed", "off_feed"],
                 title_split="ambiguous",
             ),
             post("subreddit", "copy_link", "verified", returned="other_post"),
@@ -123,7 +123,7 @@ def test_coverage_counts_feeds_media_skips_and_the_outcome_of_each_operation():
     assert coverage["operations"]["read_more"] == {"refused": 1}
     assert coverage["operations"]["inspect_thread"] == {"recovered": 1}
     assert coverage["operations"]["vote"] == {}
-    assert coverage["recoveries"] == {"after_failure": 1, "planned": 1}
+    assert coverage["recoveries"] == {"after_failure": 2, "planned": 1}
     assert coverage["visits_landing_elsewhere"] == 1
     assert coverage["ambiguous_titles"] == 1
     assert coverage["rotations"] == 1

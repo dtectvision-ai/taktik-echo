@@ -66,7 +66,7 @@ def coverage_of(steps, posts, soak):
             for name in OPERATIONS
         },
         "recoveries": {
-            "after_failure": sum("recovered_from" in step for step in steps),
+            "after_failure": sum(len(step.get("recovered_from", ())) for step in steps),
             "planned": sum(
                 step["step"].endswith("-recover") and step["status"] == "passed"
                 for step in steps

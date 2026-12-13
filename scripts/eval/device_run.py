@@ -66,6 +66,10 @@ class DeviceRun:
         """Log detail of the running step now, so that it is kept even when the step raises."""
         self._running().update(detail)
 
+    def append_note(self, name, value):
+        """Add `value` to the list the running step logs under `name`."""
+        self._running().setdefault(name, []).append(value)
+
     def keep_failure(self):
         """Keep the screen and hierarchy of a failure of the running step as they are now, before
         anything recovers from it, and log their names under `failure_evidence`."""

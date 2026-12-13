@@ -1127,6 +1127,7 @@ No review of the acceptance list and the tests was recorded before the implement
 - [x] `passing` Each post takes the operation it offers that ran least so far, and each round trip runs at most 3 times.
 - [x] `passing` A refusal is logged and the soak goes on; a refused round trip changed nothing.
 - [x] `passing` A failure that ends browsing gets one recovery, logged by the error's type and status only, and the soak goes on; a recovery that fails stops it.
+  Each recovery of a post, an off-feed landing's included, is listed in its `recovered_from` and counted among the recoveries after a failure.
 - [x] `passing` A visit that lands on another post is not advanced past, and one that lands off the feed is recovered.
 - [x] `passing` A search that found no posts ends the browsing of that feed; a feed that runs out after showing posts fails its next advance, which is recovered like any failure.
 - [x] `passing` An uncertain change, or a refusal after a round trip's change, stops the soak with a pending mutation; the vote and join round trips of the engagement run now fail on such a refusal too, as the save and hide round trips did.
