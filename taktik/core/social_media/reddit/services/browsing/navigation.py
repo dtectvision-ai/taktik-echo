@@ -2,12 +2,18 @@
 of Home, the Posts results of a search, or a community's own feed."""
 
 from contextlib import contextmanager
+from typing import NamedTuple
 
 from taktik.core.shared.device.apps import APPS
-from taktik.core.social_media.reddit.services.browsing import inspection, links
+from taktik.core.social_media.reddit.services.browsing import (
+    engagement,
+    inspection,
+    links,
+)
 from taktik.core.social_media.reddit.services.browsing.feeds import HomeFeed, feed_of
 from taktik.core.social_media.reddit.services.browsing.version import (
     RedditError,
+    Refusal,
     VersionGuard,
 )
 from taktik.core.social_media.reddit.ui.constants import PACKAGE
@@ -47,9 +53,19 @@ NARROWEST_REGION = 0.08
 LEAD = 0.02
 
 
+class Selection(NamedTuple):
+    """The selected post, its vote where its feed shows votes (`up`, `down`, `none`, or `unknown`
+    while its vote control does not show whole), and whether the account joined the community
+    whose own feed shows."""
+
+    post: object
+    vote: str | None
+    joined: bool | None
+
+
 class Reddit:
-    """Browsing of one feed: one verified account, one selected post, and what was passed to
-    reach it."""
+    """Browsing of one feed: one verified account, one selected post, what was passed to reach it,
+    and the post `not_interested` hid, which `undo_feedback` can bring back."""
 
     def __init__(self, phone):
         self.phone = phone
@@ -59,6 +75,7 @@ class Reddit:
         self._expected = None
         self._selected = None
         self._passed = (None, ())
+        self._hidden = None
 
     @property
     def browsing_valid(self):
@@ -66,10 +83,13 @@ class Reddit:
 
     @contextmanager
     def _operation(self):
+        """Browsing ends on any failure but a refusal, which tells where it landed itself."""
         try:
             self.guard.check()
             yield
             self.guard.check()
+        except Refusal:
+            raise
         except BaseException:
             self.verified_account = None
             raise
@@ -93,6 +113,7 @@ class Reddit:
         with self._operation():
             self.verified_account = None
             self.feed = feed
+            self._hidden = None
             screen = self._leave_to_tabs(self._in_front())
             profile = self._own_profile(self._bottom_navigation(screen))
             if profile.account.casefold() != expected.casefold():
@@ -114,7 +135,11 @@ class Reddit:
             if item is None:
                 raise RedditError("Reddit shows no selectable post.")
             self._selected = item.key
-            return item.post
+            vote = None
+            if self.feed.workflow != "search":
+                vote = engagement.shown_vote(self, screen, item)
+            joined = screen.membership.joined if screen.membership else None
+            return Selection(item.post, vote, joined)
 
     def read_more(self, *, max_scrolls):
         """The full body of the selected post, read in its post detail."""
@@ -139,6 +164,30 @@ class Reddit:
     def copy_link(self):
         """The link of the selected post, copied from the menu of its post detail."""
         return links.copy_link(self)
+
+    def set_vote(self, direction):
+        """Vote the selected post up, down, or clear its vote with None."""
+        engagement.set_vote(self, direction)
+
+    def saved_state(self):
+        """Whether the selected post is saved, and where browsing landed."""
+        return engagement.saved_state(self)
+
+    def set_saved(self, selected):
+        """Save or unsave the selected post; where browsing landed."""
+        return engagement.set_saved(self, selected)
+
+    def set_joined(self, selected):
+        """Join or leave the community of the selected post; where browsing landed."""
+        return engagement.set_joined(self, selected)
+
+    def not_interested(self):
+        """Hide the selected Home post and select the next one."""
+        engagement.not_interested(self)
+
+    def undo_feedback(self):
+        """Bring back the post `not_interested` hid, and select it."""
+        engagement.undo_feedback(self)
 
     def passed_before(self, key):
         """The kinds of items the last movement passed to reach the post of `key`."""
@@ -181,10 +230,15 @@ class Reddit:
         self._passed = (item.key, tuple(dict.fromkeys(passed)))
 
     def _enter_feed(self):
+        """Settle on the feed, after one Back on a sheet it opened with, such as the alerts a
+        joined community offers."""
+        description = f"the Reddit {self.feed.workflow} feed"
         screen = self._settled(
-            lambda s: self.feed.shows(s) and (s.empty or s.items),
-            f"the Reddit {self.feed.workflow} feed",
+            lambda s: s.kind == "sheet" or self._loaded(s), description
         )
+        if screen.kind == "sheet":
+            self._back()
+            screen = self._settled(self._loaded, description)
         if screen.empty:
             return
         item = self._selection(screen)
@@ -192,6 +246,22 @@ class Reddit:
             self._select(*self._scan(screen, None))
         else:
             self._select(screen, item, ())
+
+    def _loaded(self, screen):
+        return self.feed.shows(screen) and (screen.empty or screen.items)
+
+    def _select_after(self, screen, passed):
+        """Select the first post that starts on screen, or below it, past an item of the kind
+        `passed` that took the place of the selected post. It is not scrolled into place, so that
+        the item stays on screen."""
+        item = next(iter(screen.posts_within()), None)
+        if item is None:
+            screen, item, kinds = self._scan(screen, None)
+            passed = (passed, *kinds)
+        else:
+            passed = (passed,)
+        self._selected = item.key
+        self._passed = (item.key, tuple(dict.fromkeys(passed)))
 
     def _scan(self, screen, previous):
         """Scroll until a post below `previous` starts on screen: the screen, that post, and the
@@ -391,6 +461,11 @@ class Reddit:
     def _press(self, target):
         self.guard.check()
         self.phone.tap(target).require()
+        self.phone.wait(INPUT_SECONDS, purpose="readiness")
+
+    def _hold(self, target):
+        self.guard.check()
+        self.phone.tap(target, kind="long_press").require()
         self.phone.wait(INPUT_SECONDS, purpose="readiness")
 
     def _back(self):

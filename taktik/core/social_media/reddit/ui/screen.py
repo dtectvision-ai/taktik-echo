@@ -12,15 +12,19 @@ from taktik.core.social_media.reddit.ui.detail import Detail, read_detail
 from taktik.core.social_media.reddit.ui.labels import (
     ACCOUNT_PREFIX,
     BACK,
+    CANCEL,
     COMMUNITY_PREFIX,
     INVISIBLE,
     JOIN_CONVERSATION,
+    LEAVE,
+    LEAVE_QUESTION,
+    MEMBERSHIP,
     NEXT_COMMENT,
     POST_MENU,
     SEND,
     YOU,
 )
-from taktik.core.social_media.reddit.ui.posts import APP_POST, Post, read_item
+from taktik.core.social_media.reddit.ui.posts import APP_POST, Post, Receipt, read_item
 from taktik.core.social_media.reddit.ui.results import read_result
 from taktik.core.social_media.reddit.ui.visits import (
     UserProfile,
@@ -30,13 +34,24 @@ from taktik.core.social_media.reddit.ui.visits import (
 )
 
 # Kinds that browsing leaves with one Back: they cover the feed instead of replacing a tab.
-OVERLAYS = {"community_menu", "media_viewer", "post_menu", "unknown"}
+OVERLAYS = {
+    "community_menu",
+    "media_viewer",
+    "post_menu",
+    "sheet",
+    "leave_dialog",
+    "unknown",
+}
 # Screens an inspection opens from a post, which browsing leaves through their Back control.
 VISITS = {"post_detail", "user_profile"}
 SYSTEM_NAVIGATION = "com.android.systemui:id/navigation_bar_frame"
 STATUS_BAR = "com.android.systemui:id/status_bar"
 COMMUNITY_MENU = "com.reddit.frontpage:id/community_drawer_container"
 TOP_BAR = "home_revamp_m1_app_bar"
+SHEET = "bottom_sheet_layout"
+DIALOG_MESSAGE = "android:id/message"
+COMMUNITY_TOOLBAR = "subreddit_toolbar"
+HEADER_MEMBERSHIP = "subreddit_join_button"
 DETAIL_BAR = "post_detail_app_bar"
 MENU_ITEM = "action_item"
 MENU_ITEM_TITLE = "action_item_title"
@@ -59,6 +74,7 @@ DESCRIBED_CONTROLS = {
     "post_detail": (BACK, POST_MENU),
     "user_profile": (BACK,),
     "media_viewer": (BACK,),
+    "leave_dialog": (LEAVE, CANCEL),
 }
 # The surface of each screen that shows a feed; until its feed column shows, it is loading.
 SURFACES = {
@@ -90,9 +106,24 @@ class FeedEntry(Protocol):
     @property
     def media_bounds(self) -> tuple | None: ...
 
+    @property
+    def vote_bounds(self) -> tuple | None: ...
+
+    @property
+    def receipt(self) -> Receipt | None: ...
+
     def starts_within(self, top: int, bottom: int) -> bool: ...
 
     def starts_above(self, top: int, bottom: int) -> bool: ...
+
+
+@dataclass(frozen=True)
+class Membership:
+    """Whether the account joined the community whose feed shows, and the control that changes it:
+    Join while it has not, Leave once it has."""
+
+    joined: bool
+    bounds: tuple
 
 
 @dataclass(frozen=True)
@@ -100,15 +131,18 @@ class Screen:
     """`kind` is `feed` (the For You feed), `loading`, `following`, `profile` (the own profile),
     `inbox`, `community_menu`, `media_viewer`, `search_entry` (the search field and its
     suggestions), `search_results`, `subreddit` (a community's own feed), `post_detail`,
-    `post_menu` (the menu of a post detail), `user_profile` (another user's profile) or
-    `unknown`.
+    `post_menu` (the menu of a post, from its detail or a long press on its title), `sheet` (a
+    bottom sheet such as the welcome of a joined community), `leave_dialog` (the question before
+    leaving a community), `user_profile` (another user's profile) or `unknown`.
 
     `controls` maps the label of each clickable control browsing may use to its bounds: the
     bottom navigation, the Home tabs, the search bar, the search tabs, the suggested communities as
     `r/<name>`, the Back and Send controls of the search and community screens, the Back control
-    of a visit and of the media viewer, the Post menu of a post detail, and the entries of its menu.
+    of a visit and of the media viewer, the Post menu of a post detail, the entries of a post's
+    menu, and the Leave and Cancel buttons of the leave dialog.
     `query` is the text of the search field, `tab` the selected search tab, `community` the
-    community whose feed shows, and `empty` whether the search found nothing.
+    community whose feed shows or that the leave dialog names, `membership` the control that joins
+    or leaves the community whose feed shows, and `empty` whether the search found nothing.
     `viewport` is the part of a feed or a post detail that no bar covers, and `interactive` the
     bounds of the posts and the buttons that take their own touches there.
     `detail`, `user` and `viewer` hold what a post detail, another user's profile and the media
@@ -122,6 +156,7 @@ class Screen:
     query: str | None = None
     tab: str | None = None
     community: str | None = None
+    membership: Membership | None = None
     empty: bool = False
     items: tuple[FeedEntry, ...] = ()
     viewport: tuple | None = None
@@ -213,8 +248,12 @@ def read_screen(xml, size):
             tab=selected_tab(ids),
             empty=EMPTY_RESULTS in ids,
         )
+    if kind == "leave_dialog":
+        return replace(screen, community=leave_question(ids)["community"])
     if kind == "subreddit":
-        screen = replace(screen, community=shown_community(ids))
+        screen = replace(
+            screen, community=shown_community(ids), membership=membership(root, ids)
+        )
     if kind not in FEEDS:
         return screen
     return replace(
@@ -228,6 +267,8 @@ def read_screen(xml, size):
 
 
 def screen_kind(root, ids):
+    if leave_question(ids):
+        return "leave_dialog"
     if dialog_shown(root):
         return "unknown"
     if shown(ids.get(COMMUNITY_MENU)):
@@ -236,6 +277,8 @@ def screen_kind(root, ids):
         return "media_viewer"
     if "action_item_list" in ids:
         return "post_menu"
+    if SHEET in ids:
+        return "sheet"
     if "post_detail_scaffold" in ids:
         return "post_detail" if "feed_lazy_column" in ids else "loading"
     if "profile_username_text" in ids:
@@ -253,6 +296,45 @@ def screen_kind(root, ids):
     if "expanded_search_field" in ids:
         return "search_entry"
     return "unknown"
+
+
+def leave_question(ids):
+    """The match of the leave dialog's question, or None where no such dialog shows."""
+    message = ids.get(DIALOG_MESSAGE)
+    return (
+        LEAVE_QUESTION.fullmatch(message.get("text", ""))
+        if message is not None
+        else None
+    )
+
+
+def membership(root, ids):
+    """The community's membership control: the toolbar's, which shows once the header scrolled
+    under the toolbar, else the header's while the toolbar leaves it uncovered."""
+    toolbar = ids.get(COMMUNITY_TOOLBAR)
+    candidates = [
+        *(membership_buttons(toolbar) if toolbar is not None else ()),
+        *(
+            button
+            for button in membership_buttons(ids.get(HEADER_MEMBERSHIP))
+            if toolbar is None or bounds(button)[1] >= bounds(toolbar)[3]
+        ),
+    ]
+    if not candidates:
+        return None
+    control = candidates[0]
+    action = MEMBERSHIP.fullmatch(control.get("content-desc"))["action"]
+    return Membership(joined=action == LEAVE, bounds=bounds(control))
+
+
+def membership_buttons(scope):
+    if scope is None:
+        return []
+    return [
+        node
+        for node in scope.iter("node")
+        if MEMBERSHIP.fullmatch(node.get("content-desc") or "") and shown(node)
+    ]
 
 
 def dialog_shown(root):

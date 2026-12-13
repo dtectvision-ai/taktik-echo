@@ -1,5 +1,6 @@
-"""Read-only Reddit observations of Home, a search or a community, guarded by content comparison,
-with inspections that visit the post's detail, its author or its media and come back."""
+"""Reddit observations of Home, a search or a community, guarded by content comparison, with
+inspections that visit the post's detail, its author or its media and come back, and engagement:
+the post's vote, its save, its community's membership, and Show fewer posts like this."""
 
 from contextlib import contextmanager
 from datetime import datetime
@@ -13,10 +14,16 @@ from taktik.core.shared.browsing import (
 )
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.shared.ui.post_time import UTC, post_time_utc
+from taktik.core.social_media.reddit.services.browsing.engagement import (
+    DIRECTIONS,
+    refused_actions,
+)
 from taktik.core.social_media.reddit.services.browsing.feeds import SEARCH_TAB
-from taktik.core.social_media.reddit.services.browsing.inspection import Refusal
 from taktik.core.social_media.reddit.services.browsing.navigation import Reddit
-from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.services.browsing.version import (
+    RedditError,
+    Refusal,
+)
 
 INSPECTION_SCROLLS = 4
 THREAD_POSTS = 10
@@ -83,9 +90,10 @@ class RedditBrowser(PlatformBrowser):
         """The selected post, with what inspections of it retained: their reports, the frames of
         `inspect` and the link of `copy_link`. Frames come only from `inspect`, which opens the
         media, so `frame_count` and `interval` gather nothing here."""
-        post = self.browser.observe()
-        if post is None:
+        selection = self.browser.observe()
+        if selection is None:
             raise self._empty()
+        post = selection.post
         captured_at = datetime.now(UTC)
         self._require_same_post_while_gathering(previous, post.key)
         retained = (
@@ -104,7 +112,10 @@ class RedditBrowser(PlatformBrowser):
             source_key=post.key,
             date_label=post.age,
             caption_type=post.caption_type,
-            post_context={**self._context(post), **retained.get("reports", {})},
+            post_context={
+                **self._context(selection),
+                **retained.get("reports", {}),
+            },
             title=post.title,
             community=post.community,
             frames=list(retained.get("frames", [])),
@@ -117,7 +128,8 @@ class RedditBrowser(PlatformBrowser):
             f"The Reddit search for {self.browser.feed.target!r} found no posts."
         )
 
-    def _context(self, post):
+    def _context(self, selection):
+        post = selection.post
         shown = {
             "score_label": post.score_label,
             "comment_count": post.comment_count,
@@ -126,8 +138,15 @@ class RedditBrowser(PlatformBrowser):
             "flair": post.flair,
         }
         context = {key: value for key, value in shown.items() if value is not None}
-        context["available_actions"] = list(PLATFORM_ACTIONS[self.name])
+        refused = refused_actions(self.browser.feed.workflow, post.community)
+        context["available_actions"] = [
+            action for action in PLATFORM_ACTIONS[self.name] if action not in refused
+        ]
         context.update(self.browser.feed.context())
+        engaged = {"vote": selection.vote, "joined": selection.joined}
+        context.update(
+            {key: value for key, value in engaged.items() if value is not None}
+        )
         if passed := self.browser.passed_before(post.key):
             context["navigation_gaps"] = [
                 {"basis": "skipped", "item": kind} for kind in passed
@@ -137,23 +156,98 @@ class RedditBrowser(PlatformBrowser):
         return context
 
     def act(self, action, observation):
-        """Skip and watch send no input; the inspections visit and come back, and tell whether
-        browsing came back to another post."""
+        """Skip and watch send no input; the inspections visit and come back, and the engagements
+        change the post's state; each tells whether browsing came back to another post."""
         self._require_action(action)
-        inspect = self._inspections().get(action)
-        if inspect is None:
+        self._require_offered(action, observation)
+        operation = self._operations().get(action)
+        if operation is None:
             self._current(observation)
             return ActionResult()
-        report = inspect(observation)
-        return ActionResult(advanced=report["returned"] == "other_post")
+        result = operation(observation)
+        if isinstance(result, ActionResult):
+            return result
+        return ActionResult(advanced=result["returned"] == "other_post")
 
-    def _inspections(self):
+    def _require_offered(self, action, observation):
+        """Refuse, before any read, an action the observed post refuses for certain."""
+        if action in refused_actions(observation.workflow, observation.community):
+            raise RedditError.unsupported(
+                f"Reddit does not offer {action} on this {observation.workflow} post."
+            )
+
+    def _operations(self):
         return {
             "read_more": self.read_more,
             "inspect": self.inspect,
             "inspect_thread": self.inspect_thread,
             "inspect_profile": self.visit_profile,
+            "like": lambda observation: self.set_vote(observation, "up"),
+            "downvote": lambda observation: self.set_vote(observation, "down"),
+            "save": self.set_saved,
+            "follow": self.follow,
+            "unfollow": self.unfollow,
+            "not_interested": self.not_interested,
         }
+
+    def set_vote(self, observation, direction):
+        """Vote the post `up` or `down`, or clear its vote with None."""
+        if not isinstance(direction, str | None) or direction not in DIRECTIONS:
+            raise ValueError("A Reddit vote is 'up', 'down' or None.")
+        self._current(observation)
+        self.browser.set_vote(direction)
+        return ActionResult()
+
+    def saved_state(self, observation):
+        """Whether the post is saved, as its menu shows."""
+        self._current(observation)
+        with self._landing(observation):
+            state, returned = self.browser.saved_state()
+        self._retain(observation, returned)
+        return state
+
+    def set_saved(self, observation, selected=True):
+        """Save the post, or unsave it with `selected` false."""
+        if not isinstance(selected, bool):
+            raise TypeError("A Reddit save state is True or False.")
+        self._current(observation)
+        with self._landing(observation):
+            returned = self.browser.set_saved(selected)
+        return self._landed(observation, returned)
+
+    def follow(self, observation):
+        """Join the community that owns the post."""
+        return self._set_joined(observation, "follow", True)
+
+    def unfollow(self, observation):
+        """Leave the community that owns the post."""
+        return self._set_joined(observation, "unfollow", False)
+
+    def _set_joined(self, observation, action, selected):
+        self._require_offered(action, observation)
+        self._current(observation)
+        with self._landing(observation):
+            returned = self.browser.set_joined(selected)
+        return self._landed(observation, returned)
+
+    def not_interested(self, observation):
+        """Hide a Home post with Show fewer posts like this; the next post is selected."""
+        self._require_offered("not_interested", observation)
+        self._current(observation)
+        self.browser.not_interested()
+        self._new_occurrence()
+        return ActionResult(advanced=True)
+
+    def undo_feedback(self, observation):
+        """Bring back the post `not_interested` hid, which is selected again."""
+        self._current(observation)
+        self.browser.undo_feedback()
+        self._new_occurrence()
+        return ActionResult(advanced=True)
+
+    def _landed(self, observation, returned):
+        self._retain(observation, returned)
+        return ActionResult(advanced=returned == "other_post")
 
     def read_more(self, observation, *, max_scrolls=INSPECTION_SCROLLS):
         """The post's full body, read in its post detail."""

@@ -44,6 +44,15 @@ class ResultCard:
         """A card opens its media only through its detail or its whole card."""
         return None
 
+    @property
+    def vote_bounds(self):
+        """A card shows no vote control."""
+        return None
+
+    @property
+    def receipt(self):
+        return None
+
     def starts_within(self, top, bottom):
         return self.post is not None and top < self.bounds[1] < bottom
 
