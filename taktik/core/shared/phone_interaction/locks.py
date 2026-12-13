@@ -3,9 +3,12 @@
 import fcntl
 import hashlib
 import os
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+
+# Fixed, not tempfile.gettempdir(): a process with its own TMPDIR must find the lock another
+# process holds on the same phone.
+DEVICE_LOCK_ROOT = Path("/tmp")
 
 
 @contextmanager
@@ -25,7 +28,7 @@ def exclusive(path, description):
 
 @contextmanager
 def device_lock(serial):
-    lock_dir = Path(tempfile.gettempdir()) / f"taktik-devices-{os.getuid()}"
+    lock_dir = DEVICE_LOCK_ROOT / f"taktik-devices-{os.getuid()}"
     lock_dir.mkdir(mode=0o700, exist_ok=True)
     key = hashlib.sha256(serial.encode()).hexdigest()
     with exclusive(lock_dir / key, f"Device {serial}"):
