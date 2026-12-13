@@ -31,8 +31,16 @@ PLATFORM_ACTIONS = {
     "tiktok": ACTIONS,
     "x": [*ACTIONS, "inspect_thread", "inspect_profile"],
     "facebook": [*ACTIONS, "inspect_thread", "inspect_profile"],
-    # Browsing is read-only until the engagement and inspection milestones add their actions.
-    "reddit": ["skip", "watch"],
+    # Browsing sends no engagement until the engagement milestone adds its actions; the
+    # inspections only read and come back.
+    "reddit": [
+        "skip",
+        "watch",
+        "inspect",
+        "read_more",
+        "inspect_thread",
+        "inspect_profile",
+    ],
 }
 
 

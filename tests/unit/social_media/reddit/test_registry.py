@@ -1,4 +1,4 @@
-"""Reddit is registered with what milestone 3 supports, and observations can carry its fields."""
+"""Reddit is registered with what milestone 4 supports, and observations can carry its fields."""
 
 from dataclasses import fields
 
@@ -16,8 +16,15 @@ def test_reddit_offers_the_home_search_and_subreddit_workflows():
     assert PLATFORM_WORKFLOWS["reddit"] == ["home", "search", "subreddit"]
 
 
-def test_reddit_offers_only_the_actions_that_send_no_input():
-    assert PLATFORM_ACTIONS["reddit"] == ["skip", "watch"]
+def test_reddit_offers_the_actions_that_engage_nothing_skip_watch_and_the_inspections():
+    assert PLATFORM_ACTIONS["reddit"] == [
+        "skip",
+        "watch",
+        "inspect",
+        "read_more",
+        "inspect_thread",
+        "inspect_profile",
+    ]
 
 
 def test_an_observation_carries_a_title_and_a_community_that_default_to_none():

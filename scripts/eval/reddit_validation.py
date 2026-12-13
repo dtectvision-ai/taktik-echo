@@ -1,5 +1,5 @@
 """The one driver of every Reddit device run: the foundation run of milestone 1, the Home run of
-milestone 2, and the community and search run of milestone 3.
+milestone 2, the community and search run of milestone 3, and the inspection run of milestone 4.
 
 A run owns the phone through one capture session of the pinned build
 (`scripts/lab/reddit_capture.py`) and plays one workflow as named steps. Every step is logged with
@@ -8,7 +8,8 @@ the Home snapshot included. After the session, the run checks its cleanup, the p
 and the released locks, and writes `run.json` next to the capture record.
 
 The log names no account and holds no post text; screenshots and hierarchies show real posts and
-stay in the run folder, under ignored local storage.
+stay in the run folder, under ignored local storage. The inspection run also snapshots each screen
+a visit read, right before the visit leaves it, and keeps the media frames it captured there.
 
 Device-specific values come from the ignored local JSON file that
 `scripts/lab/controller_reservations.LocalConfig` reads.
@@ -19,6 +20,8 @@ Run from the repository root:
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow home --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow subreddit-search \
         --community cats --query cats --output RUN_FOLDER
+    python -m scripts.eval.reddit_validation --config LOCAL.json --workflow inspection \
+        --community cats --query cats --output RUN_FOLDER
 """
 
 import argparse
@@ -26,7 +29,7 @@ import hashlib
 import json
 import shutil
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple
@@ -45,6 +48,7 @@ from taktik.core.shared.device.apps import APPS
 from taktik.core.shared.phone_interaction import ForegroundApp, Phone, Status
 from taktik.core.shared.phone_interaction.host import device_details
 from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
+from taktik.core.social_media.reddit.services.browsing import inspection as visits
 from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
 from taktik.core.social_media.reddit.ui.screen import read_screen
 
@@ -52,6 +56,19 @@ REDDIT = APPS["reddit"]
 HOME_POLLS = 40
 POLL_SECONDS = 1.5
 ADVANCES = 12
+MEDIA = {"image", "album", "video"}
+REPORTS = {
+    "read-more": "text_inspection",
+    "thread": "thread_inspection",
+    "profile": "profile_inspection",
+    "search-read-more": "text_inspection",
+}
+VIDEO_FRAMES = 3
+FRAME_SECONDS = 1.0
+# Budgets that reach past the first screens of a long thread, where its rarer rows show: rows of
+# more replies and collapsed comments.
+THREAD_POSTS = 60
+THREAD_SCROLLS = 16
 # A quoted made-up word: Reddit's search corrects a bare one into results.
 EMPTY_QUERY = '"xqzvjkwpfhqzbt"'
 
@@ -241,12 +258,184 @@ def empty(operation):
     expect(False, "The search showed a post where it should have found nothing.")
 
 
+def inspection(run):
+    """Inspect a post of a community, the first result of a search, then posts with media on
+    Home, read-only: the full body, the comments, the author's profile and the copied link of the
+    community's post, the full body of the result, frames of the first post with media, then of
+    the next video post within the advances. Each visit must come back to the post it started from.
+    """
+    reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
+    select_keyboard(run)
+    run.step("start", lambda: started(reddit, run.account, run.targets.community))
+    for name, inspect, summary in (
+        ("read-more", reddit.read_more, read_summary),
+        (
+            "thread",
+            partial(
+                reddit.inspect_thread,
+                max_posts=THREAD_POSTS,
+                max_scrolls=THREAD_SCROLLS,
+            ),
+            thread_summary,
+        ),
+        ("profile", reddit.visit_profile, profile_summary),
+        ("copy-link", reddit.copy_link, link_summary),
+    ):
+        run.step(name, partial(inspected, run, name, reddit, inspect, summary))
+    run.step("search", lambda: transitioned(reddit, "search", run.targets.query))
+    run.step("search-read-more", lambda: result_read(run, reddit))
+    run.step("home", lambda: transitioned(reddit, "home"))
+    run.step("media", lambda: media_inspected(run, reddit))
+    run.step("video", lambda: video_inspected(run, reddit))
+
+
+def inspected(run, name, reddit, inspect, summary):
+    """One visit from the selected post, which must come back to it and retain what it read."""
+    observation = reddit.observe()
+    with visit_snapshots(run, name):
+        report = inspect(observation)
+    returned = report.returned if name == "copy-link" else report["returned"]
+    expect(returned == "same_post", f"{name} came back to {returned}.")
+    later = reddit.observe()
+    return {
+        **logged_post(later),
+        "retained": retained(later, name),
+        **summary(report, observation),
+    }
+
+
+def retained(observation, name):
+    if name == "copy-link":
+        return observation.post_url is not None
+    return REPORTS[name] in observation.post_context
+
+
+@contextmanager
+def visit_snapshots(run, name):
+    """Snapshot the screen each visit read, right before the visit leaves it."""
+    leave = visits.leave
+
+    def snapshot_then_leave(app, source_key):
+        run.capture.snapshot(f"{name}-visit")
+        return leave(app, source_key)
+
+    visits.leave = snapshot_then_leave
+    try:
+        yield
+    finally:
+        visits.leave = leave
+
+
+def read_summary(report, observation):
+    return {
+        "feed_caption": observation.caption_type,
+        "paragraphs": len(report["body"].split("\n")) if report["body"] else 0,
+        "complete": report["complete"],
+        "scrolls": report["scrolls"],
+    }
+
+
+def thread_summary(report, observation):
+    kinds = [entry["kind"] for entry in report["comments"]]
+    return {
+        "entries": {kind: kinds.count(kind) for kind in sorted(set(kinds))},
+        "depths": sorted({entry["depth"] for entry in report["comments"]} - {None}),
+        "partial_comments": report["partial_comments"],
+        "stopped": report["stopped"],
+        "scrolls": report["scrolls"],
+    }
+
+
+def profile_summary(report, observation):
+    shown = ("display_name", "karma", "contributions", "account_age", "active_in")
+    return {
+        "author_matched": report["username"].casefold()
+        == observation.username.casefold(),
+        "highlights": [name for name in shown if report[name]],
+    }
+
+
+def link_summary(link, observation):
+    return {"link": "comments" if link.native_post_id else "share"}
+
+
+def result_read(run, reddit):
+    """The full body of the search's first result; a result that opens the media viewer instead
+    of its detail is refused, and must come back to the result too."""
+    try:
+        report = inspected(
+            run, "search-read-more", reddit, reddit.read_more, read_summary
+        )
+    except visits.Refusal as refusal:
+        expect(
+            refusal.returned == "same_post",
+            f"search-read-more came back to {refusal.returned}.",
+        )
+        return {**logged_post(reddit.observe()), "refused": str(refusal)}
+    return {**report, "refused": None}
+
+
+def media_inspected(run, reddit):
+    """Advance to a post with media within the run's advances, then capture its frames."""
+    observation, advances = advanced_to(
+        run, reddit, MEDIA, observation=reddit.observe()
+    )
+    expect(observation is not None, f"No post with media in {advances} advances.")
+    return {**media_frames(run, reddit, observation, "media"), "advances": advances}
+
+
+def video_inspected(run, reddit):
+    """Advance to the next video post within the run's advances, its search budget, then capture
+    its frames; a run that finds none records the video as not encountered."""
+    observation, advances = advanced_to(run, reddit, {"video"})
+    if observation is None:
+        return {"encountered": False, "advances": advances}
+    return {
+        **media_frames(run, reddit, observation, "video"),
+        "advances": advances,
+        "encountered": True,
+    }
+
+
+def advanced_to(run, reddit, media_types, *, observation=None):
+    """The first post with one of `media_types`, from `observation` on or else from the next post,
+    within the run's advances, or None; and the advances made."""
+    advances = 0
+    while observation is None or observation.media_type not in media_types:
+        if advances == run.advances:
+            return None, advances
+        reddit.advance()
+        observation = reddit.observe()
+        advances += 1
+    return observation, advances
+
+
+def media_frames(run, reddit, observation, name):
+    """Frames of the post's media, saved next to the log; the visit must come back to the post."""
+    with visit_snapshots(run, name):
+        report = reddit.inspect(
+            observation, frame_count=VIDEO_FRAMES, interval=FRAME_SECONDS
+        )
+    expect(
+        report["returned"] == "same_post", f"{name} came back to {report['returned']}."
+    )
+    for number, frame in enumerate(report["frames"], start=1):
+        (run.output / f"{name}-frame-{number}.jpg").write_bytes(frame)
+    return {
+        **logged_post(observation),
+        "viewer_media": report["media_type"],
+        "frames": len(reddit.observe().frames),
+        "partial": report["partial"],
+    }
+
+
 WORKFLOWS = {
     "foundation": foundation,
     "home": home,
     "subreddit-search": subreddit_search,
+    "inspection": inspection,
 }
-NEEDS_ACCOUNT = {"home", "subreddit-search"}
+NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection"}
 
 
 def locks_released(config):

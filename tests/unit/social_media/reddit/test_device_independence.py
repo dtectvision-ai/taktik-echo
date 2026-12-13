@@ -20,6 +20,12 @@ HOME_MODULES = {
     "services/browsing/navigation.py",
     "services/browsing/browser.py",
 }
+INSPECTION_MODULES = {
+    "ui/detail.py",
+    "ui/visits.py",
+    "services/browsing/inspection.py",
+    "services/browsing/links.py",
+}
 
 
 def dimension_literals(source, size):
@@ -56,9 +62,9 @@ def test_the_check_finds_a_dimension_written_as_a_number_or_in_text():
     ]
 
 
-def test_the_foundation_and_home_modules_exist_to_be_checked():
+def test_the_foundation_home_and_inspection_modules_exist_to_be_checked():
     names = {path.relative_to(REDDIT).as_posix() for path in production_sources()}
-    assert FOUNDATION_MODULES | HOME_MODULES <= names
+    assert FOUNDATION_MODULES | HOME_MODULES | INSPECTION_MODULES <= names
 
 
 def test_no_production_reddit_code_holds_the_captured_screen_size():

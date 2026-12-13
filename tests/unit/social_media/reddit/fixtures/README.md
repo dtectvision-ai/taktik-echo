@@ -6,7 +6,8 @@ The raw captures and their screenshots stay in ignored local storage in the main
 
 - `tests/smoke/reddit-plan/1-foundation/`: `capture-01/` for the two Home captures of 2026-12-07, `run-03/` for the loading capture of 2026-12-08;
 - `tests/smoke/reddit-plan/2-home/`: the milestone 2 captures of 2026-12-09, `capture-01/` to `capture-10/`;
-- `tests/smoke/reddit-plan/3-subreddit-search/`: the milestone 3 captures of 2026-12-10, `capture-01/` for the search, `capture-02/` for the community and `capture-03/` for the search that found nothing.
+- `tests/smoke/reddit-plan/3-subreddit-search/`: the milestone 3 captures of 2026-12-10, `capture-01/` for the search, `capture-02/` for the community and `capture-03/` for the search that found nothing;
+- `tests/smoke/reddit-plan/4-inspection/`: the milestone 4 captures of 2026-12-11 and 2026-12-12, `capture-01/` for the community post and its visits, `capture-02/` for the media viewers, `capture-03/` for the video result, `capture-04/` for the nested comments and `capture-05/` for the text result.
 
 Every text value of the milestone 1 captures was anonymized by hand and read value by value before it entered the repository:
 
@@ -68,6 +69,28 @@ The fixtures of milestone 3, of the search screens and of a community's own feed
 - `search-empty-all.xml` and `search-empty.xml`: the All and Posts tabs of a search that found nothing.
 - `subreddit.xml`, then `subreddit-1.xml` to `subreddit-6.xml`: the community opened from its suggestion, with its highlights module first, then its posts in feed order, one capture scroll apart, with the header collapsed into a toolbar once scrolled.
 
+The milestone 4 captures were anonymized by the same kind of local script, and every resulting value was then read before it entered the repository:
+
+- the account name is replaced by `fixture_account`, each post or comment author, and each user a body names as `u/<name>`, by `fixture_author_seven` to `fixture_author_thirtytwo`, and each advertiser by `fixture_brand_02` to `fixture_brand_04`;
+- each community name is replaced by `fixture_sub_33` to `fixture_sub_39`, the inspected community being `fixture_sub_33`;
+- the two queries are replaced by `kabibu kod fukifa` and `fode`, everywhere they show;
+- every word of a post title, a post body, a comment, a flair, a user's display name and a highlight is replaced by a made-up word of the same length and the same capital, as in milestone 2;
+- the status bar clock reads `12:00`, and the status bar notification icons are removed;
+- app labels such as `Quote:`, counts, ages, awards, and every node, class, resource ID and bound are kept as captured.
+
+The fixtures of milestone 4, of the screens a visit opens and of the feeds it returns to:
+
+- `subreddit-pinned.xml`: the community with its pinned text post selected, its body cut by the feed.
+- `detail.xml`, then `detail-1.xml` to `detail-7.xml`: the post detail that the post's title opens, one capture scroll apart: the body over three screens with list items, the counts row, a promoted post, then comments down to the eighth level, with two collapsed comments in `detail-7.xml`.
+- `user-profile.xml`: the profile of the post's author, opened from the author line of `detail.xml`.
+- `post-menu.xml`: the menu that Post menu on `detail.xml` opens, with Copy link.
+- `home-album.xml` and `viewer-album.xml`: an album post on Home and the media viewer its gallery opens.
+- `home-video.xml`, `viewer-video.xml` and `home-video-back.xml`: a video post, its viewer, and the same post scrolled to the top after Back.
+- `home-image.xml`, `viewer-image.xml` and `home-image-back.xml`: an image post the same way.
+- `home-thread.xml`, then `thread.xml` and `thread-1.xml` to `thread-6.xml`: another album post on Home and its post detail, one capture scroll apart, with a comment longer than half a screen and three rows of more replies at three depths in `thread-6.xml`.
+- `search-text.xml`, `detail-from-search.xml` and `detail-from-search-1.xml`: the Posts results of a query and the post detail their first card opens.
+- `search-video.xml` and `viewer-search-video.xml`: the Posts results of another query, whose first card, a video post, opens the media viewer instead of the detail.
+
 What the captures showed about the hierarchy:
 
 - Reddit is Jetpack Compose, and the plain hierarchy exposes its test tags as resource IDs, for example `post_unit`, `post_header`, `post_join_button`, `post_overflow`, `feed_lazy_column` and `bottom_nav_button`.
@@ -83,3 +106,9 @@ What the captures showed about the hierarchy:
 - A community's own feed names each post's author where Home names its community: `From <author>[, a mod], Posted <age>, <title>, Flair: <flair>, <body>, ...`.
 - The community title reads `r/` and an invisible U+FEFF before the name; it is `subreddit_header_title`, or `subreddit_toolbar_title` once the header has collapsed.
 - On a scrolled community, the collapsed toolbar is drawn over the header nodes scrolled beneath it, which the hierarchy still lists.
+- A post detail is `post_detail_scaffold` with its own `feed_lazy_column`; its header description reads `Posted by u/<author>, Posted in r/<community>, <age>, ...`, and the first child of `post_metadata` is the author line, which opens the author's profile although no node over it is clickable.
+- The body of a post detail is `formatted_fbp_body` text, one node per paragraph, and a list bullet is a node of its own that may scroll off while its item still shows.
+- A comment is `comment_layout`, whose `comment_header` description reads `Level <n> comment by <author>, ..., <age>, <score> votes`; a collapsed comment shows no score, body or footer.
+- A row of more replies is `more_comment_row`, labelled `<n> more replies`, and indented like the comments of the depth it continues.
+- The post menu is a bottom sheet of `action_item` rows, each titled by `action_item_title`.
+- The media viewer is `fbp_screen`, whose `content_video_view` describes its content as `Image` or `Video`, and whose overlays hide after a moment.

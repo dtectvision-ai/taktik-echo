@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from taktik.core.shared.ui.geometry import required_bounds
+from taktik.core.shared.ui.geometry import bounds, required_bounds
 from taktik.core.social_media.reddit.ui.labels import (
     DESCRIBED_MEDIA,
     FLAIR,
@@ -23,6 +23,8 @@ FLAIR_BOX = "flair_box"
 BODY = "post_preview_text"
 FOOTER = "post_footer"
 MEDIA_NODES = {"post_image_gallery": "album", "post_self_image": "image"}
+# The nodes below a title that are not its media.
+UNDER_TITLE = {FLAIR_BOX, BODY, FOOTER}
 
 # The description holds at most this many UTF-16 units of the body, so a body of exactly this
 # length was cut by the feed.
@@ -71,7 +73,8 @@ class FeedItem:
     `unknown`.
 
     A post also holds `description_top`, the top of its merged description, and `header_top`, the
-    top of the node drawn after it.
+    top of the node drawn after it. `title_bounds` is its title, which opens the post detail, and
+    `media_bounds` its image, gallery or video, which opens the media viewer, each None until drawn.
     """
 
     kind: str
@@ -79,6 +82,8 @@ class FeedItem:
     post: Post | None = None
     description_top: int | None = None
     header_top: int | None = None
+    title_bounds: tuple | None = None
+    media_bounds: tuple | None = None
 
     @property
     def key(self):
@@ -158,7 +163,27 @@ def read_post(unit, rect, community):
     else:
         author = match["origin"]
     post = post_of(match, ids, body_evidence(following, ids), community, author)
-    return FeedItem("post", rect, post, required_bounds(described)[1], header_top)
+    return FeedItem(
+        "post",
+        rect,
+        post,
+        required_bounds(described)[1],
+        header_top,
+        title_bounds=bounds(following[1]) if len(following) > 1 else None,
+        media_bounds=media_bounds(unit, following, post.media_type),
+    )
+
+
+def media_bounds(unit, following, media):
+    """The bounds of the post's media: its image or gallery node, or for a video the unnamed node
+    drawn after the header, the title and the flair."""
+    named = [n for n in unit.iter("node") if n.get("resource-id") in MEDIA_NODES]
+    if named:
+        return bounds(named[0])
+    if media != "video":
+        return None
+    drawn = [n for n in following[2:] if n.get("resource-id") not in UNDER_TITLE]
+    return bounds(drawn[0]) if drawn else None
 
 
 def body_evidence(following, ids):

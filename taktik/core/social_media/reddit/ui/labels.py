@@ -9,6 +9,11 @@ SEARCH = "Search Reddit"
 BACK = "Back"
 SEND = "Send"
 POSTS_TAB = "Posts"
+POST_MENU = "Post menu"
+COPY_LINK = "Copy link"
+# The comment field at the bottom of a post detail, drawn over the end of its column.
+JOIN_CONVERSATION = "Join the conversation"
+NEXT_COMMENT = "Next comment"
 ACCOUNT_PREFIX = "u/"
 COMMUNITY_PREFIX = "r/"
 # Reddit draws an invisible byte order mark after `r/` in the community header and toolbar.
@@ -40,3 +45,26 @@ SEARCH_RESULT = re.compile(
 SEARCH_COUNTS = re.compile(
     r", (?P<score_label>(?P<score>[\d,]+) upvotes?) • (?P<comments>[\d,]+) comments?"
 )
+
+# The post detail: its header, the counts row that ends the post, and the rows of its thread.
+DETAIL_HEADER = re.compile(
+    r"Posted by u/(?P<author>[^,]+), Posted in r/(?P<community>[^,]+), (?P<age>[^,]+)"
+    r"(?:, .*)?",
+    re.DOTALL,
+)
+DETAIL_COUNTS = re.compile(r"[\d,]+ votes?, [\d,]+ comments?(?:, .*)?")
+# The author, then marks such as Moderator, badges and a flair in brackets, then the age and the
+# score; a collapsed comment names only its author and age.
+COMMENT_HEADER = re.compile(
+    r"Level (?P<depth>\d+) comment by (?P<author>[^,]+)(?P<rest>(?:, .*)?)", re.DOTALL
+)
+COMMENT_AGE = re.compile(
+    r", (?P<age>\d+ (?:second|minute|hour|day|week|month|year)s? ago|just now)"
+    r"(?:, (?P<score_label>(?P<score>-?[\d,]+) votes?))?(?:, [^,]*awards?)?$"
+)
+MORE_REPLIES = re.compile(r"(?P<count>\d+) more repl(?:y|ies)")
+
+# The full-screen media viewer: what its content shows, and the post it names.
+VIEWER_MEDIA = re.compile(r"(?P<kind>Image|Video), overlays (?:visible|hidden)")
+VIEWER_TITLE = "Post title, "
+VIEWER_BODY = "Post body, "

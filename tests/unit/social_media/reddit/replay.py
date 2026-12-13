@@ -11,6 +11,14 @@ unnoticed, and so does a gesture that touches an interactive app post. `variants
 hierarchies a test plays in place of a named capture. With `size`, every capture is replayed
 rescaled to that screen, geometry only.
 
+`points` records where each tap landed, so a test can tell which part of a post it touched, and
+`copies` maps a tap, as `transitions` names it, to the text it puts on `clipboard`.
+`arriving` maps a capture to a synthetic hierarchy that the first read after a tap leads to it
+shows instead, as a screen still moving into place.
+`touch_targets` maps a capture to the resource IDs of nodes that Reddit answers touches on
+without marking them clickable, such as the author line of a post detail; a tap inside one is
+named by that resource ID.
+
 Taktik Keyboard types into the one search field: a tap on a text field only focuses it, the
 field of the captures in `typing` shows the typed text, a tap that opens one of them empties it,
 and the first typed text moves the screen to the capture `typing` names, as the suggestions show
@@ -65,6 +73,8 @@ class Replay:
         self.after_swipe = {"home": "home-scrolled"}
         self.after_reveal = {}
         self.variants = {}
+        self.arriving = {}
+        self.in_motion = None
         self.transitions = {}
         self.returns = {}
         self.running = True
@@ -73,6 +83,10 @@ class Replay:
         self.launches = []
         self.stops = []
         self.taps = []
+        self.points = []
+        self.copies = {}
+        self.clipboard = ""
+        self.touch_targets = {}
         self.gestures = []
         self.keys = []
         self.typing = {}
@@ -134,7 +148,8 @@ class Replay:
 
     def dump_hierarchy(self):
         shown = self.shown()
-        captured = self.variants.get(shown) or xml(shown)
+        captured = self.in_motion or self.variants.get(shown) or xml(shown)
+        self.in_motion = None
         if shown in self.typing or shown in self.typing.values():
             captured = with_field_text(captured, self.typed)
         if self.size == CAPTURED_SIZE:
@@ -161,18 +176,23 @@ class Replay:
 
     def click(self, x, y):
         hierarchy = self.dump_hierarchy()
-        if tapped_node(hierarchy, x, y).get("class") == EDIT_TEXT:
-            return
-        label = tapped_label(hierarchy, x, y)
+        label = touched_target(hierarchy, self.touch_targets.get(self.screen, ()), x, y)
+        if label is None:
+            if tapped_node(hierarchy, x, y).get("class") == EDIT_TEXT:
+                return
+            label = tapped_label(hierarchy, x, y)
         self.taps.append(label)
+        self.points.append((x, y))
         if (self.screen, label) not in self.transitions:
             pytest.fail(f"Unexpected tap on {label!r} over {self.screen}.")
+        self.clipboard = self.copies.get((self.screen, label), self.clipboard)
         following = self.transitions[self.screen, label]
         if isinstance(following, dict):
             following = following[self.typed]
         if following in self.typing:
             self.typed = ""
         self.screen = following
+        self.in_motion = self.arriving.get(following)
 
     def long_click(self, x, y, duration=0):
         self.click(x, y)
@@ -255,6 +275,21 @@ def tapped_node(hierarchy, x, y):
     if not hits:
         pytest.fail(f"A tap at {(x, y)} hit no clickable node.")
     return hits[-1]
+
+
+def touched_target(hierarchy, resource_ids, x, y):
+    """The resource ID of the listed node under the point, or None."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    for node in root.iter("node"):
+        rect = bounds(node)
+        if (
+            node.get("resource-id") in resource_ids
+            and rect
+            and rect[0] <= x < rect[2]
+            and rect[1] <= y < rect[3]
+        ):
+            return node.get("resource-id")
+    return None
 
 
 def tapped_label(hierarchy, x, y):
