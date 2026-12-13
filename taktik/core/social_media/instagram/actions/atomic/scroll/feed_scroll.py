@@ -457,7 +457,9 @@ class FeedScrollMixin(PostReadingMixin):
           - **drag** (~15% over time): keep the finger down and push continuously (`_long_drag` →
             low-level touch path, 1:1 track, lands where the finger stops).
         A per-session style keeps that mix coherent for several posts (brisk, steady, deliberate)
-        instead of drawing an independent 85/15 coin flip on every advance.
+        instead of drawing an independent 85/15 coin flip on every advance. When the next post's
+        header is already on screen, the advance is a drag of exactly that distance: a fling
+        coasts as far as its velocity takes it and can pass that post.
         The gesture is always ONE decisive advance to the next post — a multi-flick "skim" was
         removed (#27) because it overshot organic posts into the ad/suggestion block and falsely
         tripped feed-exhaustion. Skipping a post WITHOUT reading is `browse_feed.skip_prob`, which
@@ -505,7 +507,20 @@ class FeedScrollMixin(PostReadingMixin):
             velocity_scale = float(advance_decision.get("velocity_scale", 1.0))
             settle_scale = float(advance_decision.get("settle_scale", 1.0))
             gestures = 0
-            if mode == "drag":
+            # A next post whose header is on screen is reached by a 1:1 drag of that distance. A
+            # fling coasts as far as its velocity takes it: on a 720x1600 phone it carried the feed
+            # 1106+ px from a post whose successor's header sat at 0.66 h, past that successor.
+            headers = self._read_feed_anchors()["headers"]
+            dumps += 1
+            if len(headers) > 1:
+                mode = "drag"
+                self._long_drag(
+                    "up", distance_px=headers[1] - _LAND_TARGET * h,
+                    vel_range=_DRAG_VEL_PXS, guard_start=True,
+                    velocity_scale=velocity_scale,
+                )
+                gestures = 1
+            elif mode == "drag":
                 self._long_drag(
                     "up", distance_px=(self._interaction_rng.uniform(*_DRAG_FINGER_H) * h
                                        * distance_scale),
@@ -621,21 +636,23 @@ class FeedScrollMixin(PostReadingMixin):
             skippable = is_ad or is_sugg
 
             # STOP-ON-METADATA. A post is "fully shown" only when its engagement bar (likes /
-            # comments) is on screen — the header only proves a NEW post started. For a tall or
-            # video post the bar is still below the fold after framing, so creep up with GENTLE
-            # coasting flicks (smooth deceleration to rest, never an abrupt halt) until the bar
-            # appears = the whole post has been seen. Capped; skipped for ads/suggested (we leave them).
+            # comments) is on screen — the header only proves a NEW post started. When the bar is
+            # still below the fold (a landing left low), ONE 1:1 drag brings the post's header to
+            # the top, which shows the bar of any post the screen can show whole; a post already at
+            # the top keeps its header, which says which post it is. A flick coasted 644-895 px
+            # here on a 720x1600 phone and took the post off the screen. Skipped for ads/suggested
+            # (we leave them).
             meta_vis, like_ratio = self._metadata_visible(anchors)
             reveal = 0
-            while on_feed and not on_reel and not skippable and not meta_vis and reveal < 2:
-                self._strong_flick(
-                    "up", distance_px=(self._interaction_rng.uniform(0.20, 0.28) * h
-                                       * distance_scale),
-                    vel_range=_FLICK_VEL_PXS, guard_start=True,
+            if (on_feed and not on_reel and not skippable and not meta_vis and land is not None
+                    and land - _LAND_TARGET >= _MIN_SMOOTH_CORRECTION_H):
+                self._long_drag(
+                    "up", distance_px=(land - _LAND_TARGET) * h,
+                    vel_range=_DRAG_VEL_PXS, guard_start=True,
                     velocity_scale=velocity_scale,
                 )
-                reveal += 1
-                self._interaction_sleep(self._interaction_rng.uniform(0.45, 0.65) * settle_scale)
+                reveal = 1
+                self._interaction_sleep(self._interaction_rng.uniform(0.30, 0.50) * settle_scale)
                 anchors = self._read_feed_anchors()
                 dumps += 1
                 on_feed = anchors["on_feed"]
