@@ -317,7 +317,7 @@ What the soak handles, and goes on after:
 - a refusal, logged as `refused`;
 - a visit that comes back to another post, which is then the next post, with no advance;
 - a visit that lands on no feed, or a failure that ends browsing, which gets one `recover()`, logged as `recovered_from` with the error's type and status only;
-- a feed that runs out of posts, which ends that feed's visit.
+- a search that found no posts, which ends the browsing of that feed; a feed that runs out after showing posts fails its next advance, which is recovered like any failure.
 
 What stops the soak: a recovery that fails, an `uncertain` outcome, and any failure of a round trip once it may have changed the account.
 The log of a post notes its operation before it runs, so a round trip that did not end shows in the log even when it raised.
