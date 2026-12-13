@@ -44,6 +44,9 @@ def copied_link(app, screen, item):
     copied = app._poll(
         lambda: fresh(clipboard(app.phone), before), "a freshly copied Reddit link"
     )
+    # Copy link closes the menu itself, and its sheet shows emptied for a moment, which is no
+    # screen a visit leaves.
+    app._settled(lambda s: s.kind != "sheet", "Reddit closing the post menu")
     try:
         url, native_id = canonicalize("reddit", copied)
     except ValueError as error:

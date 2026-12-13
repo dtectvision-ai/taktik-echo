@@ -2,6 +2,7 @@
 copies the post's share link from the detail's menu; both come back to the same post."""
 
 import pytest
+from lxml import etree
 from unit.social_media.reddit.home import ACCOUNT, SIZES
 from unit.social_media.reddit.inspection import (
     AUTHOR_LINE,
@@ -11,11 +12,12 @@ from unit.social_media.reddit.inspection import (
     community_replay,
     in_community,
 )
-from unit.social_media.reddit.replay import xml
+from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -76,6 +78,35 @@ def test_copy_link_gives_the_fresh_share_link_of_the_post(size):
     assert replay.taps[-3:] == ["Post menu", "Copy link", "Back"]
     later = reddit.observe()
     assert (later.post_url, later.native_post_id) == (SHARE_LINK, None)
+
+
+def closing_menu():
+    """The post menu's sheet as Reddit closes it after Copy link: its entries already gone."""
+    root = etree.fromstring(xml("post-menu").encode("utf-8"))
+    for node in [
+        n
+        for n in root.iter("node")
+        if n.get("resource-id") == "action_item_list"
+        or n.get("content-desc") == "Close sheet"
+    ]:
+        node.getparent().remove(node)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_copy_link_waits_for_the_menu_it_closes_before_coming_back():
+    # As soak run 01 met on the device: the first read after Copy link showed the menu's sheet,
+    # emptied while Reddit closed it, which no visit leaves.
+    replay, reddit = in_community()
+    closing = closing_menu()
+    assert read_screen(closing, CAPTURED_SIZE).kind == "sheet"
+    replay.arriving["detail"] = closing
+    observation = reddit.observe()
+
+    link = reddit.copy_link(observation)
+
+    assert link.returned == "same_post"
+    assert replay.taps[-3:] == ["Post menu", "Copy link", "Back"]
+    assert reddit.browsing_valid
 
 
 def test_a_comments_link_gives_the_canonical_url_and_the_native_id():
