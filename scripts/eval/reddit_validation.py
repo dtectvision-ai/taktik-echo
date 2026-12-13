@@ -1,5 +1,6 @@
 """The one driver of every Reddit device run: the foundation run of milestone 1, the Home run of
-milestone 2, the community and search run of milestone 3, and the inspection run of milestone 4.
+milestone 2, the community and search run of milestone 3, the inspection run of milestone 4, and
+the engagement run of milestone 5.
 
 A run owns the phone through one capture session of the pinned build
 (`scripts/lab/reddit_capture.py`) and plays one workflow as named steps. Every step is logged with
@@ -10,6 +11,8 @@ and the released locks, and writes `run.json` next to the capture record.
 The log names no account and holds no post text; screenshots and hierarchies show real posts and
 stay in the run folder, under ignored local storage. The inspection run also snapshots each screen
 a visit read, right before the visit leaves it, and keeps the media frames it captured there.
+The engagement run changes the account's votes, saves, memberships and feed only in round trips
+that end on the state they started from, and snapshots each state on the way.
 
 Device-specific values come from the ignored local JSON file that
 `scripts/lab/controller_reservations.LocalConfig` reads.
@@ -21,6 +24,8 @@ Run from the repository root:
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow subreddit-search \
         --community cats --query cats --output RUN_FOLDER
     python -m scripts.eval.reddit_validation --config LOCAL.json --workflow inspection \
+        --community cats --query cats --output RUN_FOLDER
+    python -m scripts.eval.reddit_validation --config LOCAL.json --workflow engagement \
         --community cats --query cats --output RUN_FOLDER
 """
 
@@ -315,9 +320,9 @@ def visit_snapshots(run, name):
     """Snapshot the screen each visit read, right before the visit leaves it."""
     leave = visits.leave
 
-    def snapshot_then_leave(app, source_key):
+    def snapshot_then_leave(app, source_key, *leaving):
         run.capture.snapshot(f"{name}-visit")
-        return leave(app, source_key)
+        return leave(app, source_key, *leaving)
 
     visits.leave = snapshot_then_leave
     try:
@@ -429,13 +434,142 @@ def media_frames(run, reddit, observation, name):
     }
 
 
+def engagement(run):
+    """Round trips that each end on the state they started from: on a community's post its vote
+    through all six transitions, its save and the community's membership, each with a no-op; on a
+    search result its save; on Home Show fewer posts like this and its undo. A post that refuses
+    a round trip before any change is passed for the next one, within the run's advances."""
+    reddit = RedditBrowser(run.phone, {"home", "search", "subreddit"})
+    select_keyboard(run)
+    run.step("start", lambda: started(reddit, run.account, run.targets.community))
+    run.step("vote", lambda: vote_round_trip(run, reddit))
+    run.step("save", lambda: save_round_trip(run, reddit, "save"))
+    run.step("join", lambda: join_round_trip(run, reddit))
+    run.step("search", lambda: transitioned(reddit, "search", run.targets.query))
+    run.step(
+        "search-save",
+        lambda: on_a_post_that_offers(
+            run, reddit, partial(save_round_trip, run, reddit, "search-save")
+        ),
+    )
+    run.step("home", lambda: transitioned(reddit, "home"))
+    run.step(
+        "not-interested",
+        lambda: on_a_post_that_offers(
+            run, reddit, partial(hide_round_trip, run, reddit)
+        ),
+    )
+
+
+VOTES = {"up": "up", "down": "down", "none": None}
+
+
+def vote_round_trip(run, reddit):
+    """From the vote the post shows, through the two others and back, then the other way round:
+    each of the six transitions once, after a vote that already matches."""
+    observation = reddit.observe()
+    first = observation.post_context.get("vote")
+    expect(first in VOTES, "The post shows no vote to start from.", vote=first)
+    reddit.set_vote(observation, VOTES[first])
+    expect(shown_vote(reddit) == first, "A matching vote changed the vote.")
+    one, two = (state for state in VOTES if state != first)
+    states = [first]
+    for number, state in enumerate((one, two, first, two, one, first), start=1):
+        reddit.set_vote(reddit.observe(), VOTES[state])
+        states.append(shown_vote(reddit))
+        run.capture.snapshot(f"vote-{number}-{state}")
+        expect(states[-1] == state, f"The vote shows {states[-1]} after {state}.")
+    return {**logged_post(observation), "states": states, "no_op": first}
+
+
+def shown_vote(reddit):
+    return reddit.observe().post_context.get("vote")
+
+
+def save_round_trip(run, reddit, name):
+    """Save the post if it is not saved, else unsave it, do it again as a no-op, then restore."""
+    observation = reddit.observe()
+    first = reddit.saved_state(observation)
+    for selected in (not first, not first, first):
+        result = reddit.set_saved(observation, selected)
+        expect(not result.advanced, f"{name} came back to another post.")
+        run.capture.snapshot(f"{name}-{'saved' if selected else 'unsaved'}")
+    last = reddit.saved_state(observation)
+    expect(last == first, "The save state was not restored.", first=first, last=last)
+    return {**logged_post(observation), "states": [first, not first, last]}
+
+
+def join_round_trip(run, reddit):
+    """Join the post's community if the account has not, else leave it, do it again as a no-op,
+    then restore the membership it had."""
+    observation = reddit.observe()
+    first = observation.post_context.get("joined")
+    expect(first is not None, "The community shows no membership to start from.")
+    change, restore = (
+        (reddit.unfollow, reddit.follow) if first else (reddit.follow, reddit.unfollow)
+    )
+    states = [first]
+    for number, operation in enumerate((change, change, restore), start=1):
+        expect(not operation(observation).advanced, "join came back to another post.")
+        if number != 2:
+            states.append(reddit.observe().post_context.get("joined"))
+            run.capture.snapshot(f"join-{'joined' if states[-1] else 'left'}")
+    expect(
+        states == [first, not first, first],
+        "The membership was not restored.",
+        states=states,
+    )
+    return {**logged_post(observation), "states": states}
+
+
+def hide_round_trip(run, reddit):
+    """Hide the post with Show fewer posts like this, then bring it back with Undo."""
+    observation = reddit.observe()
+    expect(
+        reddit.not_interested(observation).advanced, "The hidden post stayed selected."
+    )
+    successor = reddit.observe()
+    run.capture.snapshot("not-interested-hidden")
+    reddit.undo_feedback(successor)
+    restored = reddit.observe()
+    run.capture.snapshot("not-interested-restored")
+    expect(
+        restored.source_key == observation.source_key,
+        "Undo did not bring the hidden post back.",
+    )
+    return {
+        "hidden": logged_post(observation)["post"],
+        "successor": logged_post(successor)["post"],
+        "restored": logged_post(restored)["post"],
+    }
+
+
+def on_a_post_that_offers(run, reddit, round_trip):
+    """The round trip on the first post, from the selected one on, that does not refuse it before
+    any change, within the run's advances; the refusals are logged."""
+    refused = []
+    while True:
+        try:
+            return {**round_trip(), "refused": refused}
+        except visits.Refusal as refusal:
+            expect(
+                refusal.returned == "same_post",
+                f"A refused round trip came back to {refusal.returned}.",
+            )
+            if len(refused) == run.advances:
+                raise
+            refused.append(str(refusal))
+            reddit.advance()
+
+
 WORKFLOWS = {
     "foundation": foundation,
     "home": home,
     "subreddit-search": subreddit_search,
     "inspection": inspection,
+    "engagement": engagement,
 }
-NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection"}
+NEEDS_ACCOUNT = {"home", "subreddit-search", "inspection", "engagement"}
 
 
 def locks_released(config):
