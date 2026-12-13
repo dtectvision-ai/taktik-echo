@@ -112,7 +112,7 @@ ROUND_TRIP_LIMIT = 3
 class Soak(NamedTuple):
     """How long the soak browses, how many posts each feed visit takes, and in which feeds."""
 
-    seconds: float = SOAK_SECONDS
+    seconds: int = SOAK_SECONDS
     posts: int = SOAK_POSTS
     feeds: tuple[str, ...] = ("subreddit", "search", "home")
     clock: Callable[[], float] = time.monotonic
