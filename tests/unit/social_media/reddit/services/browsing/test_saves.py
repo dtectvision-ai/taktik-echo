@@ -127,6 +127,21 @@ def test_a_search_result_is_saved_through_the_post_menu_of_its_detail(size):
     assert reddit.observe().source_key == observation.source_key
 
 
+@pytest.mark.parametrize(
+    "menus,selected", [(("engage-detail-saved-menu",), True), (("post-menu",), False)]
+)
+def test_a_matching_state_on_a_search_result_only_visits_its_detail(menus, selected):
+    replay, reddit = in_results(menus=menus)
+    observation = reddit.observe()
+    taps, keys = len(replay.taps), len(replay.keys)
+
+    assert reddit.set_saved(observation, selected) == ActionResult()
+
+    assert replay.taps[taps:] == [title_label("search-text"), "Post menu", "Back"]
+    assert replay.keys[keys:] == ["back"]
+    assert replay.screen == "search-text"
+
+
 def test_a_detail_menu_that_still_shows_the_old_state_is_closed_and_reopened():
     replay, reddit = in_results(
         menus=["post-menu", "post-menu", "engage-detail-saved-menu"]

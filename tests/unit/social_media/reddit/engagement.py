@@ -18,7 +18,9 @@
   detail to Home.
 - The Posts results of `TEXT_QUERY` open `detail-from-search` from their first card; its Post menu
   is `post-menu` with Save, which returns to the detail, then `engage-detail-saved-menu` with
-  Unsave.
+  Unsave. With their first result moved into the community above, the community's icon in its
+  detail opens `engage-home-community`, which joins and leaves as on Home, and whose Back returns
+  to the detail.
 - Opening a joined community may first show `engage-alerts-sheet`, whose Back shows the joined
   community.
 
@@ -49,6 +51,10 @@ SHOW_FEWER = "Show fewer posts like this"
 UNDO = "Undo hide and all feed adjustments"
 # The community's icon in a detail's header, which no labelled node marks.
 COMMUNITY_ICON = "community icon"
+# The community of the first result of `TEXT_QUERY`, which `search_membership_replay` moves into
+# `COMMUNITY`, and the label a tap on that result then names.
+RESULT_COMMUNITY = selected("search-text").post.community
+MOVED_RESULT_TITLE = title_label("search-text").replace(RESULT_COMMUNITY, COMMUNITY)
 # The joined community's own feed, through the community, or through a Home post's detail.
 JOINED = {
     "engage-community": "engage-community-joined",
@@ -155,6 +161,30 @@ def search_save_replay(
     return replay
 
 
+def search_membership_replay(size=CAPTURED_SIZE):
+    """The results of `TEXT_QUERY`, whose first result and its detail name `COMMUNITY` in place
+    of the community they captured, so that the detail's icon opens the community of Home."""
+    replay = results_replay(size)
+    for name in ("search-text", "detail-from-search"):
+        replay.variants[name] = moved_result(xml(name))
+    replay.transitions["search-text", MOVED_RESULT_TITLE] = "detail-from-search"
+    replay.variants["detail-from-search"] = with_icon_named(
+        replay.variants["detail-from-search"]
+    )
+    replay.touch_targets["detail-from-search"] = (COMMUNITY_ICON,)
+    replay.transitions |= {
+        ("detail-from-search", COMMUNITY_ICON): "engage-home-community",
+        ("engage-home-community", "Back"): "detail-from-search",
+        ("engage-home-community-joined", "Back"): "detail-from-search",
+    }
+    with_membership(replay, "engage-home-community", "engage-home-community-joined")
+    return replay
+
+
+def moved_result(text):
+    return text.replace(RESULT_COMMUNITY, COMMUNITY)
+
+
 def browser(replay):
     return RedditBrowser(replay.phone, set(WORKFLOWS))
 
@@ -174,7 +204,10 @@ def on_home(size=CAPTURED_SIZE, **options):
 
 
 def in_results(size=CAPTURED_SIZE, **options):
-    replay = search_save_replay(size, **options)
+    return searched(search_save_replay(size, **options))
+
+
+def searched(replay):
     reddit = browser(replay)
     reddit.start(ACCOUNT, "search", TEXT_QUERY)
     return replay, reddit

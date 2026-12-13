@@ -7,10 +7,13 @@ from unit.social_media.reddit.engagement import (
     COMMUNITY_ICON,
     JOIN,
     LEAVE,
+    MOVED_RESULT_TITLE,
     browser,
     community_replay,
     in_community,
     on_home,
+    search_membership_replay,
+    searched,
 )
 from unit.social_media.reddit.home import ACCOUNT, SIZES
 from unit.social_media.reddit.inspection import title_label
@@ -121,6 +124,49 @@ def test_on_home_the_detail_opens_the_community_which_is_joined_and_left_behind(
     assert replay.keys[keys:] == ["back"]
     assert replay.screen == "engage-home"
     assert reddit.observe().source_key == observation.source_key
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_on_a_search_result_the_detail_opens_the_community_which_is_joined_and_left_behind(
+    size,
+):
+    replay, reddit = searched(search_membership_replay(size))
+    observation = reddit.observe()
+    taps, keys = len(replay.taps), len(replay.keys)
+
+    assert reddit.act("follow", observation) == ActionResult()
+
+    assert replay.taps[taps:] == [
+        MOVED_RESULT_TITLE,
+        COMMUNITY_ICON,
+        JOIN,
+        "Back",
+        "Back",
+    ]
+    assert replay.keys[keys:] == ["back"]
+    assert replay.screen == "search-text"
+    assert reddit.observe().source_key == observation.source_key
+
+
+def test_on_a_search_result_unfollow_leaves_the_community_the_detail_opens():
+    replay, reddit = searched(search_membership_replay())
+    replay.transitions["detail-from-search", COMMUNITY_ICON] = (
+        "engage-home-community-joined"
+    )
+    observation = reddit.observe()
+    taps = len(replay.taps)
+
+    assert reddit.unfollow(observation) == ActionResult()
+
+    assert replay.taps[taps:] == [
+        MOVED_RESULT_TITLE,
+        COMMUNITY_ICON,
+        LEAVE,
+        "Leave",
+        "Back",
+        "Back",
+    ]
+    assert replay.screen == "search-text"
 
 
 def test_on_home_unfollow_leaves_the_community_the_detail_opens():
