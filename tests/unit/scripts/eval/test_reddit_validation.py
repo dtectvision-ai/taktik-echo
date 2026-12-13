@@ -579,21 +579,27 @@ ENGAGEMENT = [
     "not-interested",
 ]
 # The menus each long press or Post menu shows over a save round trip, which reads the state,
-# saves, saves again, unsaves and reads the state again: Save, Save then Unsave, Unsave, Unsave
-# then Save, Save.
-SAVE_MENUS = ["menu", "menu", "saved", "saved", "saved", "menu", "menu"]
+# saves, reads it, saves again, unsaves and reads it again: Save, Save then Unsave, Unsave,
+# Unsave, Unsave then Save, Save.
+SAVE_MENUS = ["menu", "menu", "saved", "saved", "saved", "saved", "menu", "menu"]
+# The same round trip from a saved post.
+SAVED_FIRST_MENUS = ["saved", "saved", "menu", "menu", "menu", "menu", "saved", "saved"]
+COMMUNITY_MENUS = {
+    "menu": "engage-community-menu",
+    "saved": "engage-community-saved-menu",
+}
 
 
-def engagement_replay():
+def engagement_replay(save_menus=SAVE_MENUS, *, joined=False):
     """The community of the engagement scenarios, the results of `TEXT_QUERY` with the menus of
-    its first result's detail, and Home on the post that Show fewer hides."""
-    community_menus = {
-        "menu": "engage-community-menu",
-        "saved": "engage-community-saved-menu",
-    }
-    replay = engaged.community_replay(
-        menus=[community_menus[name] for name in SAVE_MENUS]
-    )
+    its first result's detail, and Home on the post that Show fewer hides. The menus of both saves
+    follow `save_menus`, and with `joined` the account starts as a member of the community."""
+    community_menus = [COMMUNITY_MENUS[name] for name in save_menus]
+    replay = engaged.community_replay(menus=community_menus)
+    if joined:
+        member = "engage-community-joined"
+        replay.transitions["search-typed", f"r/{engaged.COMMUNITY}"] = member
+        engaged.with_menus(replay, member, community_menus)
     replay.variants["search-typed"] = xml("search-typed").replace(
         f"r/{COMMUNITY}", f"r/{engaged.COMMUNITY}"
     )
@@ -607,7 +613,7 @@ def engagement_replay():
     }
     replay.transitions["detail-from-search", "Post menu"] = [
         "post-menu" if name == "menu" else "engage-detail-saved-menu"
-        for name in SAVE_MENUS
+        for name in save_menus
     ]
     replay.returns |= search.returns
     replay.transitions["search-text", "Back"] = "feed-bars"
@@ -664,16 +670,33 @@ def test_the_engagement_run_restores_every_round_trip(tmp_path, monkeypatch):
     assert set(replay.votes.values()) == {"none"}
 
 
-def test_a_round_trip_that_starts_from_a_vote_ends_on_that_vote(tmp_path, monkeypatch):
-    replay = engagement_replay()
+def test_round_trips_that_start_from_what_the_account_had_end_on_it(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay(SAVED_FIRST_MENUS, joined=True)
     replay.votes[engaged.description("engage-community")] = "down"
 
     record, _ = engagement_run(tmp_path, monkeypatch, replay)
-    states = {step["step"]: step for step in record["steps"]}["vote"]["states"]
+    steps = {step["step"]: step for step in record["steps"]}
 
     assert record["status"] == "passed", record
-    assert states[0] == states[-1] == "down"
-    assert len(set(pairwise(states))) == 6
+    votes = steps["vote"]["states"]
+    assert votes[0] == votes[-1] == "down"
+    assert len(set(pairwise(votes))) == 6
+    assert steps["save"]["states"] == [True, False, True]
+    assert steps["join"]["states"] == [True, False, True]
+    assert steps["search-save"]["states"] == [True, False, True]
+
+
+def test_a_round_trip_that_does_not_restore_its_state_fails_the_run(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay([*SAVE_MENUS[:-1], "saved"])
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record)["save"] == "failed"
+    assert "The save state was not restored." in record["failure"]
 
 
 def test_a_refusal_after_a_change_fails_the_run_instead_of_passing_the_post(

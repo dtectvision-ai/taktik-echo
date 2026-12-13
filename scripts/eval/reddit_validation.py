@@ -54,6 +54,7 @@ from taktik.core.shared.device.apps import APPS
 from taktik.core.shared.phone_interaction import ForegroundApp, Phone, Status
 from taktik.core.shared.phone_interaction.host import device_details
 from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
+from taktik.core.social_media.reddit.services.browsing import engagement as engagements
 from taktik.core.social_media.reddit.services.browsing import inspection as visits
 from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
 from taktik.core.social_media.reddit.ui.screen import read_screen
@@ -488,17 +489,46 @@ def shown_vote(reddit):
 
 
 def save_round_trip(run, reddit, name):
-    """Save the post if it is not saved, else unsave it, do it again as a no-op, then restore."""
+    """Save the post if it is not saved, else unsave it, do it again as a no-op, then restore,
+    reading the state after the change and after the restoration."""
     observation = reddit.observe()
-    first = reddit.saved_state(observation)
-    with refusals_fail(name):
-        for selected in (not first, not first, first):
-            result = reddit.set_saved(observation, selected)
-            expect(not result.advanced, f"{name} came back to another post.")
-            run.capture.snapshot(f"{name}-{'saved' if selected else 'unsaved'}")
-        last = reddit.saved_state(observation)
-    expect(last == first, "The save state was not restored.", first=first, last=last)
-    return {**logged_post(observation), "states": [first, not first, last]}
+    with menu_snapshots(run, name):
+        first = reddit.saved_state(observation)
+        with refusals_fail(name):
+            saved_once(reddit, observation, not first, name)
+            changed = reddit.saved_state(observation)
+            saved_once(reddit, observation, not first, name)
+            saved_once(reddit, observation, first, name)
+            last = reddit.saved_state(observation)
+    states = [first, changed, last]
+    expect(changed != first, "The save did not change the state.", states=states)
+    expect(last == first, "The save state was not restored.", states=states)
+    return {**logged_post(observation), "states": states}
+
+
+def saved_once(reddit, observation, selected, name):
+    result = reddit.set_saved(observation, selected)
+    expect(not result.advanced, f"{name} came back to another post.")
+
+
+MENU_STATES = {True: "saved", False: "unsaved", None: "neither"}
+
+
+@contextmanager
+def menu_snapshots(run, name):
+    """Snapshot each post menu a save reads its state from, while the menu still shows."""
+    saved_in = engagements.saved_in
+
+    def read_then_snapshot(menu):
+        state = saved_in(menu)
+        run.capture.snapshot(f"{name}-menu-{MENU_STATES[state]}")
+        return state
+
+    engagements.saved_in = read_then_snapshot
+    try:
+        yield
+    finally:
+        engagements.saved_in = saved_in
 
 
 def join_round_trip(run, reddit):
