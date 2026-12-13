@@ -403,12 +403,14 @@ def hidden(app, place, community):
 
 
 def receipt_of(item, community, bottom):
-    """Whether the item is the receipt of a post of `community`. A receipt that runs past the
-    bottom of the feed names no community: the row that names it is not drawn yet."""
+    """Whether the item is the receipt of a post of `community`. A receipt that reaches the
+    bottom of the feed names no community: the row that names it is not drawn yet. Android clips
+    bounds to the screen, so where the feed ends at the screen's bottom, a cut receipt ends there
+    too."""
     if item.receipt is None:
         return False
     if item.receipt.community is None:
-        return item.bounds[3] > bottom
+        return item.bounds[3] >= bottom
     return names(item.receipt, community)
 
 
