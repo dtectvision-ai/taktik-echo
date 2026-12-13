@@ -8,14 +8,16 @@ from unit.social_media.reddit.engagement import (
     in_community,
     in_results,
     on_home,
+    receipt_in_place_of,
 )
-from unit.social_media.reddit.home import SIZES
-from unit.social_media.reddit.inspection import title_label
-from unit.social_media.reddit.replay import xml
+from unit.social_media.reddit.home import SIZES, started
+from unit.social_media.reddit.inspection import label_at, selected, title_label
+from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
 
 from taktik.core.shared.browsing import ActionResult
 from taktik.core.shared.phone_interaction import Status
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 TITLE = ("long press", title_label("engage-home"))
 
@@ -61,6 +63,46 @@ def test_undo_feedback_brings_the_hidden_post_back_and_selects_it(size):
     restored = reddit.observe()
     assert restored.source_key == hidden.source_key
     assert occurrence(restored) not in (occurrence(hidden), occurrence(successor))
+
+
+def test_an_earlier_receipt_of_the_same_community_is_told_from_the_new_one():
+    replay, reddit = on_home()
+    # The promoted item above the post becomes the receipt of a post of the same community hidden
+    # before, which stays in the loaded feed.
+    for name in ("engage-home", "engage-home-hidden", "engage-home-undone"):
+        replay.variants[name] = receipt_in_place_of(xml(name), 0)
+    hidden = reddit.observe()
+
+    assert reddit.act("not_interested", hidden) == ActionResult(advanced=True)
+    assert reddit.undo_feedback(reddit.observe()) == ActionResult(advanced=True)
+
+    assert replay.taps[-1] == UNDO
+    assert reddit.observe().source_key == hidden.source_key
+
+
+def test_after_a_hide_the_post_below_the_receipt_is_selected_not_one_above_it():
+    replay, reddit = started()
+    replay.screen = "feed-after-promoted"
+    reddit.advance()
+    above, chosen, *_ = read_screen(xml("feed-body"), CAPTURED_SIZE).posts_within()
+    observation = reddit.observe()
+    assert observation.source_key == chosen.key
+    replay.long_presses["feed-body", label_at("feed-body", chosen.title_bounds)] = [
+        "engage-home-menu"
+    ]
+    replay.transitions["engage-home-menu", SHOW_FEWER] = "feed-body-hidden"
+    replay.variants["feed-body-hidden"] = receipt_in_place_of(
+        xml("feed-body"),
+        read_screen(xml("feed-body"), CAPTURED_SIZE).items.index(chosen),
+        chosen.post.community,
+    )
+    replay.after_swipe["feed-body-hidden"] = "feed-before-communities"
+
+    assert reddit.act("not_interested", observation) == ActionResult(advanced=True)
+
+    successor = reddit.observe()
+    assert successor.source_key == selected("feed-before-communities").key
+    assert successor.source_key not in (above.key, chosen.key)
 
 
 @pytest.mark.parametrize("session", [in_community, in_results])

@@ -2,6 +2,7 @@
 change needs, once, and verify the vote on the next screenshots."""
 
 import pytest
+from PIL import Image
 from unit.social_media.reddit.engagement import description, in_community, in_results
 from unit.social_media.reddit.home import SIZES, started
 from unit.social_media.reddit.replay import xml
@@ -169,6 +170,30 @@ def test_an_unreadable_vote_is_unknown_and_unsupported_before_any_input():
 
     assert refused.value.result.status == Status.UNSUPPORTED
     assert inputs(replay) == before
+    assert reddit.browsing_valid
+
+
+@pytest.mark.parametrize("action", ["skip", "like"])
+def test_an_action_checks_its_post_from_the_hierarchy_alone(action, monkeypatch):
+    replay, reddit = in_community()
+    observation = reddit.observe()
+    screenshot = replay.screenshot
+    reads = []
+    monkeypatch.setattr(replay, "screenshot", lambda: reads.append(1) or screenshot())
+
+    reddit.act(action, observation)
+
+    # A vote reads the screenshot before its tap and after it; the post check reads none.
+    assert len(reads) == (0 if action == "skip" else 2)
+
+
+def test_a_screenshot_of_another_size_reads_as_an_unknown_vote(monkeypatch):
+    replay, reddit = in_community()
+    monkeypatch.setattr(replay, "screenshot", lambda: Image.new("RGB", (100, 100)))
+
+    observation = reddit.observe()
+
+    assert observation.post_context["vote"] == "unknown"
     assert reddit.browsing_valid
 
 

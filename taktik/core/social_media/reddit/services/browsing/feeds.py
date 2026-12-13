@@ -1,5 +1,11 @@
 """The feeds Reddit browses, one per workflow: the target each accepts, the screen that shows it,
-how it opens from For You, and what it adds to an observation's context."""
+how it opens from For You, what it adds to an observation's context, and how its posts engage.
+
+`refuses` holds the actions every post of the feed refuses before any input. `shows_votes` tells
+that its posts show their vote control, `long_press_menu` that a long press on a post's title opens
+the post's menu, and `shows_membership` that the feed shows the Join or Leave control of the
+community its posts belong to.
+"""
 
 import re
 from dataclasses import dataclass
@@ -23,6 +29,10 @@ class HomeFeed:
 
     target: str = ""
     workflow: ClassVar[str] = "home"
+    refuses: ClassVar[frozenset[str]] = frozenset()
+    shows_votes: ClassVar[bool] = True
+    long_press_menu: ClassVar[bool] = True
+    shows_membership: ClassVar[bool] = False
 
     def __post_init__(self):
         if self.target:
@@ -44,6 +54,14 @@ class SearchFeed:
 
     target: str
     workflow: ClassVar[str] = "search"
+    # A result card shows no vote control and opens its media only through its detail, and Show
+    # fewer posts like this is a Home entry.
+    refuses: ClassVar[frozenset[str]] = frozenset(
+        {"like", "downvote", "inspect", "not_interested"}
+    )
+    shows_votes: ClassVar[bool] = False
+    long_press_menu: ClassVar[bool] = False
+    shows_membership: ClassVar[bool] = False
 
     def __post_init__(self):
         if not usable_query(self.target):
@@ -71,6 +89,10 @@ class CommunityFeed:
 
     target: str
     workflow: ClassVar[str] = "subreddit"
+    refuses: ClassVar[frozenset[str]] = frozenset({"not_interested"})
+    shows_votes: ClassVar[bool] = True
+    long_press_menu: ClassVar[bool] = True
+    shows_membership: ClassVar[bool] = True
 
     def __post_init__(self):
         if not COMMUNITY_NAME.fullmatch(self.target):

@@ -266,7 +266,7 @@ def read_screen(xml, size):
         return replace(screen, community=leave_community(ids))
     if kind == "subreddit":
         screen = replace(
-            screen, community=shown_community(ids), membership=membership(root, ids)
+            screen, community=shown_community(ids), membership=membership(ids)
         )
     if kind not in FEEDS:
         return screen
@@ -323,12 +323,12 @@ def leave_community(ids):
     return found["community"] if found else None
 
 
-def membership(root, ids):
+def membership(ids):
     """The community's membership control: the toolbar's, which shows once the header scrolled
     under the toolbar, else the header's while the toolbar leaves it uncovered."""
     toolbar = ids.get(COMMUNITY_TOOLBAR)
     candidates = [
-        *(membership_buttons(toolbar) if toolbar is not None else ()),
+        *membership_buttons(toolbar),
         *(
             button
             for button in membership_buttons(ids.get(HEADER_MEMBERSHIP))

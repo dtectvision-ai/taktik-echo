@@ -122,6 +122,17 @@ class RedditBrowser(PlatformBrowser):
             native_post_id=link.native_post_id if link else None,
         )
 
+    def _view(self):
+        """The selected post's key, which every action checks first: read without the screenshot
+        `observe` reads the vote from."""
+        key = self.browser.selected_key()
+        if key is None:
+            raise self._empty()
+        return key
+
+    def _same_post(self, view, observation, *, expanded):
+        return self._refers_to(observation, view)
+
     def _empty(self):
         return FeedEmpty(
             f"The Reddit search for {self.browser.feed.target!r} found no posts."
@@ -137,7 +148,7 @@ class RedditBrowser(PlatformBrowser):
             "flair": post.flair,
         }
         context = {key: value for key, value in shown.items() if value is not None}
-        refused = refused_actions(self.browser.feed.workflow, post.community)
+        refused = refused_actions(self.browser.feed, post.community)
         context["available_actions"] = [
             action for action in PLATFORM_ACTIONS[self.name] if action not in refused
         ]
@@ -158,7 +169,6 @@ class RedditBrowser(PlatformBrowser):
         """Skip and watch send no input; the inspections visit and come back, and the engagements
         change the post's state; each tells whether browsing came back to another post."""
         self._require_action(action)
-        self._require_offered(action, observation)
         operation = self._operations().get(action)
         if operation is None:
             self._current(observation)
@@ -167,13 +177,6 @@ class RedditBrowser(PlatformBrowser):
         if isinstance(result, ActionResult):
             return result
         return ActionResult(advanced=result["returned"] == "other_post")
-
-    def _require_offered(self, action, observation):
-        """Refuse, before any read, an action the observed post refuses for certain."""
-        if action in refused_actions(observation.workflow, observation.community):
-            raise RedditError.unsupported(
-                f"Reddit does not offer {action} on this {observation.workflow} post."
-            )
 
     def _operations(self):
         return {
@@ -216,14 +219,13 @@ class RedditBrowser(PlatformBrowser):
 
     def follow(self, observation):
         """Join the community that owns the post."""
-        return self._set_joined(observation, "follow", True)
+        return self._set_joined(observation, True)
 
     def unfollow(self, observation):
         """Leave the community that owns the post."""
-        return self._set_joined(observation, "unfollow", False)
+        return self._set_joined(observation, False)
 
-    def _set_joined(self, observation, action, selected):
-        self._require_offered(action, observation)
+    def _set_joined(self, observation, selected):
         self._current(observation)
         with self._landing(observation):
             returned = self.browser.set_joined(selected)
@@ -231,7 +233,6 @@ class RedditBrowser(PlatformBrowser):
 
     def not_interested(self, observation):
         """Hide a Home post with Show fewer posts like this; the next post is selected."""
-        self._require_offered("not_interested", observation)
         self._current(observation)
         self.browser.not_interested()
         self._new_occurrence()

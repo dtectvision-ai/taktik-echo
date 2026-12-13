@@ -23,12 +23,18 @@
   to the detail.
 - Opening a joined community may first show `engage-alerts-sheet`, whose Back shows the joined
   community.
+- `receipt_in_place_of` draws the receipt of `engage-home-hidden` in place of any feed item of a
+  capture, for the screens a hide shows where no capture was taken.
 
 The replay draws each vote control in the state its `votes` holds, from the crops of the capture
 phone; the vote of a post shows nowhere else. Votes, saves and memberships otherwise follow the
 captures, so a repeated menu or a repeated join plays its captures in turn.
 """
 
+from copy import deepcopy
+
+from lxml import etree
+from unit.shared.rescaled_screens import BOUNDS
 from unit.social_media.reddit.home import ACCOUNT
 from unit.social_media.reddit.inspection import (
     TEXT_QUERY,
@@ -42,6 +48,7 @@ from unit.social_media.reddit.search import COMMUNITY as SUGGESTED
 from unit.social_media.reddit.search import search_replay
 
 from taktik.core.social_media.reddit.services.browsing import RedditBrowser
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 COMMUNITY = "fixture_sub_40"
 WORKFLOWS = ("home", "search", "subreddit")
@@ -183,6 +190,63 @@ def search_membership_replay(size=CAPTURED_SIZE):
 
 def moved_result(text):
     return text.replace(RESULT_COMMUNITY, COMMUNITY)
+
+
+def receipt_in_place_of(hierarchy, place, community=COMMUNITY):
+    """`hierarchy`, captured at `CAPTURED_SIZE`, with its feed item at index `place` drawn as the
+    receipt `engage-home-hidden` shows for a post of `community`, fitted into that item's bounds."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    wanted = bounds_text(read_screen(hierarchy, CAPTURED_SIZE).items[place].bounds)
+    target = next(n for n in root.iter("node") if n.get("bounds") == wanted)
+    receipt = fitted(deepcopy(HIDDEN_RECEIPT), rect_of(target))
+    for node in receipt.iter("node"):
+        node.set(
+            "content-desc", node.get("content-desc", "").replace(COMMUNITY, community)
+        )
+    target.getparent().replace(target, receipt)
+    return etree.tostring(root, encoding="unicode")
+
+
+def bounds_text(rect):
+    left, top, right, bottom = rect
+    return f"[{left},{top}][{right},{bottom}]"
+
+
+def rect_of(node):
+    return tuple(int(edge) for edge in BOUNDS.fullmatch(node.get("bounds")).groups())
+
+
+def fitted(receipt, rect):
+    """The receipt node with every bound mapped from its own box into `rect`."""
+    left, top, right, bottom = rect_of(receipt)
+    into_left, into_top, into_right, into_bottom = rect
+    width = (into_right - into_left) / (right - left)
+    height = (into_bottom - into_top) / (bottom - top)
+    for node in receipt.iter("node"):
+        x1, y1, x2, y2 = rect_of(node)
+        node.set(
+            "bounds",
+            bounds_text(
+                (
+                    round(into_left + (x1 - left) * width),
+                    round(into_top + (y1 - top) * height),
+                    round(into_left + (x2 - left) * width),
+                    round(into_top + (y2 - top) * height),
+                )
+            ),
+        )
+    return receipt
+
+
+def hidden_receipt():
+    root = etree.fromstring(xml("engage-home-hidden").encode("utf-8"))
+    header = next(
+        n for n in root.iter("node") if n.get("resource-id") == "hidden_post_header"
+    )
+    return header.getparent()
+
+
+HIDDEN_RECEIPT = hidden_receipt()
 
 
 def browser(replay):

@@ -91,6 +91,27 @@ def test_a_menu_that_still_shows_the_old_state_is_closed_and_reopened():
     assert replay.screen == "engage-community"
 
 
+def test_a_reopened_menu_that_offers_neither_entry_yet_is_reopened():
+    replay, reddit = in_community(
+        menus=[
+            "engage-community-menu",
+            "engage-unready-menu",
+            "engage-community-saved-menu",
+        ]
+    )
+    replay.variants["engage-unready-menu"] = xml("engage-community-menu").replace(
+        'text="Save"', 'text=""'
+    )
+    observation = reddit.observe()
+    taps, keys = len(replay.taps), len(replay.keys)
+
+    assert reddit.set_saved(observation, True) == ActionResult()
+
+    assert replay.taps[taps:] == [TITLE, "Save", TITLE, TITLE]
+    assert replay.keys[keys:] == ["back", "back"]
+    assert reddit.browsing_valid
+
+
 def test_a_menu_without_save_is_unsupported_and_closed():
     replay, reddit = in_community()
     replay.variants["engage-community-menu"] = xml("engage-community-menu").replace(
