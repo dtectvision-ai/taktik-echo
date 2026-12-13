@@ -104,7 +104,7 @@ Use case flow, for one visit:
 
 1. The call checks that `observation` is of the selected post and that its budgets are counts, before any input.
 2. It taps where the selected post shows its title, the top quarter of its media, or for a search result the middle of the card's title band, and waits for the post detail or the media viewer.
-   A post whose title or media the bottom bar covers is scrolled up until the tapped part shows.
+   A post whose title or media the bottom bar covers, wholly or in part, is scrolled up until the tapped part shows whole, since a sliver above the bar is too thin to tap.
    A feed video that played to its end, as one does once its viewer was left, draws a replay control over the middle of its media that takes taps there and opens nothing, so the media is tapped near its top.
 3. It checks that the opened screen names the same post: the community and title of the detail, the author where the feed names one, or the title on the viewer while its overlays show.
 4. It reads, scrolling down at most `max_scrolls` times; nothing on the visited screen is tapped other than the author line, Post menu and Copy link.
@@ -133,7 +133,8 @@ A link of another community than the post's is refused.
 What is refused, as `UNSUPPORTED`:
 
 - a visit to a post whose title does not show, a media inspection of a post without media, and `inspect` on a search result, whose card shows no media: before any input;
-- a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back.
+- a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back;
+- `inspect_profile` on a profile behind Reddit's age gate, which asks for a birthday that browsing never gives, and on a profile that shows no `u/` username to check against the author: after the visit came back, through the gate and the profile that failed to load under it.
 
 A refusal after the visit opened carries `returned` as a report does, and lands the same way: another post selected is a new occurrence, and no feed needs `recover()`.
 A refusal leaves browsing valid when it lands on a feed.
