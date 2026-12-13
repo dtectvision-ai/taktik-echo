@@ -369,22 +369,23 @@ class Reddit:
     def _back_from(self, screen, keyed):
         if BACK in screen.controls and screen.kind not in keyed:
             self._tap(screen, BACK)
-            reached = self._after_back(screen.kind)
-            if reached.kind != screen.kind:
+            reached = self._after_back(screen)
+            if left(screen, reached):
                 return reached
         self._back()
-        return self._left(screen.kind)
+        return self._left(screen)
 
-    def _after_back(self, kind):
-        """The screen once it shows no `kind`, or as it is when it still does after the polls."""
+    def _after_back(self, screen):
+        """The screen once it left `screen`, or as it is when it still shows after the polls."""
         try:
-            return self._left(kind)
+            return self._left(screen)
         except RedditError:
             return self._snapshot()
 
-    def _left(self, kind):
+    def _left(self, screen):
         return self._settled(
-            lambda s: s.kind not in ("loading", kind), f"Reddit leaving {kind}"
+            lambda s: s.kind != "loading" and left(screen, s),
+            f"Reddit leaving {screen.kind}",
         )
 
     def _land(self, screen, source_key):
@@ -530,6 +531,15 @@ class Reddit:
         self.guard.check()
         self.phone.gesture(intent, direction, region, distance=travel).require()
         self.phone.wait(SCROLL_SECONDS, purpose="readiness")
+
+
+def left(screen, reached):
+    """Whether `reached` is past `screen`: another kind, or another unknown screen, since unknown
+    stands for every screen browsing does not read, such as a prompt over a page that failed to
+    load."""
+    return reached.kind != screen.kind or (
+        screen.kind == "unknown" and reached != screen
+    )
 
 
 def offers_profile(screen):

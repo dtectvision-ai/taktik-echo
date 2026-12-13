@@ -9,6 +9,7 @@ The raw captures and their screenshots stay in ignored local storage in the main
 - `tests/smoke/reddit-plan/3-subreddit-search/`: the milestone 3 captures of 2026-12-10, `capture-01/` for the search, `capture-02/` for the community and `capture-03/` for the search that found nothing;
 - `tests/smoke/reddit-plan/4-inspection/`: the milestone 4 captures of 2026-12-11 and 2026-12-12, `capture-01/` for the community post and its visits, `capture-02/` for the media viewers, `capture-03/` for the video result, `capture-04/` for the nested comments and `capture-05/` for the text result;
 - `tests/smoke/reddit-plan/5-engagement/`: the milestone 5 captures of 2026-12-13, `capture-01/` for the community, its votes, menus and membership, `capture-02/` for Home, its menu, the hidden post and the community a detail opens, `capture-03/` for the detail's menu once saved, and `probe-09/` for the alerts sheet.
+- `tests/smoke/reddit-plan/6-release-gates/`: the milestone 6 captures of 2026-12-13, `run-03/` for the birthday prompt and the profile that failed to load during the soak.
 
 Every text value of the milestone 1 captures was anonymized by hand and read value by value before it entered the repository:
 
@@ -113,6 +114,17 @@ The fixtures of milestone 5:
 
 `manifest.json` also lists, under `images`, three crops of the vote control of `engage-community.xml` from the screenshots of `capture-01/`: `vote-none.png`, `vote-up.png` and `vote-down.png`, with no vote, upvoted and downvoted.
 They show the two arrows and the score only, and the replay draws them into its screenshots, because no hierarchy tells the vote.
+
+The milestone 6 captures were anonymized by the same kind of local script, and every resulting value was then read before it entered the repository:
+
+- the account name is replaced by `fixture_account`, and the author whose profile failed to load by `fixture_author_thirtyeight`;
+- the status bar clock reads `12:00`, and the status bar notification icons are removed;
+- app labels and prompts, counts, and every node, class, resource ID and bound are kept as captured.
+
+The fixtures of milestone 6, both met by the soak as a post's author line opened the author's profile:
+
+- `visit-birthday-prompt.xml`: the full-screen prompt to add a birthday that Reddit showed over the profile as it opened, with Close, Save Birthday and Not Now.
+- `visit-profile-error.xml`: the profile left behind once Back closed the prompt, which failed to load and offers Retry, under the profile's own top bar and the bottom navigation.
 
 What the captures showed about the hierarchy:
 

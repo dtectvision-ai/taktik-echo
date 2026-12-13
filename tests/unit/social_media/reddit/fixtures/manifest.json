@@ -619,6 +619,20 @@
       "sha256": "9afb3e66851effed9c37c0969baf9ed9a97f0b0ec1425fb58dc83dae62851096",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "visit-birthday-prompt.xml": {
+      "source": "tests/smoke/reddit-plan/6-release-gates/run-03/read-02150-hierarchy.xml",
+      "source_sha256": "79aeeb0aaf9d25c4ba7c80fec61f736accd2c4708618b7877678a0e520d8ae1e",
+      "sha256": "f26e7f656417b1627bc95e10b42ff36c1fcd9b9a994e0e50833e775160119fdd",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "visit-profile-error.xml": {
+      "source": "tests/smoke/reddit-plan/6-release-gates/run-03/read-02231-hierarchy.xml",
+      "source_sha256": "0f112b4d79fdcc5617378487fa4bbff24b72b168dde964deec3f8365c72c3a1a",
+      "sha256": "78d370831e770e49f3dbbc7a4f6ca11a0a2e599d824ab07980637e16a5d8880a",
+      "synthetic_variant": false,
+      "anonymized": true
     }
   },
   "images": {

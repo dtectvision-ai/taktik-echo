@@ -66,6 +66,23 @@ def test_a_detail_that_shows_no_author_line_is_unsupported_after_coming_back():
     assert reddit.browsing_valid
 
 
+def test_recover_backs_out_of_a_prompt_and_the_failed_profile_under_it():
+    # As soak run 03 met on the device: Reddit drew a birthday prompt over the author's profile,
+    # and Back closed it onto the profile, which had failed to load; both read as unknown.
+    replay, reddit = in_community()
+    replay.transitions["detail", AUTHOR_LINE] = "visit-birthday-prompt"
+    replay.returns["visit-birthday-prompt"] = "visit-profile-error"
+    replay.returns["visit-profile-error"] = "detail"
+
+    with pytest.raises(RedditError):
+        reddit.visit_profile(reddit.observe())
+    reddit.recover()
+
+    assert replay.keys[-2:] == ["back", "back"]
+    assert replay.screen == "subreddit-pinned"
+    assert reddit.browsing_valid
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_copy_link_gives_the_fresh_share_link_of_the_post(size):
     replay, reddit = in_community(size)
