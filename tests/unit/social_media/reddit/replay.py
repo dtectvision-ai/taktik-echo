@@ -38,6 +38,7 @@ selections of Taktik Keyboard; `route_keyboard` routes the keyboard helpers to t
 
 Reddit starts in front. A stop or the Home key puts the launcher in front, and a launch brings
 Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture.
+No launcher capture exists, so the launcher reads as one bare node and a blank screenshot.
 """
 
 import json
@@ -71,6 +72,15 @@ VOTE_PILLS = {
 }
 # The keyboard helpers name the phone by its serial, so each replay has its own.
 REPLAYS = weakref.WeakValueDictionary()
+
+
+def launcher_hierarchy(size):
+    width, height = size
+    return (
+        '<hierarchy rotation="0"><node index="0" text="" resource-id="" '
+        f'class="android.widget.FrameLayout" package="{LAUNCHER}" content-desc="" '
+        f'bounds="[0,0][{width},{height}]" /></hierarchy>'
+    )
 
 
 def xml(name):
@@ -159,9 +169,6 @@ class Replay:
         return LAUNCHER, LAUNCHER_ACTIVITY
 
     def shown(self):
-        if not self.running:
-            # No launcher capture exists, so a read of it is a test that went astray.
-            pytest.fail("The replay has no capture of the launcher.")
         if self.launched_at is not None and (
             self.now - self.launched_at < self.loading_seconds
         ):
@@ -169,6 +176,8 @@ class Replay:
         return self.screen
 
     def dump_hierarchy(self):
+        if not self.running:
+            return launcher_hierarchy(self.size)
         displayed = self.displayed()
         self.in_motion = None
         return displayed

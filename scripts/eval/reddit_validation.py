@@ -775,6 +775,7 @@ class SoakPlay:
         if returned == "other_post":
             self.fresh = True
         elif returned == "off_feed":
+            self.run.keep_failure()
             self.reddit.recover()
             self.fresh = True
             entry["recovered"] = True
@@ -791,6 +792,7 @@ class SoakPlay:
         except InteractionError as error:
             if error.result.status == Status.UNCERTAIN:
                 raise
+            self.run.keep_failure()
             self.reddit.recover()
             self.fresh = True
             # The type and status only: a message may name the community or the query.

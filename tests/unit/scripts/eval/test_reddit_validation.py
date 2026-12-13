@@ -824,7 +824,8 @@ def test_the_soak_log_names_no_account_community_author_or_post_text(
 
 class Scripted:
     """A Reddit browser whose calls answer from a script: each call of a method takes the next
-    answer of its list, an exception to raise or a value to return, and the default otherwise."""
+    answer of its list, an exception to raise, a callable to call or a value to return, and the
+    default otherwise."""
 
     def __init__(self, script, observations):
         self.script = {name: list(answers) for name, answers in script.items()}
@@ -838,7 +839,7 @@ class Scripted:
         answer = answers.pop(0) if answers else default
         if isinstance(answer, BaseException):
             raise answer
-        return answer
+        return answer() if callable(answer) else answer
 
     def observe(self):
         """The next observation of the list, then its last one again."""
@@ -931,6 +932,34 @@ def test_a_failure_that_ends_browsing_is_recovered_and_the_soak_goes_on(
         "after_failure": 1,
         "planned": 1,
     }
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [RedditError("Reddit left the post detail."), {"returned": "off_feed"}],
+    ids=["failure", "off_feed"],
+)
+def test_the_screen_a_post_left_is_kept_before_its_recovery(
+    tmp_path, monkeypatch, answer
+):
+    kept = tmp_path / "run" / "failure-03-r01-home-1"
+    kept_at_recovery = []
+    record, _ = scripted_soak(
+        tmp_path,
+        monkeypatch,
+        {
+            "read_more": [answer],
+            "recover": [
+                lambda: kept_at_recovery.append(kept.with_suffix(".png").is_file())
+            ],
+        },
+        [observed("read_more", number=n) for n in range(2)],
+    )
+    first, _ = soak_posts(record)
+
+    assert first["failure_evidence"] == [kept.with_suffix(".png").name]
+    assert kept_at_recovery == [True]
+    assert "<hierarchy" in kept.with_suffix(".xml").read_text(encoding="utf-8")
 
 
 def test_a_recovery_that_fails_stops_the_soak(tmp_path, monkeypatch):

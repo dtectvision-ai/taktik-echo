@@ -2,6 +2,9 @@
 
 A run plays named steps on one phone. Each step is logged with its outcome, its detail and a
 screenshot `step-<n>-<name>.png` in the run folder, and the first failure is raised to the driver.
+A failure also keeps the screen it left, before anything moves away from it, as
+`failure-<n>-<name>.png` and its hierarchy as `failure-<n>-<name>.xml`, numbered on from `-2` for
+each further failure kept in the same step.
 """
 
 import time
@@ -48,6 +51,7 @@ class DeviceRun:
         try:
             entry.update(operation() or {}, status="passed")
         except BaseException as error:
+            self.keep_failure()
             entry.update(
                 error.detail if isinstance(error, StepFailed) else {},
                 status="failed",
@@ -63,6 +67,23 @@ class DeviceRun:
         if self._current is None:
             raise RuntimeError("A note belongs to a running step.")
         self._current.update(detail)
+
+    def keep_failure(self):
+        """Keep the screen and hierarchy of a failure of the running step as they are now, before
+        anything recovers from it, and log their names under `failure_evidence`."""
+        kept = self._current.setdefault("failure_evidence", [])
+        stem = f"failure-{len(self.steps):02}-{self._current['step']}"
+        if kept:
+            stem = f"{stem}-{len(kept) + 1}"
+        try:
+            screenshot = self.phone.read("screenshot")
+            hierarchy = self.phone.read("hierarchy")
+        except (Exception, *SESSION_ENDED) as error:  # noqa: BLE001 - never hides the failure
+            kept.append(f"unavailable: {type(error).__name__}")
+            return
+        screenshot.save(self.output / f"{stem}.png")
+        (self.output / f"{stem}.xml").write_text(hierarchy, encoding="utf-8")
+        kept.append(f"{stem}.png")
 
     def _screenshot(self, number, name):
         filename = f"step-{number:02}-{name}.png"
