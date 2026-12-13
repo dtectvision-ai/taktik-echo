@@ -1,6 +1,6 @@
 import hashlib
 import re
-from contextlib import suppress
+from contextlib import contextmanager, nullcontext, suppress
 from datetime import datetime, timezone
 
 from taktik.core.compat.selectors.platforms import register_platform
@@ -29,6 +29,9 @@ from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import
 )
 from taktik.core.social_media.instagram.ui.selectors.surfaces.post.grid import (
     POST_GRID_SELECTORS,
+)
+from taktik.core.social_media.instagram.ui.selectors.surfaces.profile import (
+    PROFILE_SELECTORS,
 )
 
 UTC = timezone.utc
@@ -269,10 +272,6 @@ class Instagram(PlatformBrowser):
         raise PlatformError(f"Cannot open the Instagram {name} navigation tab.")
 
     def _active_username(self):
-        from taktik.core.social_media.instagram.ui.selectors.surfaces.profile import (
-            PROFILE_SELECTORS,
-        )
-
         for _ in range(10):
             names = nodes(
                 self.snapshot(),
@@ -466,6 +465,19 @@ class Instagram(PlatformBrowser):
         )
         raise PlatformError(message, result=Result(Status.UNCERTAIN, detail=message))
 
+    @contextmanager
+    def _committed(self, action):
+        """Report any failure after a tap that may have changed the account as unconfirmed."""
+        try:
+            yield
+        except Exception as error:
+            if (
+                isinstance(error, PlatformError)
+                and error.result.status != Status.FAILED
+            ):
+                raise
+            self._unconfirmed(action)
+
     def _verify_menu_change(self, action, view):
         expected = MENU_ROWS_AFTER[action]
         opened = False
@@ -568,10 +580,11 @@ class Instagram(PlatformBrowser):
                 if action == "like" and view.reel and self._red_heart(target):
                     return
                 self.tap(target)
-                self.sleep(0.4)
-                if action == "save":
-                    self._close_save_sheet()
-                self._verify_toggle(action, view, options)
+                with self._committed(action):
+                    self.sleep(0.4)
+                    if action == "save":
+                        self._close_save_sheet()
+                    self._verify_toggle(action, view, options)
                 return
             if action == "like":
                 raise PlatformError(
@@ -627,10 +640,7 @@ class Instagram(PlatformBrowser):
                 if action == "like" and current.reel and self._red_heart(target):
                     return
             self.sleep(0.3)
-        message = (
-            f"Instagram did not confirm {action}; the action will not be repeated."
-        )
-        raise PlatformError(message, result=Result(Status.UNCERTAIN, detail=message))
+        self._unconfirmed(action)
 
     def _show_post_buttons(self, view):
         try:
@@ -672,50 +682,57 @@ class Instagram(PlatformBrowser):
         return red > icon.width * icon.height * 0.18
 
     def _unfollow_author(self, observation):
-        from taktik.core.social_media.instagram.ui.selectors.surfaces.profile import (
-            PROFILE_SELECTORS,
-        )
-
         self.open_profile(observation.username)
+        following = None
         try:
-            root = self.snapshot()
-            names = nodes(root, PROFILE_SELECTORS.username)
-            if (
-                len(names) != 1
-                or text_of(names[0]).strip().casefold()
-                != observation.username.casefold()
-            ):
-                raise PlatformError("The profile does not match the observed author.")
-            buttons = nodes(root, PROFILE_SELECTORS.follow_button_anchors)
-            if len(buttons) != 1:
-                raise PlatformError("The profile's following control is unavailable.")
-            label = text_of(buttons[0]).strip().lower()
-            if label in NOT_FOLLOWING_LABELS:
-                return
-            if label != FOLLOWING_LABEL:
-                raise PlatformError(
-                    "The profile is not in a confirmed following state."
-                )
-            self.tap(buttons[0])
-            self.sleep(0.5)
-            self.tap_control([resource("follow_sheet_unfollow_row")])
-            self.sleep(0.5)
-            for _ in range(3):
-                buttons = nodes(
-                    self.snapshot(), PROFILE_SELECTORS.follow_button_anchors
-                )
-                if len(buttons) == 1 and text_of(buttons[0]).strip().lower() in (
-                    "follow",
-                    "follow back",
-                ):
-                    return
-                self.sleep(0.5)
-            self._unconfirmed("unfollow")
+            following = self._profile_following_control(observation)
+            if following is not None:
+                with self._committed("unfollow"):
+                    self._unfollow_on_profile(following)
         finally:
-            with self.phone.cleanup():
+            # Once the profile's Following control was tapped, a failed return to the post
+            # must not hide an unfollow that may have landed.
+            outcome = (
+                self._committed("unfollow") if following is not None else nullcontext()
+            )
+            with self.phone.cleanup(), outcome:
                 self.phone.command("back").require()
                 self.sleep(0.5)
                 self._current(observation, expanded=True)
+
+    def _profile_following_control(self, observation):
+        """The profile's Following control, or None when the author is not followed."""
+        root = self.snapshot()
+        names = nodes(root, PROFILE_SELECTORS.username)
+        if (
+            len(names) != 1
+            or text_of(names[0]).strip().casefold() != observation.username.casefold()
+        ):
+            raise PlatformError("The profile does not match the observed author.")
+        buttons = nodes(root, PROFILE_SELECTORS.follow_button_anchors)
+        if len(buttons) != 1:
+            raise PlatformError("The profile's following control is unavailable.")
+        label = text_of(buttons[0]).strip().lower()
+        if label in NOT_FOLLOWING_LABELS:
+            return None
+        if label != FOLLOWING_LABEL:
+            raise PlatformError("The profile is not in a confirmed following state.")
+        return buttons[0]
+
+    def _unfollow_on_profile(self, following):
+        self.tap(following)
+        self.sleep(0.5)
+        self.tap_control([resource("follow_sheet_unfollow_row")])
+        self.sleep(0.5)
+        for _ in range(3):
+            buttons = nodes(self.snapshot(), PROFILE_SELECTORS.follow_button_anchors)
+            if (
+                len(buttons) == 1
+                and text_of(buttons[0]).strip().lower() in NOT_FOLLOWING_LABELS
+            ):
+                return
+            self.sleep(0.5)
+        self._unconfirmed("unfollow")
 
     def _close_save_sheet(self):
         for attempt in range(3):
