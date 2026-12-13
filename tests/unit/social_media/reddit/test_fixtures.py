@@ -5,6 +5,7 @@ import re
 
 import pytest
 from lxml import etree
+from PIL import Image
 from unit.social_media.reddit.replay import FIXTURES, MANIFEST
 
 from taktik.core.shared.ui.geometry import bounds
@@ -97,12 +98,15 @@ def search_results(name):
     ]
 
 
+COMMUNITY_FEEDS = ("subreddit", "engage-community", "engage-home-community")
+
+
 @pytest.mark.parametrize("name", CAPTURES)
 def test_every_community_author_and_advertiser_is_a_fixture_value(name):
     # A community feed names each post's author where Home names its community.
     origin = (
         r"fixture_author_\w+(, a mod)?"
-        if name.startswith("subreddit")
+        if name.startswith(COMMUNITY_FEEDS)
         else r"fixture_sub_\w+"
     )
     for post in posts(name):
@@ -145,6 +149,14 @@ WITHOUT_POSTS = VISITS | {
     "search-typed.xml",
     "search-empty-all.xml",
     "search-empty.xml",
+    "engage-alerts-sheet.xml",
+    "engage-community-menu.xml",
+    "engage-community-saved-menu.xml",
+    "engage-detail-saved-menu.xml",
+    "engage-home-detail.xml",
+    "engage-home-menu.xml",
+    "engage-leave-dialog.xml",
+    "engage-welcome-sheet.xml",
 }
 
 
@@ -161,3 +173,22 @@ def test_the_status_bar_shows_no_notification_and_no_real_time(name):
     assert icons and all(len(icon) == 0 for icon in icons)
     clocks = root.xpath(f'//node[@resource-id="{SYSTEM_UI}:id/clock"]')
     assert [clock.get("text") for clock in clocks] == ["12:00"]
+
+
+VOTE_CROPS = {"vote-none.png", "vote-up.png", "vote-down.png"}
+
+
+def test_the_manifest_lists_the_vote_control_crops_of_the_capture_phone():
+    assert set(MANIFEST["images"]) == VOTE_CROPS
+    assert {path.name for path in FIXTURES.glob("*.png")} == VOTE_CROPS
+
+
+@pytest.mark.parametrize("name", sorted(VOTE_CROPS))
+def test_each_vote_crop_matches_its_hash_and_its_crop_of_a_capture_screenshot(name):
+    evidence = MANIFEST["images"][name]
+    data = (FIXTURES / name).read_bytes()
+    left, top, right, bottom = evidence["crop"]
+    assert hashlib.sha256(data).hexdigest() == evidence["sha256"]
+    assert re.fullmatch(r"[0-9a-f]{64}", evidence["source_sha256"])
+    assert evidence["source"].startswith("tests/smoke/reddit-plan/5-engagement/")
+    assert Image.open(FIXTURES / name).size == (right - left, bottom - top)

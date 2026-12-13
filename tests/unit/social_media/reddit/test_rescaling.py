@@ -79,7 +79,9 @@ def test_the_screen_edges_and_the_system_bars_stay_on_the_screen_edges(name, siz
     width, height = size
     rescaled = nodes(rescale(xml(name), CAPTURED_SIZE, size))
     rects = [bounds(node) for node in rescaled]
-    assert (0, 0, width, height) in rects
+    # A dialog's capture holds no full-screen window, but the system bars still span the screen.
+    assert (min(r[0] for r in rects), min(r[1] for r in rects)) == (0, 0)
+    assert (max(r[2] for r in rects), max(r[3] for r in rects)) == (width, height)
     assert all(0 <= l <= r <= width and 0 <= t <= b <= height for l, t, r, b in rects)
     status_bar = [
         bounds(n)
