@@ -966,69 +966,107 @@ No review of the acceptance list and the tests was recorded before the implement
 - A community's own feed shows its membership as a button described `Join r/<community>` or `Leave r/<community>`, in its header and, once the header scrolled under the toolbar, in the toolbar.
 - Joining shows a welcome sheet; leaving asks `Leave r/<community>?` in a dialog whose `Leave` confirms.
 - Opening a joined community may show a sheet that offers its alerts; Back dismisses it.
+- A post menu opened again at once after Save may still offer Save while a `Post saved` toast shows; opened again seconds later it offers Unsave.
 - In a post detail, the community's icon left of the author line opens the community's own feed.
 
 ### Registry and actions
 
-- [ ] `test written` Reddit's actions are those of every platform, `downvote`, `inspect_thread` and `inspect_profile`.
-- [ ] `test written` `like` sets the vote up and `downvote` sets it down; `save`, `follow`, `unfollow` and `not_interested` call their setters; `skip` and `watch` still send no input.
-- [ ] `test written` An action on an observation of another post is refused before any input.
-- [ ] `test written` `available_actions` leaves out what the post refuses for certain: votes, `inspect` and `not_interested` on a search result, `not_interested` in a community, and `follow` and `unfollow` on a post of a user profile.
-- [ ] `test written` A feed post's observation carries `vote` (`up`, `down`, `none` or `unknown`), and a community feed's carries `joined`.
+- [x] `passing` Reddit's actions are those of every platform, `downvote`, `inspect_thread` and `inspect_profile`.
+- [x] `passing` `like` sets the vote up and `downvote` sets it down; `save`, `follow`, `unfollow` and `not_interested` call their setters; `skip` and `watch` still send no input.
+- [x] `passing` An action on an observation of another post is refused before any input.
+- [x] `passing` `available_actions` leaves out what the post refuses for certain: votes, `inspect` and `not_interested` on a search result, `not_interested` in a community, and `follow` and `unfollow` on a post of a user profile.
+- [x] `passing` A feed post's observation carries `vote` (`up`, `down`, `none` or `unknown`), and a community feed's carries `joined`.
 
 ### Votes (`set_vote`, `like`, `downvote`)
 
-- [ ] `test written` A vote whose control the bottom bar covers is scrolled into view first.
-- [ ] `test written` Each of the six transitions between `up`, `down` and `none` taps the one arrow it needs, once, and is verified on the next screenshots.
-- [ ] `test written` A vote that already matches sends no input.
-- [ ] `test written` A screenshot that shows the vote late is reread within the bounded polls.
-- [ ] `test written` A vote that the rereads never show is `uncertain`, is not repeated, and browsing needs `recover()`.
-- [ ] `test written` A search result, and a feed post whose vote control does not show, are unsupported before any input.
-- [ ] `test written` An unreadable vote is unsupported before any input.
+- [x] `passing` A vote whose control the bottom bar covers is scrolled into view first.
+- [x] `validated on device` Each of the six transitions between `up`, `down` and `none` taps the one arrow it needs, once, and is verified on the next screenshots.
+  Run 04, on 2026-12-13, commit c117144f, step `vote` (`000-vote-1-up.png` to `005-vote-6-none.png`, `step-03-vote.png`): `none`, `up`, `down`, `none`, `down`, `up`, `none` on the community's pinned post, its score 275, 276, 274 and 275 again.
+- [x] `validated on device` A vote that already matches sends no input.
+  Run 04, step `vote`: the no-op on `none` after the six transitions.
+- [x] `passing` A screenshot that shows the vote late is reread within the bounded polls.
+- [x] `passing` A vote that the rereads never show is `uncertain`, is not repeated, and browsing needs `recover()`.
+- [x] `passing` A search result, and a feed post whose vote control does not show, are unsupported before any input.
+- [x] `passing` An unreadable vote is unsupported before any input.
 
 ### Saves (`set_saved`, `save`)
 
-- [ ] `test written` Save and unsave go through the Post menu of the post's detail, which must name the post, on Home, in a community and on a search result.
-- [ ] `test written` The menu is opened again to verify the new state, then browsing comes back to the post.
-- [ ] `test written` A matching state sends only the visit and comes back.
-- [ ] `test written` A menu that does not show the new state is `uncertain`.
+- [x] `validated on device` In a feed, save and unsave go through the menu a long press on the post's title opens, and the post stays selected.
+  Run 04, step `save` (`006-save-saved.png` to `008-save-unsaved.png`, `step-04-save.png`): unsaved, saved, saved again as a no-op, unsaved.
+- [x] `validated on device` On a search result, they go through the Post menu of the result's detail, which must name the post, and browsing comes back to the result.
+  Run 04, steps `search` and `search-save` (`step-06-search.png`, `011-search-save-saved.png` to `013-search-save-unsaved.png`, `step-07-search-save.png`): the first text result of `cat advice`, unsaved, saved, saved again as a no-op, unsaved.
+- [x] `validated on device` The menu is opened again to verify the new state; a reopened menu that still shows the old state is closed and opened again, up to three times.
+  Run 04 verified each save in a reopened menu; run 02 showed the stale menu that made the reopening necessary.
+- [x] `passing` A matching state only opens and closes the menu, or only visits on a search result.
+- [x] `passing` A menu that never shows the new state is `uncertain`, and a menu with neither Save nor Unsave is unsupported and closed.
 
 ### Joining and leaving (`follow`, `unfollow`)
 
-- [ ] `test written` In a community's own feed, its Join control joins and its Leave control leaves after the dialog is confirmed, with the toolbar's control once the header scrolled away; the post stays selected.
-- [ ] `test written` The welcome sheet after a join gets one Back.
-- [ ] `test written` On Home and on a search result, the community's icon in the post's detail opens its feed, which must name the post's community; browsing comes back through the detail.
-- [ ] `test written` A matching membership sends no input in a community's own feed, and only the visit elsewhere.
-- [ ] `test written` A membership the rereads never show is `uncertain`.
-- [ ] `test written` A post of a user profile is unsupported before any input.
-- [ ] `test written` Starting a community whose alerts sheet shows gives the sheet one Back.
+- [x] `validated on device` In a community's own feed, its Join control joins and its Leave control leaves after the dialog is confirmed, with the toolbar's control once the header scrolled away; the post stays selected.
+  Run 04, step `join` (`009-join-joined.png`, `010-join-left.png`, `step-05-join.png`): not joined, joined, joined again as a no-op, left; the header's control, as the pinned post kept the header on screen.
+- [x] `validated on device` The welcome sheet after a join gets one Back.
+  Run 04, step `join`.
+- [x] `passing` On Home and on a search result, the community's icon in the post's detail opens its feed, which must name the post's community; browsing comes back through the detail.
+- [x] `passing` A matching membership sends no input in a community's own feed, and only the visit elsewhere.
+- [x] `passing` A membership the rereads never show is `uncertain`.
+- [x] `passing` A post of a user profile is unsupported before any input.
+- [x] `passing` Starting a community whose alerts sheet shows gives the sheet one Back.
 
 ### Not interested (`not_interested`, `undo_feedback`)
 
-- [ ] `test written` On Home, `Show fewer posts like this` in the menu a long press on the title opens hides the post; the hidden post's receipt replaces it, and the next post is selected as a new occurrence.
-- [ ] `test written` `undo_feedback` taps the receipt's Undo and selects the restored post as a new occurrence.
-- [ ] `test written` Outside Home, and on a menu that offers no `Show fewer posts like this`, `not_interested` is unsupported; the menu gets one Back.
-- [ ] `test written` `undo_feedback` without a hidden post, or with its receipt off screen, is unsupported before any input.
-- [ ] `test written` A post that does not disappear is `uncertain`.
+- [x] `validated on device` On Home, `Show fewer posts like this` in the menu a long press on the title opens hides the post; the hidden post's receipt replaces it, and the next post is selected as a new occurrence.
+  Run 04, steps `home` and `not-interested` (`step-08-home.png`, `014-not-interested-hidden.png`): the first Home post, an image post, hidden, and the next post selected.
+- [x] `validated on device` `undo_feedback` taps the receipt's Undo and selects the restored post as a new occurrence.
+  Run 04, step `not-interested` (`015-not-interested-restored.png`, `step-09-not-interested.png`): the hidden post back in place and selected.
+- [x] `passing` Outside Home, and on a menu that offers no `Show fewer posts like this`, `not_interested` is unsupported; the menu gets one Back.
+- [x] `passing` `undo_feedback` without a hidden post, or with its receipt off screen, is unsupported before any input.
+- [x] `passing` A post that does not disappear is `uncertain`.
 
 ### Run driver
 
 `scripts/eval/reddit_validation.py` gains the workflow `engagement`.
 
-- [ ] `test written` The run starts on a community and runs restoring round trips: upvote, downvote and clear, save and unsave, join and leave, each with a no-op check; then on a search result save and unsave; then on Home not interested and undo.
-- [ ] `test written` Each round trip logs the state before, after the change and after the restoration, and fails the run when the restored state differs from the first.
-- [ ] `test written` Each round trip starts from the state it found and ends in it, so the account keeps what it had: a vote, a save and a membership the account already had are changed and then restored too.
-- [ ] `test written` The log names no account, community, author or post text.
+- [x] `passing` The run starts on a community and runs restoring round trips: upvote, downvote and clear, save and unsave, join and leave, each with a no-op check; then on a search result save and unsave; then on Home not interested and undo.
+- [x] `passing` Each round trip logs the state before, after the change and after the restoration, and fails the run when the restored state differs from the first.
+- [x] `validated on device` Each round trip starts from the state it found and ends in it, so the account keeps what it had: a vote, a save and a membership the account already had are changed and then restored too.
+  Run 04: every round trip ended on the state it found, no vote, not saved and not joined.
+- [x] `validated on device` The log names no account, community, author or post text.
+  Run 04: `run.json` names posts by the first 12 hex digits of a hash of their content key.
 
 ### Fixtures and replay
 
-- [ ] `test written` Each new capture is listed in the manifest, matches its hash, names only fixture accounts, authors, communities and advertisers, and shows no notification and no real time.
-- [ ] `test written` The manifest lists three vote control crops of the capture phone, which the replay draws into its screenshots.
-- [ ] `test written` The replay answers long presses, taps on vote arrows and on the Join control, and plays a sequence of captures for a repeated tap.
+- [x] `passing` Each new capture is listed in the manifest, matches its hash, names only fixture accounts, authors, communities and advertisers, and shows no notification and no real time.
+- [x] `passing` The manifest lists three vote control crops of the capture phone, which the replay draws into its screenshots.
+- [x] `passing` The replay answers long presses, taps on vote arrows and on the Join control, and plays a sequence of captures for a repeated tap.
 
 ### Device run
 
-Pending.
+The run is `scripts/eval/reddit_validation.py --workflow engagement --community cats --query "cat advice"`.
+It is one capture session on the Galaxy A06 of milestone 1 (SM-A065F, Android 16), on the pinned build: the keyboard step, start on the community, the vote, save and join round trips on its pinned post, a transition to the search and the save round trip on its first result, a transition to Home, and not interested with its undo on the first post.
+Screenshots, hierarchies and the run log are local, under `tests/smoke/reddit-plan/5-engagement/run-04/`; runs 01 to 03 and probes 22 to 28 are kept next to it.
+The log names each post by the first 12 hex digits of a hash of its content key, and names neither the community nor any author.
+
+- [x] `validated on device` The session closes clean and the locks are released.
+  Run 04: cleanup succeeded, the keyboard was restored, both locks were free afterwards; 341.1 s.
+
+Runs that ran an earlier commit:
+
+- Run 01, commit bf8e0e4c, passed the vote, save and join round trips; with the query `cats`, every result within the advances opened the media viewer, so the search save was refused.
+- Run 02, commit bf8e0e4c, passed the same round trips; on the first `cat advice` result the Post menu reopened at once after Save still offered Save while a `Post saved` toast showed, so the save was `uncertain`; reopened again later the menu offered Unsave, and probe 26 unsaved the post.
+- Run 03, commit 961fef73, verified that save in a menu reopened after the stale one; its no-op visit tapped the result's title band just below the community line, which opened the community instead of the detail, so the step failed with the post saved, and probe 28 unsaved it; the band is now the card's middle fifth (c117144f).
+
+### What the device runs showed
+
+- An upvote turned the up arrow and the score orange, a downvote the down arrow and the score violet, and the score beside the arrows moved by one each way.
+- A tap on the active arrow cleared the vote, and the score went back to its first value.
+- Joining showed the welcome sheet and the `Joined` control with a bell beside it; leaving showed the `Leave r/<community>?` dialog and then a `Left r/<community>` toast.
+- After `Show fewer posts like this`, the receipt offered `Snooze` and `Don't recommend` too, which the run never taps.
+
+### Not covered by this milestone
+
+- Votes on comments, awards, and replies.
+- The toolbar's membership control was not reached on the device: the community's pinned post keeps the header on screen; the replay tests use a capture with the toolbar's control.
+- A rating toast after a vote did not show in the device runs; the replay tests cover a vote shown late.
 
 ## Milestone 6: Release gates
 
