@@ -410,8 +410,8 @@ class Reddit:
     def _with_bars(self, screen, arrived, goal):
         """The screen `arrived` accepts, its bars brought back by flicking the feed if needed, and
         by starting Reddit afresh once the flicks leave them hidden."""
-        moves = iter((*[self._reveal_bars] * REVEALS, self._restart_from_feed))
-        return self._route(screen, arrived, lambda s: next(moves)(s), goal, REVEALS + 1)
+        moves = [*[self._reveal_bars] * REVEALS, self._restart_from_feed]
+        return self._route(screen, arrived, moves, goal)
 
     def _own_profile(self, screen):
         if screen.kind != "profile":
@@ -422,24 +422,24 @@ class Reddit:
 
     def _for_you(self, screen):
         """Return to the For You feed from another tab, the Following feed or one overlay."""
-        return self._route(
-            screen, is_feed, self._toward_for_you, "its Home feed", ROUTE_MOVES
-        )
+        moves = [self._toward_for_you] * ROUTE_MOVES
+        return self._route(screen, is_feed, moves, "its Home feed")
 
-    def _route(self, screen, arrived, move, goal, moves):
-        """The screen `arrived` accepts, reached from `screen` with one Back on an overlay and at
-        most `moves` calls of `move`, which returns whether it found a move to make."""
+    def _route(self, screen, arrived, moves, goal):
+        """The screen `arrived` accepts, reached from `screen` with one Back on an overlay and the
+        `moves` in turn, each of which returns whether it found a move to make."""
         backed = False
+        moves = iter(moves)
         while not arrived(screen):
             if screen.kind in OVERLAYS and not backed:
                 self._back()
                 backed = True
-            elif moves and move(screen):
-                moves -= 1
             else:
-                raise RedditError.unsupported(
-                    f"Reddit shows no way to {goal} from {screen.kind}."
-                )
+                move = next(moves, None)
+                if move is None or not move(screen):
+                    raise RedditError.unsupported(
+                        f"Reddit shows no way to {goal} from {screen.kind}."
+                    )
             screen = self._settled()
         return screen
 
