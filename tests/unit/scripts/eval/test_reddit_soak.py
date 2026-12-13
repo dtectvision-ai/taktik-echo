@@ -4,6 +4,7 @@ it can handle, stops where the account may be left changed, and passes on its ga
 import json
 from collections import Counter
 from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 from unit.scripts.eval.test_reddit_validation import (
@@ -24,6 +25,7 @@ from scripts.eval.reddit_validation import Targets
 from scripts.lab.controller_reservations import LocalConfig
 from taktik.core.shared.browsing import ActionResult, FeedEmpty
 from taktik.core.shared.phone_interaction import Result, Status
+from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
 from taktik.core.social_media.reddit.services.browsing.version import (
     RedditError,
     Refusal,
@@ -102,13 +104,15 @@ def test_the_soak_log_names_no_account_community_author_or_post_text(
 class Scripted:
     """A Reddit browser whose calls answer from a script: each call of a method takes the next
     answer of its list, an exception to raise, a callable to call or a value to return, and the
-    default otherwise."""
+    default otherwise. Only RedditBrowser's own methods answer, called as their signatures allow.
+    """
 
     def __init__(self, script, observations):
         self.script = {name: list(answers) for name, answers in script.items()}
         self.observations = observations
         self.calls = []
         self.browsing_valid = True
+        self.api = create_autospec(RedditBrowser, instance=True)
 
     def answer(self, name, default=None):
         self.calls.append(name)
@@ -125,7 +129,13 @@ class Scripted:
         return self.observations[min(number, len(self.observations) - 1)]
 
     def __getattr__(self, name):
-        return lambda *args, **kwargs: self.answer(name, VISITED.get(name))
+        method = getattr(self.api, name)
+
+        def answered(*args, **kwargs):
+            method(*args, **kwargs)
+            return self.answer(name, VISITED.get(name))
+
+        return answered
 
 
 VISITED = {
@@ -154,7 +164,8 @@ def observed(*actions, vote=None, joined=None, number=0):
     )
 
 
-def scripted_soak(tmp_path, monkeypatch, script, observations, *, posts=2):
+def scripted_soak(tmp_path, monkeypatch, script, observations, **plan):
+    """The soak over the scripted browser, by default two posts of Home in one rotation."""
     browser = Scripted(script, observations)
     monkeypatch.setattr(reddit_soak, "RedditBrowser", lambda phone, workflows: browser)
     replay = Replay()
@@ -165,7 +176,7 @@ def scripted_soak(tmp_path, monkeypatch, script, observations, *, posts=2):
         tmp_path,
         workflow="soak",
         config=config,
-        soak=Soak(seconds=0, posts=posts, feeds=("home",)),
+        soak=Soak(**{"seconds": 0, "posts": 2, "feeds": ("home",)} | plan),
     )
     return record, browser
 
@@ -406,17 +417,14 @@ def test_round_trips_stop_at_their_limit():
 
 def test_rotations_repeat_until_the_soak_lasted_its_duration(tmp_path, monkeypatch):
     ticks = iter(range(0, 10_000, 100))
-    browser = Scripted({}, [observed(number=n) for n in range(20)])
-    monkeypatch.setattr(reddit_soak, "RedditBrowser", lambda phone, workflows: browser)
-    replay = Replay()
-    replay.phone.select_keyboard = lambda: Result(Status.SUCCESS)
-    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
-    record, _ = run(
-        replay,
+    record, _ = scripted_soak(
         tmp_path,
-        workflow="soak",
-        config=config,
-        soak=Soak(seconds=250, posts=1, feeds=("home",), clock=lambda: next(ticks)),
+        monkeypatch,
+        {},
+        [observed(number=n) for n in range(20)],
+        seconds=250,
+        posts=1,
+        clock=lambda: next(ticks),
     )
     soak = record["steps"][-1]
 
