@@ -71,14 +71,17 @@ def visible(rect, screen):
     return intersection(rect, screen.viewport) if rect is not None else None
 
 
+def visible_whole(rect, screen):
+    return rect is not None and visible(rect, screen) == rect
+
+
 def shown_target(app, screen, item, target_of):
-    """The part of `target_of(item)` the viewport shows, once the post is scrolled up where the
-    target is drawn below the viewport; None for a post that draws no such target."""
+    """The part of `target_of(item)` the viewport shows, once the post is scrolled up until the
+    target shows whole, as a target the bottom bar cuts to a sliver is too thin to tap; None for
+    a post that draws no such target."""
     if target_of(item) is None:
         return None
-    screen, item = app._frame(
-        screen, item, lambda s, i: visible(target_of(i), s) is not None
-    )
+    screen, item = app._frame(screen, item, lambda s, i: visible_whole(target_of(i), s))
     return visible(target_of(item), screen)
 
 

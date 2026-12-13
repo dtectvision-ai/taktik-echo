@@ -20,12 +20,17 @@ from unit.social_media.reddit.inspection import (
     thread_replay,
     title_label,
 )
-from unit.social_media.reddit.replay import xml
+from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
 
 from taktik.core.shared.browsing import ActionResult
+from taktik.core.shared.device.ui_dump import parse_bounds
 from taktik.core.shared.phone_interaction import Status
 from taktik.core.social_media.reddit.services.browsing.navigation import LEAVE_MOVES
-from taktik.core.social_media.reddit.services.browsing.version import RedditError
+from taktik.core.social_media.reddit.services.browsing.version import (
+    RedditError,
+    Refusal,
+)
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 
 def formats(frames):
@@ -155,6 +160,40 @@ def test_media_drawn_below_the_viewport_is_scrolled_into_view_before_it_opens():
     assert observation.media_type == "video"
     assert (report["media_type"], len(report["frames"])) == ("video", 2)
     assert report["returned"] == "same_post"
+
+
+def lowered_feed(hierarchy, offset):
+    """`hierarchy` with the content of its feed drawn `offset` pixels lower."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    column = next(
+        n for n in root.iter("node") if n.get("resource-id") == "feed_lazy_column"
+    )
+    for node in (
+        n for child in column.iterchildren("node") for n in child.iter("node")
+    ):
+        left, top, right, bottom = parse_bounds(node.get("bounds"))
+        node.set("bounds", f"[{left},{top + offset}][{right},{bottom + offset}]")
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_a_title_cut_to_a_sliver_is_scrolled_whole_into_view_before_its_tap():
+    # As soak run 04 met on the device: the selected post's title showed 8 pixels above the
+    # bottom bar, too thin a strip for the phone to tap, and it refused the tap.
+    replay = media_replay()
+    replay.variants["home-album"] = lowered_feed(without_first_post("home-album"), 19)
+    replay.transitions["home-video", title_label("home-video")] = "viewer-video"
+    shown = read_screen(replay.variants["home-album"], CAPTURED_SIZE)
+    title = shown.posts_within()[0].title_bounds
+    assert title[1] + 8 == shown.viewport[3]
+    _replay, reddit = on_home(replay)
+    observation = reddit.observe()
+
+    with pytest.raises(Refusal, match="media viewer"):
+        reddit.read_more(observation)
+
+    assert len(replay.gestures) == 1
+    assert replay.taps[-2:] == [title_label("home-video"), "Back"]
+    assert reddit.browsing_valid
 
 
 def test_a_post_without_media_is_unsupported_before_any_input():

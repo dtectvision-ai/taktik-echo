@@ -18,6 +18,7 @@ from taktik.core.social_media.reddit.services.browsing.inspection import (
     open_detail,
     shown_target,
     visible,
+    visible_whole,
     visit,
 )
 from taktik.core.social_media.reddit.services.browsing.version import (
@@ -98,10 +99,6 @@ def on_screen(app, key):
         return None
     item = next((i for i in screen.posts_within() if i.key == key), None)
     return (screen, item) if item is not None else None
-
-
-def visible_whole(rect, screen):
-    return rect is not None and visible(rect, screen) == rect
 
 
 # Votes
@@ -391,7 +388,8 @@ def not_interested(app):
 
 
 def title_shown(screen, item):
-    return visible(item.title_bounds, screen) is not None
+    """Framed as the post menu's long press frames it, so that the place of the post holds."""
+    return visible_whole(item.title_bounds, screen)
 
 
 def hidden(app, place, community):
