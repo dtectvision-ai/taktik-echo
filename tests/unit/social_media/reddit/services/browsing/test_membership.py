@@ -203,7 +203,7 @@ def test_on_home_a_matching_membership_only_visits_the_community():
     assert replay.taps[taps:] == [HOME_TITLE, COMMUNITY_ICON, "Back", "Back"]
 
 
-def test_on_home_a_community_page_of_another_community_is_left_and_refused():
+def test_on_home_a_community_page_of_another_community_fails_without_joining():
     replay, reddit = on_home()
     replay.variants["engage-home-community"] = xml("engage-home-community").replace(
         COMMUNITY, "fixture_sub_41"
@@ -214,6 +214,7 @@ def test_on_home_a_community_page_of_another_community_is_left_and_refused():
         reddit.follow(observation)
 
     assert JOIN not in replay.taps
+    assert not reddit.browsing_valid
 
 
 @pytest.mark.parametrize("action", ["follow", "unfollow"])
