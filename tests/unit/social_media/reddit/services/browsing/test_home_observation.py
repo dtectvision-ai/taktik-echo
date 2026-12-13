@@ -13,6 +13,7 @@ import pytest
 from unit.social_media.reddit.home import SIZES, started
 from unit.social_media.reddit.replay import xml
 
+from taktik.core.shared.browsing import PLATFORM_ACTIONS
 from taktik.core.shared.ui.post_time import UTC, post_time_utc
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
@@ -77,7 +78,7 @@ def test_the_observation_maps_the_selected_post(screen):
         observation.post_context["translation_available"]
         == expected.translation_available
     )
-    assert observation.post_context["available_actions"] == ["skip", "watch"]
+    assert observation.post_context["available_actions"] == PLATFORM_ACTIONS["reddit"]
 
 
 def test_title_and_body_are_not_repeated_in_the_post_context():

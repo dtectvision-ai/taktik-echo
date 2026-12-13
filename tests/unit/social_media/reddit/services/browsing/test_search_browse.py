@@ -14,7 +14,7 @@ from unit.social_media.reddit.search import (
     started,
 )
 
-from taktik.core.shared.browsing import FeedEmpty
+from taktik.core.shared.browsing import PLATFORM_ACTIONS, FeedEmpty
 from taktik.core.social_media.reddit.services.browsing.navigation import frame_travel
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 from taktik.core.social_media.reddit.ui.screen import read_screen
@@ -60,7 +60,7 @@ def test_a_search_result_maps_its_title_community_age_and_counts():
     assert observation.post_context == {
         "score_label": "43,673 upvotes",
         "comment_count": 196,
-        "available_actions": ["skip", "watch"],
+        "available_actions": PLATFORM_ACTIONS["reddit"],
         "search_query": QUERY,
         "search_tab": "posts",
     }
@@ -83,7 +83,7 @@ def test_a_community_post_maps_its_author_flair_body_and_counts():
         "repost_count": 0,
         "translation_available": False,
         "flair": "Fukegugibi",
-        "available_actions": ["skip", "watch"],
+        "available_actions": PLATFORM_ACTIONS["reddit"],
     }
 
 

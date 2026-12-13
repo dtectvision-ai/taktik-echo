@@ -31,6 +31,19 @@ class ResultCard:
     def description_top(self):
         return self.bounds[1]
 
+    @property
+    def title_bounds(self):
+        """The band where the card draws its title: left of its thumbnail, between its community
+        line and its counts. A tap there opens the post detail of most results."""
+        left, top, right, bottom = self.bounds
+        third = (bottom - top) // 3
+        return left, top + third, (left + right) // 2, bottom - third
+
+    @property
+    def media_bounds(self):
+        """A card opens its media only through its detail or its whole card."""
+        return None
+
     def starts_within(self, top, bottom):
         return self.post is not None and top < self.bounds[1] < bottom
 
