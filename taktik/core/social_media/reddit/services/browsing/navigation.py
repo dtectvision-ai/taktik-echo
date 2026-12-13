@@ -40,7 +40,9 @@ ROUTE_MOVES = 3
 LEAVE_MOVES = 5
 # Hidden bars come back on a downward flick. On the Galaxy A06 a controlled downward scroll right
 # after Reddit resumed left them hidden in most tries, and a flick brought them back in each try;
-# the spare flicks cover a flick that lands while the feed still settles.
+# the spare flicks cover a flick that lands while the feed still settles. In soak run 04 three
+# flicks after a resume scrolled the feed and left the bars hidden, so Reddit is then started
+# afresh, which opens Home at its top with its bars.
 REVEALS = 3
 # Shares of the scroll region's height; the phone refuses a scroll above 0.8 of its region.
 DEFAULT_TRAVEL = 0.6
@@ -406,8 +408,10 @@ class Reddit:
         return self._with_bars(screen, offers_profile, "its profile")
 
     def _with_bars(self, screen, arrived, goal):
-        """The screen `arrived` accepts, its bars brought back by flicking the feed if needed."""
-        return self._route(screen, arrived, self._reveal_bars, goal, REVEALS)
+        """The screen `arrived` accepts, its bars brought back by flicking the feed if needed, and
+        by starting Reddit afresh once the flicks leave them hidden."""
+        moves = iter((*[self._reveal_bars] * REVEALS, self._restart_from_feed))
+        return self._route(screen, arrived, lambda s: next(moves)(s), goal, REVEALS + 1)
 
     def _own_profile(self, screen):
         if screen.kind != "profile":
@@ -517,6 +521,17 @@ class Reddit:
         region = self._scroll_region(screen)
         travel = fitted(screen.size[1] * REVEAL_TRAVEL, region)
         self._gesture("flick", region, "down", travel)
+        return True
+
+    def _restart_from_feed(self, screen):
+        """Stop Reddit and launch it again, and tell whether it could: only the feed hides its
+        bars."""
+        if screen.kind != "feed":
+            return False
+        self.guard.check()
+        self.phone.command("stop", APP["package"]).require()
+        self.phone.wait(APP["stop_wait"], purpose="readiness")
+        self._in_front()
         return True
 
     def _scroll_region(self, screen):

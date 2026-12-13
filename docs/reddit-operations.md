@@ -42,7 +42,7 @@ Any other workflow is refused with "Reddit supports Home, Search and Subreddit."
 Use case flow, for one Home session:
 
 1. `start(account, "home")` checks the build, brings Reddit to the front through its catalog entry when it is not, and leaves a community menu, a full-screen post or another tab with one Back or the bottom navigation.
-   Bars hidden by an earlier scroll are brought back with a downward flick, up to three times.
+   Bars hidden by an earlier scroll are brought back with a downward flick, up to three times; when they stay hidden, Reddit is stopped and launched again, which opens Home at its top with its bars.
 2. It taps You, reads `u/<name>` on the own profile, and refuses another account there with no further input.
    The account is a username, accepted with or without `u/` and in any case.
 3. It taps Home, leaves the Following tab for For You, and selects the first post that starts on screen, scrolled up into view when the screen cuts it before its body or media.

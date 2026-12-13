@@ -37,7 +37,8 @@ up. `keyboard_selections` counts the
 selections of Taktik Keyboard; `route_keyboard` routes the keyboard helpers to the replays.
 
 Reddit starts in front. A stop or the Home key puts the launcher in front, and a launch brings
-Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture.
+Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture; a stop
+first moves `screen` to `restarted` where a test names the capture Reddit starts afresh on.
 No launcher capture exists, so the launcher reads as one bare node and a blank screenshot.
 """
 
@@ -104,6 +105,7 @@ class Replay:
         self.transitions = {}
         self.returns = {}
         self.running = True
+        self.restarted = None
         self.loading_seconds = 0
         self.launched_at = None
         self.launches = []
@@ -206,6 +208,7 @@ class Replay:
         self.stops.append(package)
         if package == self.package:
             self.running = False
+            self.screen = self.restarted or self.screen
 
     def screenshot(self):
         image = Image.new("RGB", self.size)
