@@ -1,7 +1,8 @@
 """The real Phone over a simulated Android transport that shows captured screens.
 
 A browser test names the captures it needs and switches `screen` to play what the phone shows next,
-or lists in `after_tap` the screen a tap leads to. Every read and input is recorded, so a test can
+or lists in `after_tap`, `after_back` and `after_url` the screen a tap, a Back press or a VIEW intent
+leads to. Every read and input is recorded, so a test can
 assert that a refused action touched nothing. `selector_platforms` are the platforms whose selector
 catalogues the phone's connection would have matched, which Instagram and TikTok require.
 """
@@ -24,6 +25,8 @@ class CapturedScreenPhone:
         self.size = size
         self.package = package
         self.after_tap = {}
+        self.after_back = {}
+        self.after_url = {}
         self.reads = 0
         self.inputs = []
         self.now = 0
@@ -48,8 +51,12 @@ class CapturedScreenPhone:
         return Image.new("RGB", self.size)
 
     def shell(self, args, **kwargs):
-        output = focused_dump(self.package) if args == FOCUS_QUERY else ""
-        return SimpleNamespace(output=output, exit_code=0)
+        if args == FOCUS_QUERY:
+            return SimpleNamespace(output=focused_dump(self.package), exit_code=0)
+        if args[:2] == ["am", "start"]:
+            self.inputs.append(("url", args[-2]))
+            self.screen = self.after_url.get(self.screen, self.screen)
+        return SimpleNamespace(output="", exit_code=0)
 
     def click(self, x, y):
         self.inputs.append(("tap", x, y))
@@ -60,6 +67,8 @@ class CapturedScreenPhone:
 
     def press(self, key):
         self.inputs.append(("press", key))
+        if key == "back":
+            self.screen = self.after_back.get(self.screen, self.screen)
 
     def swipe_points(self, points, duration):
         self.inputs.append(("swipe", points))
