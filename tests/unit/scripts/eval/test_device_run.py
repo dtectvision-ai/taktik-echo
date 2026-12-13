@@ -60,6 +60,30 @@ def test_any_other_failure_is_logged_by_name_without_detail(tmp_path):
     assert entry["error"] == "RuntimeError: The app refused." and "not" not in entry
 
 
+def test_a_note_taken_during_a_step_is_kept_when_the_step_raises(tmp_path):
+    def noted_then_failed():
+        run.note(operation="vote")
+        raise RuntimeError("The vote was not shown.")
+
+    run = device_run(tmp_path)
+    with pytest.raises(RuntimeError):
+        run.step("post", noted_then_failed)
+    (entry,) = run.steps
+    assert entry["operation"] == "vote" and entry["status"] == "failed"
+
+
+def test_a_note_and_the_returned_detail_are_both_kept(tmp_path):
+    run = device_run(tmp_path)
+    run.step("post", lambda: run.note(operation="watch") or {"outcome": "verified"})
+    (entry,) = run.steps
+    assert (entry["operation"], entry["outcome"]) == ("watch", "verified")
+
+
+def test_a_note_outside_a_step_is_refused(tmp_path):
+    with pytest.raises(RuntimeError):
+        device_run(tmp_path).note(operation="watch")
+
+
 def test_a_screenshot_the_ended_session_cannot_take_never_hides_the_step(tmp_path):
     run = device_run(tmp_path, phone=Expired())
     run.step("stop", lambda: {"foreground": "launcher"})

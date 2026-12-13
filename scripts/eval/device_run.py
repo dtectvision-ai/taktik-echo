@@ -38,11 +38,13 @@ class DeviceRun:
         self.output = Path(output)
         self.steps = steps
         self._began = time.monotonic()
+        self._current = None
 
     def step(self, name, operation):
         """Run one step; its operation returns the detail the log keeps."""
         entry = {"step": name, "elapsed": round(time.monotonic() - self._began, 1)}
         self.steps.append(entry)
+        self._current = entry
         try:
             entry.update(operation() or {}, status="passed")
         except BaseException as error:
@@ -53,7 +55,14 @@ class DeviceRun:
             )
             raise
         finally:
+            self._current = None
             entry["screenshot"] = self._screenshot(len(self.steps), name)
+
+    def note(self, **detail):
+        """Log detail of the running step now, so that it is kept even when the step raises."""
+        if self._current is None:
+            raise RuntimeError("A note belongs to a running step.")
+        self._current.update(detail)
 
     def _screenshot(self, number, name):
         filename = f"step-{number:02}-{name}.png"
