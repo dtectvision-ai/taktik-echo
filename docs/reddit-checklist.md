@@ -1114,26 +1114,37 @@ No review of the acceptance list and the tests was recorded before the implement
 
 ### Coverage evaluator
 
-- [x] `passing` A soak passes on its gates alone: its duration, no unhandled stop, a clean cleanup, the phone's keyboard back, the locks released and no pending mutation.
-- [x] `passing` The duration is one hour by default, and a shorter one can be asked for.
-- [x] `passing` A round trip whose step did not end leaves a pending mutation; a refused one changed nothing.
-- [x] `passing` The coverage counts the rotations, the posts of each feed, their media and caption types, the skipped items, the outcome of each operation, the recoveries after a failure and the planned ones, the visits that landed elsewhere and the ambiguous titles, and gates nothing.
-- [x] `passing` `not_reached` names each feed, media type and operation that no post showed or verified.
+- [x] `validated on device` A soak passes on its gates alone: its duration, no unhandled stop, a clean cleanup, the phone's keyboard back, the locks released and no pending mutation.
+  Run 06: every gate held and the soak passed (`soak.gates` and `soak.passed` in `run.json`).
+- [x] `validated on device` The duration is one hour by default, and a shorter one can be asked for.
+  Run 06 asked for none and was held to 3600 seconds; probe 02 asked for 0 and passed after one rotation (`soak.minimum_seconds` in each `run.json`).
+- [x] `validated on device` A round trip whose step did not end leaves a pending mutation; a refused one changed nothing.
+  Run 01, step `r01-home-3`: the hide that raised failed the `no_pending_mutation` gate; run 06 refused one save and kept that gate.
+- [x] `validated on device` The coverage counts the rotations, the posts of each feed, their media and caption types, the skipped items, the outcome of each operation, the recoveries after a failure and the planned ones, the visits that landed elsewhere and the ambiguous titles, and gates nothing.
+  Run 06: `soak.coverage` in `run.json` holds each count, listed under Device run below.
+- [x] `validated on device` `not_reached` names each feed, media type and operation that no post showed or verified.
+  Run 06 met no link post, and `not_reached` names `media:link` only.
 - [x] `passing` The evaluator reads a run log again from the command line and exits on its verdict.
 
 ### Mixed soak accounting
 
-- [x] `passing` A rotation opens the community, the search and Home, browses a few posts in each with one operation per post, leaves Reddit with the Home key and recovers; rotations repeat until the soak lasted its duration.
-- [x] `passing` Each post takes the operation it offers that ran least so far, and each round trip runs at most 3 times.
-- [x] `passing` A refusal is logged and the soak goes on; a refused round trip changed nothing.
-- [x] `passing` A failure that ends browsing gets one recovery, logged by the error's type and status only, and the soak goes on; a recovery that fails stops it.
-  Each recovery of a post, an off-feed landing's included, is listed in its `recovered_from` and counted among the recoveries after a failure.
+- [x] `validated on device` A rotation opens the community, the search and Home, browses a few posts in each with one operation per post, leaves Reddit with the Home key and recovers; rotations repeat until the soak lasted its duration.
+  Run 06: 9 rotations of 6 posts in each feed, each ending with `leave` and `recover` steps, until 3916.2 seconds (the `soak` step).
+- [x] `validated on device` Each post takes the operation it offers that ran least so far, and each round trip runs at most 3 times.
+  Run 06: each round trip ran 3 times and each visit 25 times, refusals included (`soak.coverage.operations`).
+- [x] `validated on device` A refusal is logged and the soak goes on; a refused round trip changed nothing.
+  Run 06 logged 28 refusals as `refused` outcomes and went on; its refused save left no pending mutation.
+- [x] `validated on device` A failure that ends browsing gets one recovery, logged by the error's type and status only, and the soak goes on; a recovery that fails stops it.
+  Run 04: steps `r01-subreddit-6`, `r02-subreddit-6` and `r02-search-1` recovered and logged `RedditError: failed` or `InteractionError: failed`, then the failed recovery `r02-recover` stopped the soak.
+- [x] `passing` Each recovery of a post, an off-feed landing's included, is listed in its `recovered_from` and counted among the recoveries after a failure.
 - [x] `passing` A visit that lands on another post is not advanced past, and one that lands off the feed is recovered.
 - [x] `passing` A search that found no posts ends the browsing of that feed; a feed that runs out after showing posts fails its next advance, which is recovered like any failure.
 - [x] `passing` An uncertain change, or a refusal after a round trip's change, stops the soak with a pending mutation; the vote and join round trips of the engagement run now fail on such a refusal too, as the save and hide round trips did.
-- [x] `passing` A post's operation is noted before it runs, so the log names a round trip that raised.
+- [x] `validated on device` A post's operation is noted before it runs, so the log names a round trip that raised.
+  Run 01, step `r01-home-3`: the failed step names its operation, `not_interested`.
 - [x] `passing` Every failure keeps the screen and the hierarchy it left in the run folder, as `failure-<n>-<step>.png` and `.xml`, before the soak recovers from it or the run ends; a session that can no longer read logs the capture as unavailable.
-- [x] `passing` The soak's log names no account, community, author, query or post text.
+- [x] `validated on device` The soak's log names no account, community, author, query or post text.
+  Run 06: `run.json` and `result.json` hold neither the account nor the community nor the query, and posts appear as hashed keys only.
 - [x] `passing` The capture record hashes the soak, its shared steps and the evaluator with the driver.
 
 ### Found by the soak, fixed in this milestone
