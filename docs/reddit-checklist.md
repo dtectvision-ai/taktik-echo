@@ -1176,4 +1176,10 @@ Each run is listed, failed ones included, with what it showed; every failure was
 - `run-05`, commit `4d965dc6e`: the profile without a username and the age-gated profile were refused as planned, then the run failed at 1060 seconds on `r02-search-5` when the phone left adb; the host's lid was closed at 18:11 and the host suspended at 18:17, so the cleanup and the keyboard restore could not reach the phone and its failure capture is unavailable.
   The phone kept its uptime; once it was back, no controller had reserved it, the account lock was free, it showed the launcher, and the Samsung keyboard was selected again by hand; no change was pending, since the failed step was a visit.
 
-Still open: a soak that lasts its hour with every gate held, on a host that stays awake, and the user's look at a sample of its screenshots.
+- `run-06`, commit `17120665f`: passed in 3923.2 seconds with every gate held: 9 rotations, 54 posts in each feed, no unhandled stop, a clean cleanup, the keyboard back, the locks released and no pending mutation.
+  Every operation was verified at least once: the vote, save, membership and Show fewer posts like this round trips 3, 2, 3 and 3 times, and `read_more` 23, `inspect_thread` 24, `inspect_profile` 5, `inspect` 25, `copy_link` 21 and `watch` 25 times.
+  It refused `inspect_profile` on 13 video posts of the community and Home, whose title opens the media viewer, and 15 operations on search results (`inspect_profile` 7, `copy_link` 4, `read_more` 2, `inspect_thread` 1, save 1), where a result's detail visit can open the media viewer; the log keeps no refusal message, so those 15 are not broken down by reason.
+  No failure needed a recovery, and the 9 planned recoveries after the Home key all held.
+  It met 17 promoted posts and 9 community modules, skipped, and video, album, image and text posts; `not_reached` names only the `link` media type.
+
+Still open: the user's look at a sample of the screenshots of `run-06`.
