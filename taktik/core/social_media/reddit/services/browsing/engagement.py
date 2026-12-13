@@ -400,8 +400,18 @@ def hidden(app, place, community):
     screen = app._snapshot()
     if not app.feed.shows(screen) or place >= len(screen.items):
         return None
-    receipt = screen.items[place].receipt
-    return screen if receipt is not None and names(receipt, community) else None
+    item = screen.items[place]
+    return screen if receipt_of(item, community, screen.feed_viewport[3]) else None
+
+
+def receipt_of(item, community, bottom):
+    """Whether the item is the receipt of a post of `community`. A receipt that runs past the
+    bottom of the feed names no community: the row that names it is not drawn yet."""
+    if item.receipt is None:
+        return False
+    if item.receipt.community is None:
+        return item.bounds[3] > bottom
+    return names(item.receipt, community)
 
 
 def names(receipt, community):

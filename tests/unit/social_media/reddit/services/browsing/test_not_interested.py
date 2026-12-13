@@ -1,7 +1,10 @@
 """`not_interested` hides a Home post through `Show fewer posts like this`, and `undo_feedback`
 brings it back through the Undo control of the receipt left in its place."""
 
+import re
+
 import pytest
+from lxml import etree
 from unit.social_media.reddit.engagement import (
     SHOW_FEWER,
     UNDO,
@@ -20,6 +23,7 @@ from taktik.core.social_media.reddit.services.browsing.version import RedditErro
 from taktik.core.social_media.reddit.ui.screen import read_screen
 
 TITLE = ("long press", title_label("engage-home"))
+COMMUNITY_ROW = re.compile("Don't recommend r/")
 
 
 def inputs(replay):
@@ -103,6 +107,55 @@ def test_after_a_hide_the_post_below_the_receipt_is_selected_not_one_above_it():
     successor = reddit.observe()
     assert successor.source_key == selected("feed-before-communities").key
     assert successor.source_key not in (above.key, chosen.key)
+
+
+def without_community_row(hierarchy):
+    """`hierarchy` without the receipt's row that names the community, which Android leaves out
+    of the hierarchy while the row is below the screen."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    for node in [
+        n for n in root.iter("node") if COMMUNITY_ROW.match(n.get("content-desc", ""))
+    ]:
+        node.getparent().remove(node)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_a_receipt_cut_by_the_bottom_of_the_feed_counts_without_its_community():
+    # As soak run 01 met on the device: the post sat low on the screen, so its receipt ran past
+    # the bottom of the feed and the row naming the community was not drawn.
+    replay, reddit = started()
+    replay.screen = "feed-after-promoted"
+    reddit.advance()
+    screen = read_screen(xml("feed-body"), CAPTURED_SIZE)
+    _, chosen, *_ = screen.posts_within()
+    place = screen.items.index(chosen)
+    assert chosen.bounds[3] > screen.feed_viewport[3]
+    replay.long_presses["feed-body", label_at("feed-body", chosen.title_bounds)] = [
+        "engage-home-menu"
+    ]
+    replay.transitions["engage-home-menu", SHOW_FEWER] = "feed-body-hidden"
+    replay.variants["feed-body-hidden"] = without_community_row(
+        receipt_in_place_of(xml("feed-body"), place, chosen.post.community)
+    )
+    replay.after_swipe["feed-body-hidden"] = "feed-before-communities"
+
+    assert reddit.act("not_interested", reddit.observe()) == ActionResult(advanced=True)
+
+    assert replay.taps.count(SHOW_FEWER) == 1
+    assert reddit.observe().source_key == selected("feed-before-communities").key
+
+
+def test_a_receipt_on_screen_that_names_no_community_is_uncertain():
+    replay, reddit = on_home()
+    replay.variants["engage-home-hidden"] = without_community_row(
+        xml("engage-home-hidden")
+    )
+
+    with pytest.raises(RedditError) as uncertain:
+        reddit.not_interested(reddit.observe())
+
+    assert uncertain.value.result.status == Status.UNCERTAIN
+    assert replay.taps.count(SHOW_FEWER) == 1
 
 
 @pytest.mark.parametrize("session", [in_community, in_results])
