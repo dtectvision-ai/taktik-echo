@@ -53,6 +53,20 @@ def test_a_search_result_shows_no_vote_control():
     assert all(card.vote_bounds is None for card in screen("search-text").items)
 
 
+def test_a_search_result_is_opened_from_the_middle_fifth_of_its_card():
+    """On device a tap in the card's middle third opened the community of a one-line title."""
+    card = next(item for item in screen("search-text").items if item.post)
+    left, top, right, bottom = card.bounds
+    fifth = (bottom - top) // 5
+
+    assert card.title_bounds == (
+        left,
+        top + 2 * fifth,
+        (left + right) // 2,
+        bottom - 2 * fifth,
+    )
+
+
 def test_each_arrow_fills_a_square_as_tall_as_the_control_at_its_end():
     assert arrows((30, 1218, 231, 1278)) == (
         (30, 1218, 90, 1278),
