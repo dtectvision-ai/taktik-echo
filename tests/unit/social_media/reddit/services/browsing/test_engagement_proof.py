@@ -1,5 +1,6 @@
-"""Proof flows of milestone 5: a vote set and cleared, a save and its undoing, a community joined
-and left, and a Home post hidden and restored, each a round trip that ends where it started."""
+"""Proof flows of milestone 5: an upvote and a downvote each set and cleared, a save and its
+undoing, a community joined and left, and a Home post hidden and restored, each a round trip that
+ends where it started."""
 
 from unit.social_media.reddit.engagement import (
     description,
@@ -65,7 +66,9 @@ def spy_components(flow, replay, reddit, *, reads=False):
     )
 
 
-def test_an_upvote_is_verified_on_the_screenshot_then_cleared(proof_flow):
+def test_an_upvote_and_a_downvote_are_verified_on_the_screenshot_then_cleared(
+    proof_flow,
+):
     flow = proof_flow("reddit-vote-round-trip", actor="Platform code")
     replay, reddit = in_community()
     post = description("engage-community")
@@ -73,23 +76,35 @@ def test_an_upvote_is_verified_on_the_screenshot_then_cleared(proof_flow):
     spy_components(flow, replay, reddit, reads=True)
 
     reddit.act("like", observation)
-    upvoted = reddit.observe().post_context["vote"]
+    upvoted = shown_vote(reddit)
+    reddit.set_vote(observation, None)
+    cleared = shown_vote(reddit)
+    reddit.act("downvote", observation)
+    downvoted = shown_vote(reddit)
     reddit.set_vote(observation, None)
 
     assert flow.record_outcome(
         {
             "before": observation.post_context["vote"],
             "after_like": upvoted,
-            "after_clear": reddit.observe().post_context["vote"],
+            "after_clear": cleared,
+            "after_downvote": downvoted,
+            "after_second_clear": shown_vote(reddit),
             "arrows_tapped": [tap for tap in replay.taps if "vote" in str(tap)],
         }
     ) == {
         "before": "none",
         "after_like": "up",
         "after_clear": "none",
-        "arrows_tapped": ["Upvote", "Upvote"],
+        "after_downvote": "down",
+        "after_second_clear": "none",
+        "arrows_tapped": ["Upvote", "Upvote", "Downvote", "Downvote"],
     }
     assert replay.votes[post] == "none"
+
+
+def shown_vote(reddit):
+    return reddit.observe().post_context["vote"]
 
 
 def test_a_feed_post_is_saved_and_unsaved_through_its_long_press_menu(proof_flow):
