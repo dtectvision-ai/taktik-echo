@@ -28,6 +28,11 @@ TESTS = {
         "Check scripts and audits",
         "tests/unit/scripts",
     ),
+    "tests/unit/scripts/eval/test_reddit_soak.py": (
+        "audits",
+        "Check scripts and audits",
+        "tests/unit/scripts",
+    ),
     "tests/unit/scripts/eval/test_reddit_coverage.py": (
         "audits",
         "Check scripts and audits",
@@ -54,6 +59,9 @@ LINTED = [
     "scripts/eval/device_run.py",
     "tests/unit/scripts/eval/test_reddit_validation.py",
     "tests/unit/scripts/eval/test_device_run.py",
+    "scripts/eval/reddit_soak.py",
+    "scripts/eval/reddit_steps.py",
+    "tests/unit/scripts/eval/test_reddit_soak.py",
     "scripts/eval/reddit_coverage.py",
     "tests/unit/scripts/eval/test_reddit_coverage.py",
     "tests/unit/scripts/eval/test_release_gates_proof.py",

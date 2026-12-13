@@ -120,6 +120,8 @@ def test_the_record_names_the_revision_and_hashes_the_reddit_sources(tmp_path):
         "scripts/lab/reddit_capture.py",
         "scripts/eval/reddit_validation.py",
         "scripts/eval/device_run.py",
+        "scripts/eval/reddit_soak.py",
+        "scripts/eval/reddit_steps.py",
         "scripts/eval/reddit_coverage.py",
     } <= set(captured["source_sha256"])
 

@@ -12,6 +12,8 @@ REDDIT = pinned_capture.PinnedApp(
         "scripts/lab/reddit_capture.py",
         "scripts/eval/reddit_validation.py",
         "scripts/eval/device_run.py",
+        "scripts/eval/reddit_soak.py",
+        "scripts/eval/reddit_steps.py",
         "scripts/eval/reddit_coverage.py",
     ),
 )

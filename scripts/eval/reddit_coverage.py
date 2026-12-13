@@ -6,7 +6,7 @@ gave the phone its keyboard back and released its locks, and no round trip was l
 account possibly changed. What the soak reached (its feeds, media types, skipped items and the
 outcome of each operation) is reported and gates nothing, as rare content may not show in an hour.
 
-It reads the `run.json` of a soak run of `scripts/eval/reddit_validation.py`:
+It reads the `run.json` of a soak run (`scripts/eval/reddit_soak.py`):
 
     python -m scripts.eval.reddit_coverage RUN_FOLDER/run.json
 """
@@ -16,12 +16,9 @@ import json
 from collections import Counter
 from pathlib import Path
 
-SOAK_SECONDS = 3600
-FEEDS = ("home", "search", "subreddit")
+from scripts.eval.reddit_soak import FEEDS, OPERATIONS, ROUND_TRIPS, SOAK_SECONDS
+
 MEDIA_TYPES = ("text", "image", "album", "video", "link")
-VISITS = ("read_more", "inspect_thread", "inspect_profile", "inspect", "copy_link")
-ROUND_TRIPS = ("vote", "save", "join", "not_interested")
-OPERATIONS = (*ROUND_TRIPS, *VISITS, "watch")
 SESSION_CHECKS = ("cleanup", "keyboard_restored", "locks_released")
 
 

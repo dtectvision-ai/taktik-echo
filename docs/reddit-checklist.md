@@ -1095,12 +1095,13 @@ Runs that ran an earlier commit:
 ## Milestone 6: Release gates
 
 The release gates of the whole platform: one mixed soak of an hour across Home, Search and Subreddit completes with no unhandled stop, clean cleanup and no pending mutation, and its feature coverage is reported without gating it.
-`scripts/eval/reddit_validation.py` gains the workflow `soak`, and `scripts/eval/reddit_coverage.py` evaluates its log.
+`scripts/eval/reddit_validation.py` gains the workflow `soak`, written in `scripts/eval/reddit_soak.py` with the engagement run's round trips moved to `scripts/eval/reddit_steps.py`, and `scripts/eval/reddit_coverage.py` evaluates its log.
 No item of this milestone depends on rare content, so none needs a search budget; what the soak reaches is reported only.
 
 Tests:
 
 - `tests/unit/scripts/eval/test_reddit_coverage.py`
+- `tests/unit/scripts/eval/test_reddit_soak.py`
 - `tests/unit/scripts/eval/test_reddit_validation.py`
 - `tests/unit/scripts/eval/test_device_run.py`
 - `tests/unit/scripts/lab/test_reddit_capture.py`
@@ -1132,7 +1133,7 @@ No review of the acceptance list and the tests was recorded before the implement
 - [x] `passing` A post's operation is noted before it runs, so the log names a round trip that raised.
 - [x] `passing` Every failure keeps the screen and the hierarchy it left in the run folder, as `failure-<n>-<step>.png` and `.xml`, before the soak recovers from it or the run ends; a session that can no longer read logs the capture as unavailable.
 - [x] `passing` The soak's log names no account, community, author, query or post text.
-- [x] `passing` The capture record hashes the evaluator with the driver.
+- [x] `passing` The capture record hashes the soak, its shared steps and the evaluator with the driver.
 
 ### Found by the soak, fixed in this milestone
 

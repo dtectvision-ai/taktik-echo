@@ -7,12 +7,8 @@ import importlib.util
 import pytest
 from unit.paths import CORE
 from unit.scripts.build.test_verify_browsing_distribution import archive
-from unit.scripts.eval.test_reddit_validation import (
-    SERIAL,
-    Connections,
-    Host,
-    soak_replay,
-)
+from unit.scripts.eval.test_reddit_soak import soak_replay
+from unit.scripts.eval.test_reddit_validation import SERIAL, Connections, Host
 from unit.social_media.reddit import engagement as engaged
 from unit.social_media.reddit.home import ACCOUNT
 from unit.social_media.reddit.inspection import TEXT_QUERY
@@ -20,7 +16,8 @@ from unit.social_media.reddit.replay import route_keyboard
 from unit.social_media.reddit.search import EMPTY_QUERY
 
 from scripts.eval import reddit_coverage, reddit_validation
-from scripts.eval.reddit_validation import Soak, Targets
+from scripts.eval.reddit_soak import Soak
+from scripts.eval.reddit_validation import Targets
 from scripts.lab.controller_reservations import LocalConfig
 from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
 

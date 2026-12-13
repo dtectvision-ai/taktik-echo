@@ -7,7 +7,8 @@ import sys
 import pytest
 from unit.paths import CORE
 
-from scripts.eval.reddit_coverage import SOAK_SECONDS, evaluate
+from scripts.eval.reddit_coverage import evaluate
+from scripts.eval.reddit_soak import SOAK_SECONDS
 
 
 def post(feed, operation, outcome="verified", **detail):

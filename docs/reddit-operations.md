@@ -204,7 +204,7 @@ Once a change was sent, a failure to verify it raises `RedditError` with `Status
 Use case flow: the device-run driver (`scripts/eval/reddit_validation.py`, see [Device runs](#device-runs)) passes its account lock paths and the shared reservation check of `scripts/lab/controller_reservations.py` to `capture_session`, which takes the account locks and the device lock, runs the reservation check, connects one `Phone` with a deadline, and checks the build before it hands over the session.
 The driver does not take those locks itself, because a second take of the same lock in one process is refused.
 Each `snapshot(label)` checks the build again, then stores the hierarchy and the screenshot and records the label, the screen size and the build.
-The record also names the Git revision and the hash of every Python file under `taktik/core/social_media/reddit` and `taktik/core/shared`, of `scripts/lab/reddit_capture.py`, `scripts/eval/reddit_validation.py`, `scripts/eval/device_run.py`, `scripts/eval/reddit_coverage.py`, `scripts/lab/pinned_capture.py` and `scripts/lab/controller_reservations.py`, and ends with the checked cleanup result.
+The record also names the Git revision and the hash of every Python file under `taktik/core/social_media/reddit` and `taktik/core/shared`, of `scripts/lab/reddit_capture.py`, `scripts/eval/reddit_validation.py`, `scripts/eval/device_run.py`, `scripts/eval/reddit_steps.py`, `scripts/eval/reddit_soak.py`, `scripts/eval/reddit_coverage.py`, `scripts/lab/pinned_capture.py` and `scripts/lab/controller_reservations.py`, and ends with the checked cleanup result.
 A refused build, an interruption or a failed cleanup is recorded, and the locks are released only after cleanup.
 
 Raw captures and screenshots stay in ignored local storage under `tests/smoke/`, because this repository is public.
@@ -299,7 +299,7 @@ The plan releases the Reddit platform once every milestone is done and one mixed
 
 ### Mixed soak
 
-The soak is the `soak` workflow of `scripts/eval/reddit_validation.py`.
+The soak is the `soak` workflow of `scripts/eval/reddit_validation.py`, written in `scripts/eval/reddit_soak.py`; it plays the round trips of the engagement run from `scripts/eval/reddit_steps.py`.
 It browses the way a consumer does, across the three feeds, for `--soak-seconds` (3600 by default), and changes the account only in round trips that end on the state they started from.
 
 Use case flow:
