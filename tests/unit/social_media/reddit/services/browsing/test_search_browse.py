@@ -60,7 +60,16 @@ def test_a_search_result_maps_its_title_community_age_and_counts():
     assert observation.post_context == {
         "score_label": "43,673 upvotes",
         "comment_count": 196,
-        "available_actions": PLATFORM_ACTIONS["reddit"],
+        "available_actions": [
+            "skip",
+            "watch",
+            "read_more",
+            "save",
+            "follow",
+            "unfollow",
+            "inspect_thread",
+            "inspect_profile",
+        ],
         "search_query": QUERY,
         "search_tab": "posts",
     }
@@ -83,7 +92,13 @@ def test_a_community_post_maps_its_author_flair_body_and_counts():
         "repost_count": 0,
         "translation_available": False,
         "flair": "Fukegugibi",
-        "available_actions": PLATFORM_ACTIONS["reddit"],
+        "available_actions": [
+            action
+            for action in PLATFORM_ACTIONS["reddit"]
+            if action != "not_interested"
+        ],
+        "vote": "none",
+        "joined": False,
     }
 
 

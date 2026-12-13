@@ -929,7 +929,106 @@ Runs that ran an earlier commit:
 
 ## Milestone 5: Engagement
 
-Not started.
+`RedditBrowser` votes, saves, joins and leaves a community, and marks a Home post as not interesting, each with a native control of the pinned build.
+`like` and `downvote` set the post's one tri-state vote, `follow` and `unfollow` join and leave the community that owns the post, and `undo_feedback` restores a post marked not interesting.
+Each mutation is sent once and verified by bounded rereads; an already matching state is a verified no-op, and an outcome that the rereads cannot confirm is `uncertain` and never repeated.
+The captures are from 2026-12-13, on the pinned build and the Galaxy A06 of milestone 1.
+
+Tests:
+
+- `tests/unit/social_media/reddit/ui/test_engagement_screens.py`
+- `tests/unit/social_media/reddit/services/browsing/test_votes.py`
+- `tests/unit/social_media/reddit/services/browsing/test_saves.py`
+- `tests/unit/social_media/reddit/services/browsing/test_membership.py`
+- `tests/unit/social_media/reddit/services/browsing/test_not_interested.py`
+- `tests/unit/social_media/reddit/services/browsing/test_engagement_proof.py`
+- `tests/unit/social_media/reddit/test_registry.py`
+- `tests/unit/social_media/reddit/test_fixtures.py`
+- `tests/unit/social_media/reddit/test_replay.py`
+- `tests/unit/scripts/eval/test_reddit_validation.py`
+
+The replay scenarios of these tests are described in `tests/unit/social_media/reddit/engagement.py`.
+The items about votes, saves, joins and not interested are tested at 720 x 1600, 540 x 1170 and 1440 x 3120.
+
+Red check: on 2026-12-13, the new and changed tests ran against the production code of `origin/integration/reddit` (commit 9ce7baa4): 84 tests failed on the missing behavior, `test_engagement_screens.py`, `test_engagement_proof.py` and `test_replay.py` failed to import the missing vote reader and engagement module, and the 1862 other tests passed.
+No review of the acceptance list and the tests was recorded before the implementation: the milestone ran unattended.
+
+### What the reader relies on
+
+- No hierarchy, plain or for the screen reader, tells a post's vote, and the score in a post's description lags behind it.
+- The vote control of a feed post is the first node of its `post_footer`, unlabelled and not marked clickable: the up arrow fills a square at its left end and the down arrow one at its right end, each as tall as the control.
+- An upvote draws the up arrow and the score orange, a downvote the down arrow and the score violet; with no vote both arrows are plain outlines.
+- A tap on the active arrow clears the vote, and a tap on the other arrow moves it there.
+- A search result card shows no vote control.
+- Right after a vote Reddit may show a rating toast in a window of its own for a few seconds.
+- A long press on a feed post's title opens the post's menu, the same `action_item` sheet as the detail's Post menu: `Save` or `Unsave`, and on Home `Show fewer posts like this`.
+- After `Show fewer posts like this`, the post's place in the feed shows `Post hidden` with an Undo control, labelled `Undo hide and all feed adjustments`, that brings the post back in place.
+- A community's own feed shows its membership as a button described `Join r/<community>` or `Leave r/<community>`, in its header and, once the header scrolled under the toolbar, in the toolbar.
+- Joining shows a welcome sheet; leaving asks `Leave r/<community>?` in a dialog whose `Leave` confirms.
+- Opening a joined community may show a sheet that offers its alerts; Back dismisses it.
+- In a post detail, the community's icon left of the author line opens the community's own feed.
+
+### Registry and actions
+
+- [ ] `test written` Reddit's actions are those of every platform, `downvote`, `inspect_thread` and `inspect_profile`.
+- [ ] `test written` `like` sets the vote up and `downvote` sets it down; `save`, `follow`, `unfollow` and `not_interested` call their setters; `skip` and `watch` still send no input.
+- [ ] `test written` An action on an observation of another post is refused before any input.
+- [ ] `test written` `available_actions` leaves out what the post refuses for certain: votes, `inspect` and `not_interested` on a search result, `not_interested` in a community, and `follow` and `unfollow` on a post of a user profile.
+- [ ] `test written` A feed post's observation carries `vote` (`up`, `down`, `none` or `unknown`), and a community feed's carries `joined`.
+
+### Votes (`set_vote`, `like`, `downvote`)
+
+- [ ] `test written` A vote whose control the bottom bar covers is scrolled into view first.
+- [ ] `test written` Each of the six transitions between `up`, `down` and `none` taps the one arrow it needs, once, and is verified on the next screenshots.
+- [ ] `test written` A vote that already matches sends no input.
+- [ ] `test written` A screenshot that shows the vote late is reread within the bounded polls.
+- [ ] `test written` A vote that the rereads never show is `uncertain`, is not repeated, and browsing needs `recover()`.
+- [ ] `test written` A search result, and a feed post whose vote control does not show, are unsupported before any input.
+- [ ] `test written` An unreadable vote is unsupported before any input.
+
+### Saves (`set_saved`, `save`)
+
+- [ ] `test written` Save and unsave go through the Post menu of the post's detail, which must name the post, on Home, in a community and on a search result.
+- [ ] `test written` The menu is opened again to verify the new state, then browsing comes back to the post.
+- [ ] `test written` A matching state sends only the visit and comes back.
+- [ ] `test written` A menu that does not show the new state is `uncertain`.
+
+### Joining and leaving (`follow`, `unfollow`)
+
+- [ ] `test written` In a community's own feed, its Join control joins and its Leave control leaves after the dialog is confirmed, with the toolbar's control once the header scrolled away; the post stays selected.
+- [ ] `test written` The welcome sheet after a join gets one Back.
+- [ ] `test written` On Home and on a search result, the community's icon in the post's detail opens its feed, which must name the post's community; browsing comes back through the detail.
+- [ ] `test written` A matching membership sends no input in a community's own feed, and only the visit elsewhere.
+- [ ] `test written` A membership the rereads never show is `uncertain`.
+- [ ] `test written` A post of a user profile is unsupported before any input.
+- [ ] `test written` Starting a community whose alerts sheet shows gives the sheet one Back.
+
+### Not interested (`not_interested`, `undo_feedback`)
+
+- [ ] `test written` On Home, `Show fewer posts like this` in the menu a long press on the title opens hides the post; the hidden post's receipt replaces it, and the next post is selected as a new occurrence.
+- [ ] `test written` `undo_feedback` taps the receipt's Undo and selects the restored post as a new occurrence.
+- [ ] `test written` Outside Home, and on a menu that offers no `Show fewer posts like this`, `not_interested` is unsupported; the menu gets one Back.
+- [ ] `test written` `undo_feedback` without a hidden post, or with its receipt off screen, is unsupported before any input.
+- [ ] `test written` A post that does not disappear is `uncertain`.
+
+### Run driver
+
+`scripts/eval/reddit_validation.py` gains the workflow `engagement`.
+
+- [ ] `test written` The run starts on a community and runs restoring round trips: upvote, downvote and clear, save and unsave, join and leave, each with a no-op check; then on a search result save and unsave; then on Home not interested and undo.
+- [ ] `test written` Each round trip logs the state before, after the change and after the restoration, and fails the run when the restored state differs from the first.
+- [ ] `test written` Each round trip starts from the state it found and ends in it, so the account keeps what it had: a vote, a save and a membership the account already had are changed and then restored too.
+- [ ] `test written` The log names no account, community, author or post text.
+
+### Fixtures and replay
+
+- [ ] `test written` Each new capture is listed in the manifest, matches its hash, names only fixture accounts, authors, communities and advertisers, and shows no notification and no real time.
+- [ ] `test written` The manifest lists three vote control crops of the capture phone, which the replay draws into its screenshots.
+- [ ] `test written` The replay answers long presses, taps on vote arrows and on the Join control, and plays a sequence of captures for a repeated tap.
+
+### Device run
+
+Pending.
 
 ## Milestone 6: Release gates
 
