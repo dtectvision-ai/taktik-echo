@@ -447,6 +447,18 @@ _AI_HOOKED_ATTRIBUTES = (
 
 
 @pytest.fixture(autouse=True)
+def _telemetry_sink_never_outlives_its_test():
+    """The step telemetry has one sink per process (`telemetry.configure_telemetry_sink`): the Lab
+    session left its own, which prints, and the Instagram DM snapshots of a later test of the same
+    process printed its selector misses. The sink is put back after each test."""
+    from taktik.core.shared.telemetry import sink
+
+    before = sink._sink
+    yield
+    sink._sink = before
+
+
+@pytest.fixture(autouse=True)
 def _ai_hooks_never_outlive_their_test():
     """Put back, after each test, the methods the Instagram AI hooks replace."""
     import importlib
