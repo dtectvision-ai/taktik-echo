@@ -15,11 +15,11 @@ from functools import lru_cache, wraps
 
 _READING = ContextVar("tree_facts", default=None)
 
-# Dumps whose readings are kept: a wait polls one screen a few times, and a flow returns to the
-# screens it just left.
+#: Dumps whose readings are kept: a wait polls one screen a few times, and a flow returns to the
+#: screens it just left.
 DUMPS_KEPT = 16
 
-# Values nothing can change in place.
+#: Values nothing can change in place.
 _ATOMS = frozenset({str, int, float, complex, bool, bytes, type(None)})
 
 

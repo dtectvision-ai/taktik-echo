@@ -107,8 +107,7 @@ def _fixture_events(output):
 def test_events_within_a_second_are_written_once_and_all_at_the_end(
     tmp_path, monkeypatch
 ):
-    """Each event wrote the whole record again: a run re-encoded all it had recorded at every new
-    line. Within a second the record is written once; the end of the session writes all of it."""
+    """Within a second the record is written once; the end of the session writes all of it."""
     now = [1000.0]
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     replay = Replay()

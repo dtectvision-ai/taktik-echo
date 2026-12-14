@@ -390,7 +390,6 @@ def _visibility(node, viewport, overlaps=()):
     accessible, clip, invalid = fold_down(node, _chain_step, (True, UNBOUNDED, False))
     if invalid:
         raise _Unsupported("Missing or invalid node bounds.")
-    # Clipping by each ancestor in turn is clipping by the box they share.
     visible = _intersect(_intersect(rect, viewport), clip)
     return Visibility(
         rect,

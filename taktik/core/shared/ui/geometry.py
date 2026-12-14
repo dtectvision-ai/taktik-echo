@@ -4,7 +4,6 @@ from math import inf
 
 from taktik.core.shared.device.ui_dump import parse_bounds
 
-# The box nothing constrains: intersecting it with a box gives that box.
 UNBOUNDED = (-inf, -inf, inf, inf)
 
 

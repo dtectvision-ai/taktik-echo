@@ -1,7 +1,5 @@
 name: Tests
 
-# The full unit suite. Agents run it here, not on their machine (tests/unit/conftest.py):
-# push the branch and read `gh pr checks --watch`, or `gh workflow run tests.yml --ref <branch>`.
 on:
   pull_request:
   push:

@@ -20,9 +20,8 @@ from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
 from taktik.core.shared.phone_interaction.pinned_build import PinnedBuildGuard
 
 ROOT = Path(__file__).resolve().parents[2]
-#: How often a read or an event writes the record. Writing it whole at each of them grew with the
-#: run: a soak re-encoded everything it had recorded for every new line. A step and the end of the
-#: session still write it at once.
+#: How often a read or an event writes the record, which is written whole and grows with the run.
+#: A step and the end of the session still write it at once.
 SAVE_INTERVAL_S = 1.0
 #: The whole shared tree rather than a list of the modules in use, which falls behind as soon as a
 #: platform starts to use another shared helper.

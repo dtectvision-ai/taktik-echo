@@ -46,7 +46,7 @@ def test_one_reading_works_each_node_out_once():
         fold_down(c, step, "")
         assert fold_down(d, step, "") == "/hierarchy/a/d"
 
-    assert len(calls) == 5  # hierarchy, a, b, c, then only d
+    assert len(calls) == 5
 
 
 def test_outside_a_reading_a_changed_tree_is_seen():

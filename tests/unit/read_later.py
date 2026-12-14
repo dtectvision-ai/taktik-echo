@@ -1,8 +1,8 @@
 """A tree an audit reads, read when a test first looks into it instead of when pytest collects.
 
-Every xdist worker collects every test module: a gate test that read the whole repository at import
-(`MODULES = audit.read_tree()`) read it once per worker before the first test ran, about half of
-the collection. `ReadLater(audit.read_tree)` is the same mapping, read on its first use, once per
+Every xdist worker collects every test module, so a gate test that reads the whole repository at
+import (`MODULES = audit.read_tree()`) reads it once per worker before the first test runs.
+`ReadLater(audit.read_tree)` is the same mapping, read on its first use, once per
 process.
 """
 
