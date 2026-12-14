@@ -599,6 +599,18 @@ class Facebook:
                 self.phone.wait(0.3, purpose="readiness")
         raise FacebookError("Cannot verify " + description + ".")
 
+    def _wait_settled(self, predicate, description):
+        """A matching read that repeats the read before it: the screen has come to rest."""
+        previous = None
+        for attempt in range(ATTEMPTS):
+            screen = self._snapshot()
+            if predicate(screen) and screen == previous:
+                return screen
+            previous = screen
+            if attempt + 1 < ATTEMPTS:
+                self.phone.wait(0.3, purpose="readiness")
+        raise FacebookError("Cannot verify " + description + ".")
+
     def _tap(self, screen, label):
         target = screen.control(label)
         if target is None:
@@ -639,7 +651,13 @@ class Facebook:
         for _ in range(ATTEMPTS):
             startup = startup and screen.kind in {"missing_window", "startup_pending"}
             if from_profile is not None:
-                if screen.kind not in {"own_profile", "home", "feed", "missing_window"}:
+                if screen.kind not in {
+                    "own_profile",
+                    "home",
+                    "feed",
+                    "missing_window",
+                    "window_moving",
+                }:
                     raise FacebookError(
                         "Facebook context changed after Profile Settings."
                     )
@@ -673,7 +691,7 @@ class Facebook:
                 screen = self._close_detail(screen)
                 detail_closed = True
                 continue
-            if screen.kind in {"missing_window", "startup_pending"}:
+            if screen.kind in {"missing_window", "startup_pending", "window_moving"}:
                 self.phone.wait(0.3, purpose="readiness")
                 screen = self._snapshot(startup=startup)
                 continue
@@ -745,7 +763,8 @@ class Facebook:
         profile = self._wait(lambda s: s.kind == "own_profile", "own profile")
         self._check_profile_name(profile, expected)
         self._tap(profile, "More profile settings")
-        settings = self._wait(
+        # The first gesture follows; a page still sliding in would take it elsewhere.
+        settings = self._wait_settled(
             lambda s: s.kind == "own_settings", "native Profile Settings"
         )
         for attempt in range(ATTEMPTS):

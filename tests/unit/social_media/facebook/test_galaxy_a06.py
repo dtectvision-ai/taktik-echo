@@ -436,3 +436,53 @@ def test_without_a_known_action_row_a_post_by_the_owner_keeps_the_name_ambiguous
     read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
     assert read.kind == "profile"
     assert read.display_name is None and read.profile_actions == ()
+
+
+def test_a_window_still_sliding_in_is_not_read():
+    read = screen("own-settings-sliding-in")
+    assert read.kind == "window_moving"
+    assert read.viewport is None and not read.controls and not read.posts
+
+
+def test_the_same_window_at_rest_is_read():
+    assert screen("account-verification-2").kind == "own_settings"
+
+
+VERIFICATION = [f"galaxy-a06/account-verification-{i}" for i in range(6)]
+
+
+def test_account_verification_waits_for_settings_at_rest_before_scrolling(a06):
+    """Captured verification frames; the sliding frame comes from another run (synthetic order)."""
+    profile, opening, *settings = VERIFICATION
+    a06.transitions["galaxy-a06/home-top", "Profile, tab 4 of 6"] = profile
+    a06.transitions[profile, "Profile, tab 4 of 6"] = profile
+    a06.transitions[settings[-1], "Back"] = profile
+    a06.transitions[profile, "Home, tab 1 of 6"] = "galaxy-a06/home-top"
+    a06.transitions[profile, "All, 1 of 3"] = "galaxy-a06/home-top"
+    arriving = ["galaxy-a06/own-settings-sliding-in", opening]
+    read_at_gesture = []
+
+    def open_settings():
+        a06.screen = settings[0]
+
+    a06.transitions[profile, "More profile settings"] = open_settings
+    original = a06.dump_hierarchy
+
+    def read():
+        if a06.screen == settings[0] and arriving:
+            return xml(arriving.pop(0))
+        return original()
+
+    a06.dump_hierarchy = read
+    scrolls = iter(settings[1:])
+
+    def swipe(points, duration):
+        read_at_gesture.append(a06.screen)
+        a06.gestures.append(points)
+        a06.screen = next(scrolls)
+
+    a06.swipe_points = swipe
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    assert browser.browsing_valid
+    assert read_at_gesture == settings[:3]

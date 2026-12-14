@@ -121,11 +121,25 @@ def _read_window(root, size, xml):
         return Screen("missing_window", size, reason="missing Facebook window")
     if len(windows) != 1:
         return Screen("unsupported", size, reason="ambiguous Facebook window")
+    if _moving(windows[0]):
+        return Screen("window_moving", size, reason="Facebook window is still moving")
     try:
         with remembered():
             return _read_native_window(root, windows[0], size, xml)
     except _Refusal as refusal:
         return Screen("unsupported", size, reason=str(refusal))
+
+
+def _moving(window):
+    """A window sliding in or out lays its content out at rest, past the window's own bounds."""
+    outer = bounds(window)
+    return outer is not None and any(
+        (rect := bounds(content)) is not None
+        and rect[0] < rect[2]
+        and rect[1] < rect[3]
+        and intersection(rect, outer) != rect
+        for content in window
+    )
 
 
 def _window_viewport(window, size, bars):

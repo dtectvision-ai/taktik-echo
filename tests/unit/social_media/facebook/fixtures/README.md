@@ -124,11 +124,13 @@ Removing the row is an explicitly synthetic absence check and never establishes 
 
 ## Galaxy A06
 
-The `galaxy-a06` folder holds 46 captures of the same Facebook build on a second phone: a Samsung Galaxy A06 on Android 16 (One UI), 720 × 1600 at density 300, with three-button navigation and English chrome.
+The `galaxy-a06` folder holds 53 captures of the same Facebook build on a second phone: a Samsung Galaxy A06 on Android 16 (One UI), 720 × 1600 at density 300, with three-button navigation and English chrome.
 Each is a uiautomator2 `dump_hierarchy()` taken during a read-only survey; its own `manifest.json` records the capture and fixture hashes and the screen size.
 Facebook runs edge to edge there, so the status and navigation bars exist only as separate System UI windows, and its content starts at the top of the display.
 The account on that phone shows a separate counts row above its engagement bar, bubble comments, and Menu as a tab page instead of a header drawer.
 Only the phone's own account is replaced: its display name reads `Fixture Account` and its profile id `100000000000001`.
 Public authors, captions and Pages from the feed and System UI notification app names are kept as captured; nothing structural is removed.
 `search-handle-window.xml` was captured in-process on the first focus of Search, without a screenshot; it holds the extra Facebook window made only of the text cursor's insertion handle.
+`account-verification-0` to `-5` are consecutive reads of one account verification: the own profile, a frame of the settings page sliding in over it, the settled settings page and three scrolls to the profile link.
+`own-settings-sliding-in.xml` comes from another run: Facebook's window sits at x = 299 while its content is laid out at rest from x = 0; replay tests that put it before the verification frames use a synthetic order.
 No capture in this folder is synthetic.

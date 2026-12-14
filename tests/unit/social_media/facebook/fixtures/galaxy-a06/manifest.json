@@ -284,6 +284,48 @@
       "source_sha256": "9f2d87220e854c9c66b4763118cece7e3a7c35c1c3df8de0c863503381dd812a",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "own-settings-sliding-in.xml": {
+      "sha256": "b69f316b6e44c5b09f247aa5b4b7d677f85bff2266baa15ae3ac38e753287433",
+      "source_sha256": "ddd7dd9ed4e58aa4eb5bf5908812b3bf1d9f3dd3b43125b3afff4095ba4a1278",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-0.xml": {
+      "sha256": "f7d5ab5d321ea0af4e5977d51bcaea470d11201be179c1959494c266e9ef3317",
+      "source_sha256": "df452e15c100be760ba7d3c9c4f25cf542bc47d9690cfb136461de98ea6d7df6",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-1.xml": {
+      "sha256": "227076d3e54ee7d8990c3fe27d52432736f37299ce5063e3b3966d9e6b92cdd4",
+      "source_sha256": "4b9f0e3c284e65f211f1ca3b359dee47360b8cabb165d185c7fe67bae4a73180",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-2.xml": {
+      "sha256": "69068001650ea69cc3eac52a446a545c921528542483e0a214ad33f5feec4898",
+      "source_sha256": "f8810e4c4fd7a9dd0f3b4088e3751fc0591e1fa5de2f8353cd45f4e5b48102df",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-3.xml": {
+      "sha256": "59acf6b0b34a1ae08337adb8555621ec860840aa2ee46802803c0405d3ab46bb",
+      "source_sha256": "782e3447a383baa10a1a224b1a88a9e1c6d943831b33394dfbee3299fc61bca1",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-4.xml": {
+      "sha256": "3690d9ef21a0ce53575ee14fd9be1d51666a6a7831d83f0fffedb524e96422ae",
+      "source_sha256": "69d1306d82c813fe9e158afd9e4e13049df7bd78151b1d4822a900991d9eb6b6",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "account-verification-5.xml": {
+      "sha256": "6ca0964abf0fa5beb2da86dc7d499c5d30e80776e36998b5471577d68260f0b6",
+      "source_sha256": "b70a9560f3c3d315aa4482df83515c62e4b00cffd9385ecf7361906ab1693267",
+      "synthetic_variant": false,
+      "anonymized": true
     }
   }
 }
