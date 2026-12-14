@@ -507,15 +507,26 @@ def _is_product_module(name: str) -> bool:
     return name.split(".", 1)[0] in ("taktik", "bridges")
 
 
+def _imported_since(before: tuple) -> tuple[tuple, tuple]:
+    """The names of `sys.modules` now, and those of them that `before`, an earlier copy, lacks. An
+    import appends its module (a dict keeps its order): unless a module was removed since, they are
+    the names after `before`, found without hashing the thousands of names after every test."""
+    names = tuple(sys.modules)
+    if names[:len(before)] == before:
+        return names, names[len(before):]
+    known = set(before)
+    return names, tuple(name for name in names if name not in known)
+
+
 #: Product modules holding an AI factory function, noted once as they appear: scanning every
 #: module after every test slowed the suite by about 40 %.
 _AI_FACTORY_HOLDERS: dict = {}
-_MODULES_SEEN: set = set()
+_MODULES_NOTED: tuple = ()
 
 
 def _note_ai_factory_holders() -> None:
-    unseen = set(sys.modules) - _MODULES_SEEN
-    _MODULES_SEEN.update(unseen)
+    global _MODULES_NOTED
+    _MODULES_NOTED, unseen = _imported_since(_MODULES_NOTED)
     for name in unseen:
         module = sys.modules.get(name)
         if module is not None and _is_product_module(name) \
@@ -546,12 +557,12 @@ def _doubles_left_behind(new_modules) -> list:
     return [f"{where} = {what}" for where, what in leaks.items()]
 
 
-_MODULES_BEFORE = pytest.StashKey[frozenset]()
+_MODULES_BEFORE = pytest.StashKey[tuple]()
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item):
-    item.stash[_MODULES_BEFORE] = frozenset(sys.modules)
+    item.stash[_MODULES_BEFORE] = tuple(sys.modules)
     yield
 
 
@@ -560,7 +571,8 @@ def _report_doubles_left_behind(item, call, report) -> None:
     if call.when != "teardown" or _MODULES_BEFORE not in item.stash:
         return
     _note_ai_factory_holders()
-    leaks = _doubles_left_behind(set(sys.modules) - item.stash[_MODULES_BEFORE])
+    _, imported = _imported_since(item.stash[_MODULES_BEFORE])
+    leaks = _doubles_left_behind(imported)
     if leaks:
         report.outcome = "failed"
         report.longrepr = (
