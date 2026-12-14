@@ -117,6 +117,7 @@ Requesting Posts therefore fails as unsupported and receives no success credit.
 Mixed All results are never returned as browsable posts.
 An arbitrary query can still return suggested content; this is not evidence of an empty result.
 Search startup waits for interpreted results while retaining the exact query and category.
+Facebook may redisplay a submitted query in different letter case, so the results and later context checks accept a case-only difference while typing readback stays exact.
 Search typing disables simulated typos and may refocus once after an exact focus-loss refusal.
 Continuation requires a fresh native Search entry, a nonempty matching query prefix, and its native Clear text control.
 The shared Phone continuation requires a scoped field and unchanged text before refocus and every remaining chunk; it never clears the retained prefix.

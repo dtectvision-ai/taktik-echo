@@ -313,13 +313,14 @@ def test_search_cover_refuses_changed_query_or_category(search, covered, change)
         replay.phone.close().require()
 
 
-def test_search_cover_retains_exact_unicode_query_and_occurrence(search):
+@pytest.mark.parametrize("displayed", [str, str.upper], ids=["exact", "upper-case"])
+def test_search_cover_retains_unicode_query_and_occurrence(search, displayed):
     replay, browser = search
     try:
         query = "חלל and étoiles 🪐"
         browser.start(ACCOUNT, "search", query, search_tab="reels")
         source = browser.observe()
-        original = replay.dump_hierarchy()
+        original = replay.dump_hierarchy().replace(query, displayed(query))
         replay.taps.clear()
         replay.gestures.clear()
         reads = captured_sequence(
