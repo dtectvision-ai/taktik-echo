@@ -16,6 +16,8 @@ from .constants import PACKAGE
 from .models import Span
 from .nodes import native, visible
 
+TILED_SHARE = 0.95
+
 
 @dataclass(frozen=True)
 class SharedPost:
@@ -48,7 +50,7 @@ class SharedPost:
 
     @property
     def gesture_exclusions(self):
-        surfaces = image_pair_surfaces(self.scope)
+        surfaces = image_tile_surfaces(self.scope)
         excluded = []
         for node in self.scope.iter("node"):
             if node.get("clickable") != "true" or node in surfaces:
@@ -173,12 +175,13 @@ def unavailable_shared_exclusions(card, viewport):
     return (rect,) if rect else ()
 
 
-def image_pair_surfaces(scope):
-    """Only the captured two-leaf image preview offers an embedded drag surface."""
+def image_tile_surfaces(scope):
+    """Only an anonymous preview made wholly of image tiles offers an embedded drag surface."""
+    inset = required_bounds(scope)
     result = []
     for row in scope.iter("node"):
         if (
-            len(row) != 2
+            not len(row)
             or row.get("class") != "android.view.ViewGroup"
             or row.get("clickable") != "false"
             or text_of(row)
@@ -200,22 +203,26 @@ def image_pair_surfaces(scope):
             ):
                 break
             images.append(cell[0])
-        if len(images) != 2:
+        if len(images) != len(row):
             continue
-        left, right = map(required_bounds, images)
         outer = required_bounds(row)
+        if outer[0::2] != inset[0::2]:
+            continue
+        rects = [required_bounds(image) for image in images]
+        width, height = outer[2] - outer[0], outer[3] - outer[1]
+        # Captured single images, pairs and collages fill the preview but for thin separators.
         if (
-            left[1::2] == right[1::2]
-            and left[1] == outer[1]
-            and left[0] == outer[0]
-            and right[2] == outer[2]
-            and left[2] < right[0]
-            and all(
-                (outer[2] - outer[0]) / 4
-                <= rect[2] - rect[0]
-                <= (outer[2] - outer[0]) * 3 / 4
-                for rect in (left, right)
+            all(
+                intersection(rect, outer) == rect
+                and rect[2] - rect[0] >= width / 4
+                and rect[3] - rect[1] >= height / 4
+                for rect in rects
             )
+            and not any(
+                intersection(a, b) for i, a in enumerate(rects) for b in rects[i + 1 :]
+            )
+            and sum((r[2] - r[0]) * (r[3] - r[1]) for r in rects)
+            >= width * height * TILED_SHARE
         ):
             result.extend(images)
     return tuple(result)

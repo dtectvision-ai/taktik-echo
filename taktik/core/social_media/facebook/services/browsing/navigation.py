@@ -151,12 +151,20 @@ def shared_header_clipped(before, after, previous, current, shift):
         and new[0::2] == old[0::2]
         and new[3] - old[3] == shift
         and current.bounds[0::2] == previous.bounds[0::2]
-        and current.bounds[3] - previous.bounds[3] == shift
+        and bottom_moved(previous.bounds[3], current.bounds[3], shift, container[3])
         and inset is not None
         and moved_inset is not None
         and moved_inset[0::2] == inset[0::2]
-        and all(moved_inset[index] - inset[index] == shift for index in (1, 3))
+        and moved_inset[1] - inset[1] == shift
+        and bottom_moved(inset[3], moved_inset[3], shift, container[3])
     )
+
+
+def bottom_moved(old, new, shift, limit):
+    # A bottom clipped at the container's lower boundary only bounds how far it rose.
+    if old == limit:
+        return old + shift <= new <= limit
+    return new - old == shift
 
 
 def motion(before, after):

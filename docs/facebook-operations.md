@@ -398,12 +398,13 @@ On first contact with the shared card's verified native scroll-container top, th
 An unclipped author top must translate exactly with the independently established movement.
 The container, viewport, overlays, and scroll regions must remain unchanged, while the author bottom, card bottom, and both inset edges must translate exactly with that movement.
 This captured exception supplies no movement or successor evidence itself and does not permit owner-relative reflow or continued motion of an already-clipped owner.
+A card or inset bottom already clipped at the container's lower boundary may rise by at most the established movement.
 The browser retains the same occurrence through its own verified framing and rechecks that occurrence before returning the report.
 It stops incomplete at the scroll bound or the outer-header retention limit.
 An embedded native more marker stops with `expansion_unavailable`; uncaptured embedded expansion, external Shared Link visits, and nested-page return layouts remain unavailable.
 
 Embedded author, destination, disclosure, link, Buy, and other clickable controls stay excluded from gestures and outer-post actions.
-Only the captured owned pair of unnamed leaf ImageViews provides an embedded drag surface, with native ancestry, role, visibility, containment, and paired geometry checks.
+Only an owned preview made wholly of unnamed leaf ImageView tiles provides an embedded drag surface: one image, a pair, or a collage spanning the inset's width, with native ancestry, role, visibility, containment, disjoint tiles, and at least 95% tile coverage.
 Unknown or foreign control geometry blocks scrolling, and ambiguous nested attribution cannot create an observable embedded or flattened outer post.
 These preview surfaces do not add embedded media-opening or purchase actions.
 

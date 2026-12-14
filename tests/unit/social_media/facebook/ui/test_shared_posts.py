@@ -476,11 +476,11 @@ def test_only_owned_anonymous_image_pair_is_a_shared_drag_surface():
     from dataclasses import replace
 
     from taktik.core.shared.ui.geometry import bounds, intersection
-    from taktik.core.social_media.facebook.ui.shared_posts import image_pair_surfaces
+    from taktik.core.social_media.facebook.ui.shared_posts import image_tile_surfaces
 
     root = etree.fromstring(xml("home-shared-preview-before").encode())
     inset = owners(root)[2]
-    images = image_pair_surfaces(inset)
+    images = image_tile_surfaces(inset)
     assert len(images) == 2
     screen = read_screen(etree.tostring(root), SIZE)
     post = screen.posts[0]
@@ -512,11 +512,11 @@ def test_only_owned_anonymous_image_pair_is_a_shared_drag_surface():
 )
 def test_ambiguous_image_pair_never_supplies_a_shared_drag_surface(defect):
     from taktik.core.shared.ui.geometry import bounds, intersection
-    from taktik.core.social_media.facebook.ui.shared_posts import image_pair_surfaces
+    from taktik.core.social_media.facebook.ui.shared_posts import image_tile_surfaces
 
     root = etree.fromstring(xml("home-shared-preview-before").encode())
     inset = owners(root)[2]
-    image, other = image_pair_surfaces(inset)
+    image, other = image_tile_surfaces(inset)
     if defect == "named":
         image.set("content-desc", "Buy")
     elif defect == "nested_control":
@@ -531,7 +531,7 @@ def test_ambiguous_image_pair_never_supplies_a_shared_drag_surface(defect):
         image.set("visible-to-user", "false")
     elif defect == "disabled":
         image.set("enabled", "false")
-    assert not image_pair_surfaces(inset)
+    assert not image_tile_surfaces(inset)
     screen = read_screen(etree.tostring(root), SIZE)
     if defect in {"foreign", "unknown_bounds"}:
         assert screen.viewport in screen.scroll_exclusions
@@ -666,3 +666,34 @@ def test_shared_inspection_preserves_lifecycle_guards_and_clears_reports(
         browser.read_more(source, max_scrolls=1)
     assert not browser.browsing_valid and not browser._retained
     assert not replay.taps and not replay.gestures
+
+
+@pytest.mark.parametrize(
+    "defect", ["named", "nested_control", "clickable_cell", "overlapping", "gap"]
+)
+def test_ambiguous_image_collage_never_supplies_a_shared_drag_surface(defect):
+    from taktik.core.social_media.facebook.ui.shared_posts import image_tile_surfaces
+
+    root = etree.fromstring(xml("home-restart-collage-0").encode())
+    inset = owners(root)[2]
+    images = image_tile_surfaces(inset)
+    first, second, _ = images
+    if defect == "named":
+        first.set("content-desc", "Buy")
+    elif defect == "nested_control":
+        first.append(deepcopy(owners(root)[1][-1]))
+    elif defect == "clickable_cell":
+        first.getparent().set("clickable", "true")
+    elif defect == "overlapping":
+        second.set("bounds", first.get("bounds"))
+    else:
+        left, top, right, bottom = bounds(first)
+        first.set("bounds", f"[{left},{top}][{right},{(top + bottom) // 2}]")
+    assert not image_tile_surfaces(inset)
+    from taktik.core.shared.ui.geometry import intersection
+
+    try:
+        region, _ = scroll_region(read_screen(etree.tostring(root), SIZE))
+    except InteractionError:
+        return
+    assert not any(intersection(region, bounds(image)) for image in images)
