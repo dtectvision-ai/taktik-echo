@@ -485,6 +485,11 @@ def stationary_unselected_overlay(before, after, selected):
     )
 
 
+def same_query(displayed, requested):
+    """Facebook may redisplay a submitted query in another letter case."""
+    return displayed is not None and displayed.casefold() == requested.casefold()
+
+
 class Facebook:
     def __init__(self, phone):
         self.phone = phone
@@ -784,14 +789,14 @@ class Facebook:
         self._wait(lambda s: s.kind == "search_entry", "global Search")
         enter_query(self, query)
         results = self._wait(
-            lambda s: s.kind == "search_results" and s.query == query,
+            lambda s: s.kind == "search_results" and same_query(s.query, query),
             "submitted search query",
         )
         self._tap(results, tab.title())
         return self._wait(
             lambda s: (
                 s.kind == "search_results"
-                and s.query == query
+                and same_query(s.query, query)
                 and s.search_tab == tab
                 and (bool(s.posts) or s.empty)
             ),
@@ -837,7 +842,10 @@ class Facebook:
                 screen = replace(screen, kind="home")
         if screen.kind != expected or (
             self.workflow == "search"
-            and (screen.query != self.query or screen.search_tab != self.search_tab)
+            and (
+                not same_query(screen.query, self.query)
+                or screen.search_tab != self.search_tab
+            )
         ):
             raise FacebookError("Facebook browsing context was lost.")
         return (
@@ -923,7 +931,10 @@ class Facebook:
         )
         if (evidence.kind != expected and not home_feed) or (
             self.workflow == "search"
-            and (evidence.query != self.query or evidence.search_tab != self.search_tab)
+            and (
+                not same_query(evidence.query, self.query)
+                or evidence.search_tab != self.search_tab
+            )
         ):
             raise FacebookError("Facebook browsing context changed under a cover.")
         if evidence.viewport != self._screen.viewport or (
