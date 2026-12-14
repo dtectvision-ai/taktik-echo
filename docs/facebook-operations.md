@@ -394,10 +394,10 @@ Native clipped or collapsed text remains incomplete; an accessible description d
 `read_more` returns outer commentary in its existing fields and shared text in a separate `shared_post` inspection report bound to the same `source_key`.
 For an already complete outer caption, it can reframe the shared body within the current feed up to the requested scroll bound.
 Every step requires independently verified movement, unchanged outer and embedded attribution, preservation of any already-known embedded body, and a visible outer author.
-On first contact with the shared card's verified native scroll-container top, the card top may stop at that boundary either together with the author top or while the author remains fully below it.
-An unclipped author top must translate exactly with the independently established movement.
+When the shared card's top reaches or already sits at its verified native scroll-container top, the card top stays at that boundary.
+The author top, at or below the card top, translates exactly with the independently established movement or stops at that boundary once the movement carries it past.
 The container, viewport, overlays, and scroll regions must remain unchanged, while the author bottom, card bottom, and both inset edges must translate exactly with that movement.
-This captured exception supplies no movement or successor evidence itself and does not permit owner-relative reflow or continued motion of an already-clipped owner.
+This captured exception supplies no movement or successor evidence itself and does not permit owner-relative reflow or a clipped top leaving the boundary.
 A card or inset bottom already clipped at the container's lower boundary may rise by at most the established movement.
 The browser retains the same occurrence through its own verified framing and rechecks that occurrence before returning the report.
 It stops incomplete at the scroll bound or the outer-header retention limit.

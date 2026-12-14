@@ -137,16 +137,12 @@ def shared_header_clipped(before, after, previous, current, shift):
     edge = container[1]
     old, new = previous.author.bounds, current.author.bounds
     inset, moved_inset = previous.embedded_bounds, current.embedded_bounds
-    author_top = old[1] + shift
-    author_clipped = author_top < edge and new[1] == edge
-    author_unclipped = author_top > edge and new[1] == author_top
-    # Only first contact with the owned native boundary has captured evidence.
+    # A top clipped at the owned native boundary stays there; every other edge translates.
     return (
-        old[1] > edge
-        and previous.bounds[1] > edge
+        edge <= previous.bounds[1] <= old[1]
         and previous.bounds[1] + shift < edge
         and current.bounds[1] == edge
-        and (author_clipped or author_unclipped)
+        and new[1] == max(old[1] + shift, edge)
         and new[3] > edge
         and new[0::2] == old[0::2]
         and new[3] - old[3] == shift
