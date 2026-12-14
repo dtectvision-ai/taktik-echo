@@ -6,6 +6,7 @@ No test touches the operator's database. DB tests get a temp-file base (`db`, `c
 folder into a throwaway directory, then fails any test that opens a SQLite base there or
 anything in the operator's own data folder, even when the code under test swallows the error.
 """
+import copy
 import functools
 import itertools
 import logging
@@ -18,6 +19,7 @@ import tempfile
 import threading
 import time
 import traceback
+import types
 import urllib.parse
 
 import pytest
@@ -298,6 +300,21 @@ def _one_parse_per_screen():
     parse = functools.lru_cache(maxsize=64)(lambda xml: tree_of(PageSource(xml)))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(PageSource, "root", property(lambda page: parse(page._xml_content)))
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _one_parse_per_override_file():
+    """The selector overrides (`compat/selectors/setup.py`) read their YAML file for every phone a
+    test sets up: the same two files, parsed again each time. Each text is parsed once per run, and
+    each read gets its own copy, as a fresh parse gave it."""
+    import yaml
+    from taktik.core.compat.selectors import setup
+
+    parse = functools.lru_cache(maxsize=32)(yaml.safe_load)
+    parsed_once = types.SimpleNamespace(safe_load=lambda stream: copy.deepcopy(parse(stream.read())))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(setup, "yaml", parsed_once)
         yield
 
 
