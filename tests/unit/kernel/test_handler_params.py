@@ -12,6 +12,7 @@ key that is not None: spaces kept, a blank package taken for a clone, an empty `
 """
 
 import ast
+import functools
 
 import pytest
 
@@ -52,6 +53,12 @@ def test_value_param_reads_the_first_name_that_is_set():
     assert value_param({}, "a", default=7) == 7
 
 
+@functools.cache
+def _tree(path) -> ast.Module:
+    """A source of the bot, parsed once per run: three gates here walk the same files."""
+    return ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+
+
 def _merges_by_hand(tree: ast.AST) -> list[int]:
     """Lines of `<name>.update(invocation.params)`: the merge written outside its home."""
     lines = []
@@ -75,7 +82,7 @@ def test_no_handler_merges_the_step_params_by_hand():
     for path in sorted((CORE / "taktik").rglob("*.py")):
         if path == HOME:
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        tree = _tree(path)
         found += [f"{path.relative_to(CORE).as_posix()}:{line}" for line in _merges_by_hand(tree)]
     assert not found, (
         "merge the step params with `merge_invocation_payload` (taktik/core/kernel/handler_params.py): "
@@ -111,7 +118,7 @@ def test_no_handler_keeps_its_own_copy_of_the_text_rule():
     # YouTube their `_optional_string`, with rules that differed. The rule lives here alone.
     copies = []
     for path in sorted((CORE / "taktik").rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+        tree = _tree(path)
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef) and node.name in {"_required_string", "_optional_string"}:
                 copies.append(f"{path.relative_to(CORE).as_posix()}::{node.name}")
@@ -172,7 +179,7 @@ def _package_readings(tree: ast.AST) -> list[int]:
 
 
 def _readings(path) -> list[int]:
-    return _package_readings(ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path)))
+    return _package_readings(_tree(path))
 
 
 def test_no_code_reads_the_clone_outside_its_reader():

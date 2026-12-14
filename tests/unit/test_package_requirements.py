@@ -24,6 +24,7 @@ requirement is locked at a version its list allows, and nothing is locked that n
 from __future__ import annotations
 
 import ast
+import functools
 import subprocess
 import sys
 from pathlib import Path
@@ -108,9 +109,10 @@ def test_the_build_list_adds_pyinstaller_to_the_runtime_list():
     assert {_name(line) for line in lines[1:]} == set(BUILD_TOOLS)
 
 
+@functools.cache
 def _third_party_imports() -> dict:
     """Each top-level module that `taktik/` and `bridges/` import and that is neither the standard
-    library nor ours, with the files that import it."""
+    library nor ours, with the files that import it. Read once per run: two tests read it."""
     imported: dict = {}
     for root in ENGINE_ROOTS:
         for path in sorted((CORE / root).rglob("*.py")):
