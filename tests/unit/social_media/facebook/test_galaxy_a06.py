@@ -373,5 +373,32 @@ def test_comments_open_through_the_count_not_the_composer_button(a06):
     a06.taps.clear()
     report = browser.inspect_thread(source, max_scrolls=0)
     assert a06.taps == ["2.4K comments", "Close"]
+    assert [c["author_display_name"] for c in report["comments"]] == [
+        "Ron Seymor",
+        "Brian Flahive",
+        "Marta Camargo",
+        "Selvan Kugan",
+    ]
     assert report["source_key"] == source.source_key
     assert browser.observe(previous=source).identity == source.identity
+
+
+@pytest.mark.parametrize(
+    ("name", "first"),
+    [
+        ("comments-feed-photo-no-keyboard", ("Ron Seymor", "Put real American")),
+        ("comments-feed-photo-scrolled", ("Selvan Kugan", "I thought that Ukraine")),
+        ("comments-from-counts-row", ("Outsports", "https://www.outsports.com")),
+        ("reel-comments", ("JM Barry", 'Is his an "honorary"')),
+    ],
+)
+def test_bubble_comments_read_author_and_body(name, first):
+    comments = screen(name).posts
+    assert comments and all(c.kind == "comment" and c.observable for c in comments)
+    assert comments[0].author_display_name == first[0]
+    assert comments[0].caption.startswith(first[1])
+
+
+def test_a_bubble_without_a_text_body_is_not_a_comment():
+    names = [c.author_display_name for c in screen("reel-comments").posts]
+    assert "Claire Bigelow" not in names

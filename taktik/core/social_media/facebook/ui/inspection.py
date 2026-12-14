@@ -39,11 +39,15 @@ def comments(window, viewport, overlays):
         if avatar.get("class") != "android.widget.ImageView" or match is None:
             continue
         name = match[1]
+        # Inside the avatar's row the author is the clickable button with the avatar's name and
+        # the body the one passive text button, side by side or nested in a bubble.
         group = avatar.getparent()
         authors = [
             n
-            for n in group
-            if n.get("class") == "android.widget.Button" and text_of(n) == name
+            for n in group.iterdescendants("node")
+            if n.get("class") == "android.widget.Button"
+            and n.get("clickable") == "true"
+            and text_of(n) == name
         ]
         bodies = [
             n
