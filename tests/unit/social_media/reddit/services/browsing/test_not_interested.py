@@ -1,7 +1,10 @@
 """`not_interested` hides a Home post through `Show fewer posts like this`, and `undo_feedback`
 brings it back through the Undo control of the receipt left in its place."""
 
+import re
+
 import pytest
+from lxml import etree
 from unit.social_media.reddit.engagement import (
     SHOW_FEWER,
     UNDO,
@@ -12,14 +15,16 @@ from unit.social_media.reddit.engagement import (
 )
 from unit.social_media.reddit.home import SIZES, started
 from unit.social_media.reddit.inspection import label_at, selected, title_label
-from unit.social_media.reddit.replay import CAPTURED_SIZE, xml
+from unit.social_media.reddit.replay import CAPTURED_SIZE, tapped_label, xml
 
 from taktik.core.shared.browsing import ActionResult
+from taktik.core.shared.device.ui_dump import parse_bounds
 from taktik.core.shared.phone_interaction import Status
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
-from taktik.core.social_media.reddit.ui.screen import read_screen
+from taktik.core.social_media.reddit.ui.screen import SYSTEM_NAVIGATION, read_screen
 
 TITLE = ("long press", title_label("engage-home"))
+COMMUNITY_ROW = re.compile("Don't recommend r/")
 
 
 def inputs(replay):
@@ -103,6 +108,86 @@ def test_after_a_hide_the_post_below_the_receipt_is_selected_not_one_above_it():
     successor = reddit.observe()
     assert successor.source_key == selected("feed-before-communities").key
     assert successor.source_key not in (above.key, chosen.key)
+
+
+def without_community_row(hierarchy):
+    """`hierarchy` without the receipt's row that names the community, which Android leaves out
+    of the hierarchy while the row is below the screen."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    for node in [
+        n for n in root.iter("node") if COMMUNITY_ROW.match(n.get("content-desc", ""))
+    ]:
+        node.getparent().remove(node)
+    return etree.tostring(root, encoding="unicode")
+
+
+def with_gesture_navigation(hierarchy, lowered=0):
+    """`hierarchy` as a phone with gesture navigation draws it: no navigation bar, so that the
+    feed runs to the bottom of the screen, with the feed's content `lowered` pixels lower and its
+    bounds clipped to the screen there, as Android clips them."""
+    root = etree.fromstring(hierarchy.encode("utf-8"))
+    for node in [
+        n for n in root.iter("node") if n.get("resource-id") == SYSTEM_NAVIGATION
+    ]:
+        node.getparent().remove(node)
+    column = next(
+        n for n in root.iter("node") if n.get("resource-id") == "feed_lazy_column"
+    )
+    height = CAPTURED_SIZE[1]
+    for node in (
+        n for child in column.iterchildren("node") for n in child.iter("node")
+    ):
+        left, top, right, bottom = parse_bounds(node.get("bounds"))
+        top, bottom = (min(edge + lowered, height) for edge in (top, bottom))
+        node.set("bounds", f"[{left},{top}][{right},{bottom}]")
+    return etree.tostring(root, encoding="unicode")
+
+
+@pytest.mark.parametrize("gesture_navigation", [False, True])
+def test_a_receipt_cut_by_the_bottom_of_the_feed_counts_without_its_community(
+    gesture_navigation,
+):
+    # As soak run 01 met on the device: the post sat low on the screen, so its receipt ran past
+    # the bottom of the feed and the row naming the community was not drawn.
+    replay, reddit = started()
+    if gesture_navigation:
+        for name in ("feed-after-promoted", "feed-before-communities"):
+            replay.variants[name] = with_gesture_navigation(xml(name))
+        # Lower, so that the selected post runs past the bottom of the screen as well.
+        replay.variants["feed-body"] = with_gesture_navigation(xml("feed-body"), 50)
+    feed = replay.variants.get("feed-body", xml("feed-body"))
+    replay.screen = "feed-after-promoted"
+    reddit.advance()
+    screen = read_screen(feed, CAPTURED_SIZE)
+    _, chosen, *_ = screen.posts_within()
+    place = screen.items.index(chosen)
+    assert chosen.bounds[3] >= screen.feed_viewport[3]
+    title = chosen.title_bounds
+    middle = ((title[0] + title[2]) // 2, (title[1] + title[3]) // 2)
+    replay.long_presses["feed-body", tapped_label(feed, *middle)] = ["engage-home-menu"]
+    replay.transitions["engage-home-menu", SHOW_FEWER] = "feed-body-hidden"
+    replay.variants["feed-body-hidden"] = without_community_row(
+        receipt_in_place_of(feed, place, chosen.post.community)
+    )
+    replay.after_swipe["feed-body-hidden"] = "feed-before-communities"
+
+    assert reddit.act("not_interested", reddit.observe()) == ActionResult(advanced=True)
+
+    assert replay.taps.count(SHOW_FEWER) == 1
+    assert reddit.observe().source_key == selected("feed-before-communities").key
+
+
+def test_a_receipt_on_screen_that_names_no_community_is_uncertain():
+    replay, reddit = on_home()
+    replay.variants["engage-home-hidden"] = without_community_row(
+        xml("engage-home-hidden")
+    )
+
+    with pytest.raises(RedditError) as uncertain:
+        reddit.not_interested(reddit.observe())
+
+    assert uncertain.value.result.status == Status.UNCERTAIN
+    assert replay.taps.count(SHOW_FEWER) == 1
 
 
 @pytest.mark.parametrize("session", [in_community, in_results])

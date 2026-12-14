@@ -149,6 +149,23 @@ def test_another_users_profile_names_the_user_and_offers_back():
     )
 
 
+def test_a_profile_that_shows_no_username_still_reads_as_another_users_profile():
+    profile = screen("visit-profile-no-username")
+
+    assert profile.kind == "user_profile"
+    assert "Back" in profile.controls
+    assert profile.user.username is None
+    assert profile.user.display_name == "fixture_author_thirtynine"
+
+
+def test_the_birthday_prompt_reads_as_the_age_gate():
+    assert screen("visit-birthday-prompt").kind == "age_gate"
+
+
+def test_the_profile_that_failed_to_load_reads_as_unknown():
+    assert screen("visit-profile-error").kind == "unknown"
+
+
 @pytest.mark.parametrize(
     ("name", "media", "author"),
     [

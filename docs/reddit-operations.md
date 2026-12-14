@@ -8,6 +8,7 @@ Milestone 2 adds read-only browsing of the Home feed: the `home` workflow with t
 Milestone 3 adds read-only browsing of a search and of a community's own feed: the `search` and `subreddit` workflows, and `transition` between the three.
 Milestone 4 adds inspection: visits that read the selected post's full body, its comments, its author's profile, its media and its link, and come back.
 Milestone 5 adds engagement: the post's vote, its save, the membership of its community, and Show fewer posts like this on Home, with `undo_feedback`.
+Milestone 6 adds the release gates: a one-hour mixed soak over the three feeds, its coverage evaluator, and the checks of [Release gates](#release-gates).
 
 ## Pinned build
 
@@ -41,7 +42,7 @@ Any other workflow is refused with "Reddit supports Home, Search and Subreddit."
 Use case flow, for one Home session:
 
 1. `start(account, "home")` checks the build, brings Reddit to the front through its catalog entry when it is not, and leaves a community menu, a full-screen post or another tab with one Back or the bottom navigation.
-   Bars hidden by an earlier scroll are brought back with a downward flick, up to three times.
+   Bars hidden by an earlier scroll are brought back with a downward flick, up to three times; when they stay hidden, Reddit is stopped and launched again, which opens Home at its top with its bars.
 2. It taps You, reads `u/<name>` on the own profile, and refuses another account there with no further input.
    The account is a username, accepted with or without `u/` and in any case.
 3. It taps Home, leaves the Following tab for For You, and selects the first post that starts on screen, scrolled up into view when the screen cuts it before its body or media.
@@ -103,7 +104,7 @@ Use case flow, for one visit:
 
 1. The call checks that `observation` is of the selected post and that its budgets are counts, before any input.
 2. It taps where the selected post shows its title, the top quarter of its media, or for a search result the middle of the card's title band, and waits for the post detail or the media viewer.
-   A post whose title or media the bottom bar covers is scrolled up until the tapped part shows.
+   A post whose title or media the bottom bar covers, wholly or in part, is scrolled up until the tapped part shows whole, since a sliver above the bar is too thin to tap.
    A feed video that played to its end, as one does once its viewer was left, draws a replay control over the middle of its media that takes taps there and opens nothing, so the media is tapped near its top.
 3. It checks that the opened screen names the same post: the community and title of the detail, the author where the feed names one, or the title on the viewer while its overlays show.
 4. It reads, scrolling down at most `max_scrolls` times; nothing on the visited screen is tapped other than the author line, Post menu and Copy link.
@@ -132,7 +133,8 @@ A link of another community than the post's is refused.
 What is refused, as `UNSUPPORTED`:
 
 - a visit to a post whose title does not show, a media inspection of a post without media, and `inspect` on a search result, whose card shows no media: before any input;
-- a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back.
+- a detail visit to a search result that opens the media viewer, a video post, and `inspect_profile` on a detail that shows no author line: after the visit came back;
+- `inspect_profile` on a profile behind Reddit's age gate, which asks for a birthday that browsing never gives, and on a profile that shows no `u/` username to check against the author: after the visit came back, through the gate and the profile that failed to load under it.
 
 A refusal after the visit opened carries `returned` as a report does, and lands the same way: another post selected is a new occurrence, and no feed needs `recover()`.
 A refusal leaves browsing valid when it lands on a feed.
@@ -202,7 +204,7 @@ Once a change was sent, a failure to verify it raises `RedditError` with `Status
 Use case flow: the device-run driver (`scripts/eval/reddit_validation.py`, see [Device runs](#device-runs)) passes its account lock paths and the shared reservation check of `scripts/lab/controller_reservations.py` to `capture_session`, which takes the account locks and the device lock, runs the reservation check, connects one `Phone` with a deadline, and checks the build before it hands over the session.
 The driver does not take those locks itself, because a second take of the same lock in one process is refused.
 Each `snapshot(label)` checks the build again, then stores the hierarchy and the screenshot and records the label, the screen size and the build.
-The record also names the Git revision and the hash of every Python file under `taktik/core/social_media/reddit` and `taktik/core/shared`, of `scripts/lab/reddit_capture.py`, `scripts/eval/reddit_validation.py`, `scripts/eval/device_run.py`, `scripts/lab/pinned_capture.py` and `scripts/lab/controller_reservations.py`, and ends with the checked cleanup result.
+The record also names the Git revision and the hash of every Python file under `taktik/core/social_media/reddit` and `taktik/core/shared`, of `scripts/lab/reddit_capture.py`, `scripts/eval/reddit_validation.py`, `scripts/eval/device_run.py`, `scripts/eval/reddit_steps.py`, `scripts/eval/reddit_soak.py`, `scripts/eval/reddit_coverage.py`, `scripts/lab/pinned_capture.py` and `scripts/lab/controller_reservations.py`, and ends with the checked cleanup result.
 A refused build, an interruption or a failed cleanup is recorded, and the locks are released only after cleanup.
 
 Raw captures and screenshots stay in ignored local storage under `tests/smoke/`, because this repository is public.
@@ -237,7 +239,7 @@ The local configuration is a JSON file under ignored storage, such as `tests/smo
 
 `LocalConfig` refuses a configuration without a reservation database, so a run never skips the controller check.
 The check reads the controller's `personas` and `jobs` tables read-only, and a driver of any platform passes it to its capture session as `partial(check_reservations, databases=config.reservation_databases)`.
-The `home`, `subreddit-search`, `inspection` and `engagement` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
+The `home`, `subreddit-search`, `inspection`, `engagement` and `soak` workflows also need the account to verify, as an optional `"account": "<username>"` key of the same file; a run of them without it is refused before it connects.
 The file holds exactly these keys, so the account never comes from the command line or the log.
 
 Run it from the repository root into a new run folder:
@@ -248,6 +250,7 @@ python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow subreddit-search --community cats --query cats --advances 12 --output tests/smoke/reddit-plan/3-subreddit-search/run-06
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow inspection --community cats --query cats --output tests/smoke/reddit-plan/4-inspection/run-01
 python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow engagement --community cats --query "cat advice" --output tests/smoke/reddit-plan/5-engagement/run-04
+python -m scripts.eval.reddit_validation --config tests/smoke/reddit-plan/reddit-validation.json --workflow soak --community cats --query "cat advice" --seconds 5400 --output tests/smoke/reddit-plan/6-release-gates/run-01
 ```
 
 The home run starts on the account, observes, advances `--advances` times (12 by default) with an observation after each, presses the Home key, and recovers.
@@ -280,6 +283,8 @@ A refusal after a round trip may have changed the account fails the run too, ins
 A query whose results are mostly videos, such as `cats`, opens the media viewer for each of them and leaves no result to save; `cat advice` returns text posts.
 The log keeps the states and the hashes of the posts, and names neither the community nor the queries.
 
+The soak is described under [Mixed soak](#mixed-soak).
+
 ## Screen sizes
 
 Reader and driver code must work on any phone, not only on the capture phone.
@@ -288,7 +293,85 @@ Replay tests use 540 x 1170 and 1440 x 3120 besides the captured 720 x 1600.
 A rescaled capture changes geometry only; it cannot show a layout that another phone would arrange differently.
 `tests/unit/social_media/reddit/test_device_independence.py` fails when production Reddit code holds the captured width or height, as a number or inside text.
 
-## Checks
+## Release gates
 
-- The browsing workflow in `.github/workflows/browsing.yml` runs the Reddit tests on Python 3.10 and 3.14, and lints and formats the Reddit code, the capture scripts and the Reddit tests.
-- `scripts/build/verify_browsing_distribution.py` requires the Reddit package in both distributions.
+The plan releases the Reddit platform once every milestone is done and one mixed soak of an hour passes.
+
+### Mixed soak
+
+The soak is the `soak` workflow of `scripts/eval/reddit_validation.py`, written in `scripts/eval/reddit_soak.py`; it plays the round trips of the engagement run from `scripts/eval/reddit_steps.py`.
+It browses the way a consumer does, across the three feeds, for `--soak-seconds` (3600 by default), and changes the account only in round trips that end on the state they started from.
+
+Use case flow:
+
+1. It selects Taktik Keyboard, then plays rotations until the soak lasted its duration; a rotation that started before the end runs to its end, so `--seconds`, the session's deadline, leaves room for one more, such as 5400 for an hour.
+2. A rotation opens the community `--community`, the search `--query` and Home in turn, with `start` the first time and `transition` after.
+3. In each feed it browses `--soak-posts` posts (6 by default): it advances to the next post, observes it and runs one operation on it.
+   The operation is the one the post offers that ran least so far, round trips first on a tie: the vote, save, membership and Show fewer posts like this round trips of the engagement run, `read_more`, `inspect_thread`, `inspect_profile`, `inspect` (on a post with media), `copy_link`, or `watch`.
+   Each round trip runs at most 3 times in a soak, since it changes the account for a moment.
+4. It ends each rotation by leaving Reddit with the Home key and calling `recover()`.
+   The community and the search open at their top in each rotation, so a rotation browses their first posts again, each with the operation that ran least by then; Home comes back where the recovery left it, whose flick back to the bars selects an earlier post, so Home's first post may be one browsed before.
+5. The last step, `soak`, counts the rotations and the seconds browsed.
+
+What the soak handles, and goes on after:
+
+- a refusal, logged as `refused`;
+- a visit that comes back to another post, which is then the next post, with no advance;
+- a visit that lands on no feed, or a failure that ends browsing, which gets one `recover()`; each recovery of a post adds its cause to the post's `recovered_from` list, `off_feed` or the error's type and status only;
+- a search that found no posts, which ends the browsing of that feed; a feed that runs out after showing posts fails its next advance, which is recovered like any failure.
+
+What stops the soak: a recovery that fails, an `uncertain` outcome, and any failure of a round trip once it may have changed the account.
+The log of a post notes its operation before it runs, so a round trip that did not end shows in the log even when it raised.
+
+Every failure keeps its evidence in the run folder before anything moves away from it: the screen as `failure-<n>-<step>.png` and its hierarchy as `failure-<n>-<step>.xml`, named after the step's number and name, and listed in the step's `failure_evidence`.
+That holds for a failure that stops the run and for one the soak recovers from, where the capture comes before `recover()`, so a replay fixture for the failure can start from what the phone showed.
+
+### Coverage evaluator
+
+`scripts/eval/reddit_coverage.py` evaluates a soak's log; the driver writes its report into `run.json` as `soak`, and it can read a run log again:
+
+```sh
+python -m scripts.eval.reddit_coverage tests/smoke/reddit-plan/6-release-gates/run-01/run.json
+```
+
+The soak passes only on its gates, each in `soak.gates`:
+
+| Gate | Holds when |
+| --- | --- |
+| `duration` | the `soak` step browsed at least `--minimum-seconds` (3600 by default) |
+| `no_unhandled_stop` | the run ended without a failure |
+| `cleanup`, `keyboard_restored`, `locks_released` | the session's checks held |
+| `no_pending_mutation` | every round trip that started also ended |
+
+The coverage is reported and gates nothing, since rare content may not show in an hour: the rotations, the posts of each feed, their media and caption types, the kinds of items skipped, the outcomes of each operation, the recoveries after a failure and the planned ones, the visits that landed elsewhere, and the posts whose title and body split was a guess.
+`not_reached` names each feed, media type and operation that no post showed or verified.
+
+### Checks
+
+- The browsing workflow in `.github/workflows/browsing.yml` runs on every pull request and on every push to `main`, the platform branches and `integration/reddit`.
+  It runs the Reddit tests on Python 3.10 and 3.14, and lints and formats the Reddit code, the capture scripts, the run driver, the coverage evaluator and their tests.
+- Its audits job runs the script tests, the tree layout audit among them, on both Pythons.
+- `scripts/build/verify_browsing_distribution.py` requires the Reddit package in both distributions, byte for byte as in the checkout, and refuses a distribution that holds a browsing source the checkout no longer has, such as a module a stale `build/` folder kept.
+
+## Supported scope and known limits
+
+Supported on the pinned build `2026.48.2` (`2648040`), in English:
+
+- Home in the For You feed, with or without the For You and Following tabs, the Posts results of a search, and a community's own feed opened from its search suggestion.
+- Text, image, album, video and link posts as the feed card shows them; promoted posts, interactive app posts, crossposts, the Suggested communities module, community highlights, related searches and anything else unrecognized are passed and logged in `navigation_gaps`.
+- The inspections, the engagements and their refusals of [Inspection](#inspection) and [Engagement](#engagement).
+
+Known limits:
+
+- Only the pinned build is accepted; any other build is refused before any input.
+- Labels are English only.
+- Physical evidence comes from one phone, the Galaxy A06 at 720 x 1600; other sizes are covered by rescaled replays only.
+- Crossposts are passed, not read, and the related searches between results are passed as unknown items.
+- Link posts, a hidden score, NSFW, spoiler and flair labels inside a feed card's description have no capture.
+- A search result shows no author, body or media type, offers no vote and no `inspect`, and a video result opens the media viewer, so the detail visits are refused on it.
+- Search tabs other than Posts, sort and time filters, the Popular feed, and a community's own post filters are not used; a community Reddit does not suggest for its name cannot be opened.
+- Rows of more replies and collapsed comments are reported, never expanded, and the thread report never claims the whole thread; a profile is read from its header only.
+- A share link names no native post ID; only a comments link does.
+- Votes on comments, awards, replies, commenting and posting are out of scope.
+- The vote is read from the colors of the vote control in a screenshot, as no hierarchy tells it.
+- A post is framed only until its header, title and media type read, so in a community feed the selected post can sit in the lower third of the screen with most of its media below it; `watch`, which sends no input, then dwells on a video that is mostly out of view.

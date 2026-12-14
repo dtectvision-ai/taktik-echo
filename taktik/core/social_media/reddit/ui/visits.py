@@ -12,6 +12,7 @@ from taktik.core.social_media.reddit.ui.labels import (
 )
 
 USERNAME = "profile_username_text"
+PROFILE_LOADED = "profile_details_loaded_content"
 DISPLAY_NAME = "profile_name"
 HIGHLIGHTS = {
     "karma": "profile_highlights_karma",
@@ -27,10 +28,11 @@ UNLABELLED_OVERLAYS = {"gallery_indicator", "bottom_controls"}
 
 @dataclass(frozen=True)
 class UserProfile:
-    """Another user's profile: the username without `u/`, the display name, and the highlights
-    as their labels show them, such as "726,181 Karma"."""
+    """Another user's profile: the username without `u/`, None on a profile that shows no
+    username line, the display name, and the highlights as their labels show them, such as
+    "726,181 Karma"."""
 
-    username: str
+    username: str | None
     display_name: str | None
     karma: str | None
     contributions: str | None
@@ -56,7 +58,12 @@ class Viewer:
 
 
 def read_user_profile(ids):
-    username = (ids[USERNAME].get("text") or "").removeprefix(ACCOUNT_PREFIX)
+    shown = ids.get(USERNAME)
+    username = (
+        (shown.get("text") or "").removeprefix(ACCOUNT_PREFIX)
+        if shown is not None
+        else None
+    )
     highlights = {
         name: ids[node].get("content-desc") or None if node in ids else None
         for name, node in HIGHLIGHTS.items()

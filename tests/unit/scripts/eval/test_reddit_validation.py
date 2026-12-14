@@ -35,6 +35,7 @@ from unit.social_media.reddit.search import (
 from scripts.eval import reddit_validation
 from scripts.eval.reddit_validation import (
     Targets,
+    Workflow,
     locks_released,
     select_keyboard,
     validate,
@@ -254,7 +255,9 @@ def test_a_workflow_that_enters_text_selects_the_keyboard_first(tmp_path, monkey
         select_keyboard(run)
         run.step("type", lambda: {"selected": bool(selected)})
 
-    monkeypatch.setitem(reddit_validation.WORKFLOWS, "typing", typing)
+    monkeypatch.setitem(
+        reddit_validation.WORKFLOWS, "typing", Workflow(typing, needs_account=False)
+    )
     record, _ = run(replay, tmp_path, workflow="typing")
     assert [step["step"] for step in record["steps"]] == ["keyboard", "type"]
     assert record["steps"][1]["selected"] and record["status"] == "passed"

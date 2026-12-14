@@ -37,7 +37,9 @@ up. `keyboard_selections` counts the
 selections of Taktik Keyboard; `route_keyboard` routes the keyboard helpers to the replays.
 
 Reddit starts in front. A stop or the Home key puts the launcher in front, and a launch brings
-Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture.
+Reddit back on `screen`, after `loading_seconds` of the replay clock on the loading capture; a stop
+first moves `screen` to `restarted` where a test names the capture Reddit starts afresh on.
+No launcher capture exists, so the launcher reads as an empty hierarchy and a blank screenshot.
 """
 
 import json
@@ -73,6 +75,9 @@ VOTE_PILLS = {
 REPLAYS = weakref.WeakValueDictionary()
 
 
+LAUNCHER_HIERARCHY = '<hierarchy rotation="0" />'
+
+
 def xml(name):
     return (FIXTURES / (name + ".xml")).read_text(encoding="utf-8")
 
@@ -94,6 +99,7 @@ class Replay:
         self.transitions = {}
         self.returns = {}
         self.running = True
+        self.restarted = None
         self.loading_seconds = 0
         self.launched_at = None
         self.launches = []
@@ -159,9 +165,6 @@ class Replay:
         return LAUNCHER, LAUNCHER_ACTIVITY
 
     def shown(self):
-        if not self.running:
-            # No launcher capture exists, so a read of it is a test that went astray.
-            pytest.fail("The replay has no capture of the launcher.")
         if self.launched_at is not None and (
             self.now - self.launched_at < self.loading_seconds
         ):
@@ -169,6 +172,8 @@ class Replay:
         return self.screen
 
     def dump_hierarchy(self):
+        if not self.running:
+            return LAUNCHER_HIERARCHY
         displayed = self.displayed()
         self.in_motion = None
         return displayed
@@ -197,6 +202,7 @@ class Replay:
         self.stops.append(package)
         if package == self.package:
             self.running = False
+            self.screen = self.restarted or self.screen
 
     def screenshot(self):
         image = Image.new("RGB", self.size)

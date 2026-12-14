@@ -62,6 +62,31 @@ def test_missing_or_stale_runtime_files_fail_the_gate(tmp_path, suffix, change, 
         distribution.verify_archive(path, expected)
 
 
+@pytest.mark.parametrize("suffix", [".whl", ".tar.gz"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "taktik/core/social_media/reddit/services/browsing/removed.py",
+        "taktik/core/shared/phone_interaction/removed.py",
+    ],
+)
+def test_a_browsing_source_the_checkout_no_longer_has_fails_the_gate(
+    tmp_path, suffix, name
+):
+    expected = distribution.browsing_files(CORE)
+    path = archive(tmp_path, suffix, {**expected, name: b"left by an old build"})
+    with pytest.raises(ValueError, match=f"unexpected {name}"):
+        distribution.verify_archive(path, expected)
+
+
+@pytest.mark.parametrize("suffix", [".whl", ".tar.gz"])
+def test_other_code_beside_the_browsing_packages_is_not_the_gate_s(tmp_path, suffix):
+    expected = distribution.browsing_files(CORE)
+    files = {**expected, "taktik/core/social_media/instagram/manager.py": b"other"}
+    path = archive(tmp_path, suffix, files)
+    assert distribution.verify_archive(path, expected) == len(expected)
+
+
 def test_the_reddit_code_is_part_of_the_browsing_distribution():
     assert {
         "taktik/core/social_media/reddit/__init__.py",

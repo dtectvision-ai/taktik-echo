@@ -74,6 +74,23 @@ def test_recover_launches_a_reddit_that_is_not_in_front(size):
     assert reddit.observe().community == "fixture_sub_01"
 
 
+def test_recover_starts_reddit_afresh_when_flicks_leave_its_bars_hidden():
+    # As soak run 04 met on the device: brought back after the Home key, Reddit showed Home with
+    # its bars hidden, and three flicks scrolled the feed without bringing them back.
+    replay, reddit = failed("feed-after-back")
+    replay.running = False
+    replay.after_reveal = {}
+    replay.restarted = "home-tabs"
+
+    reddit.recover()
+
+    assert len(replay.gestures) == 3
+    assert replay.stops == [MANIFEST["package"]]
+    assert replay.launches[-2:] == [(MANIFEST["package"], MANIFEST["activity"])] * 2
+    assert replay.taps == ["You", "Home"]
+    assert reddit.browsing_valid
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_recover_onto_a_feed_without_a_selectable_post_selects_the_first_one_scrolled_in(
     size,

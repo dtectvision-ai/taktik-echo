@@ -40,7 +40,9 @@ ROUTE_MOVES = 3
 LEAVE_MOVES = 5
 # Hidden bars come back on a downward flick. On the Galaxy A06 a controlled downward scroll right
 # after Reddit resumed left them hidden in most tries, and a flick brought them back in each try;
-# the spare flicks cover a flick that lands while the feed still settles.
+# the spare flicks cover a flick that lands while the feed still settles. In soak run 04 three
+# flicks after a resume scrolled the feed and left the bars hidden, so Reddit is then started
+# afresh, which opens Home at its top with its bars.
 REVEALS = 3
 # Shares of the scroll region's height; the phone refuses a scroll above 0.8 of its region.
 DEFAULT_TRAVEL = 0.6
@@ -369,22 +371,23 @@ class Reddit:
     def _back_from(self, screen, keyed):
         if BACK in screen.controls and screen.kind not in keyed:
             self._tap(screen, BACK)
-            reached = self._after_back(screen.kind)
-            if reached.kind != screen.kind:
+            reached = self._after_back(screen)
+            if left(screen, reached):
                 return reached
         self._back()
-        return self._left(screen.kind)
+        return self._left(screen)
 
-    def _after_back(self, kind):
-        """The screen once it shows no `kind`, or as it is when it still does after the polls."""
+    def _after_back(self, screen):
+        """The screen once it left `screen`, or as it is when it still shows after the polls."""
         try:
-            return self._left(kind)
+            return self._left(screen)
         except RedditError:
             return self._snapshot()
 
-    def _left(self, kind):
+    def _left(self, screen):
         return self._settled(
-            lambda s: s.kind not in ("loading", kind), f"Reddit leaving {kind}"
+            lambda s: s.kind != "loading" and left(screen, s),
+            f"Reddit leaving {screen.kind}",
         )
 
     def _land(self, screen, source_key):
@@ -405,8 +408,10 @@ class Reddit:
         return self._with_bars(screen, offers_profile, "its profile")
 
     def _with_bars(self, screen, arrived, goal):
-        """The screen `arrived` accepts, its bars brought back by flicking the feed if needed."""
-        return self._route(screen, arrived, self._reveal_bars, goal, REVEALS)
+        """The screen `arrived` accepts, its bars brought back by flicking the feed if needed, and
+        by starting Reddit afresh once the flicks leave them hidden."""
+        moves = [*[self._reveal_bars] * REVEALS, self._restart_from_feed]
+        return self._route(screen, arrived, moves, goal)
 
     def _own_profile(self, screen):
         if screen.kind != "profile":
@@ -417,24 +422,24 @@ class Reddit:
 
     def _for_you(self, screen):
         """Return to the For You feed from another tab, the Following feed or one overlay."""
-        return self._route(
-            screen, is_feed, self._toward_for_you, "its Home feed", ROUTE_MOVES
-        )
+        moves = [self._toward_for_you] * ROUTE_MOVES
+        return self._route(screen, is_feed, moves, "its Home feed")
 
-    def _route(self, screen, arrived, move, goal, moves):
-        """The screen `arrived` accepts, reached from `screen` with one Back on an overlay and at
-        most `moves` calls of `move`, which returns whether it found a move to make."""
+    def _route(self, screen, arrived, moves, goal):
+        """The screen `arrived` accepts, reached from `screen` with one Back on an overlay and the
+        `moves` in turn, each of which returns whether it found a move to make."""
         backed = False
+        moves = iter(moves)
         while not arrived(screen):
             if screen.kind in OVERLAYS and not backed:
                 self._back()
                 backed = True
-            elif moves and move(screen):
-                moves -= 1
             else:
-                raise RedditError.unsupported(
-                    f"Reddit shows no way to {goal} from {screen.kind}."
-                )
+                move = next(moves, None)
+                if move is None or not move(screen):
+                    raise RedditError.unsupported(
+                        f"Reddit shows no way to {goal} from {screen.kind}."
+                    )
             screen = self._settled()
         return screen
 
@@ -518,6 +523,17 @@ class Reddit:
         self._gesture("flick", region, "down", travel)
         return True
 
+    def _restart_from_feed(self, screen):
+        """Stop Reddit and launch it again, and tell whether it could: only the feed hides its
+        bars."""
+        if screen.kind != "feed":
+            return False
+        self.guard.check()
+        self.phone.command("stop", APP["package"]).require()
+        self.phone.wait(APP["stop_wait"], purpose="readiness")
+        self._in_front()
+        return True
+
     def _scroll_region(self, screen):
         region = screen.scroll_region(screen.size[0] * NARROWEST_REGION)
         if region is None:
@@ -530,6 +546,15 @@ class Reddit:
         self.guard.check()
         self.phone.gesture(intent, direction, region, distance=travel).require()
         self.phone.wait(SCROLL_SECONDS, purpose="readiness")
+
+
+def left(screen, reached):
+    """Whether `reached` is past `screen`: another kind, or another unknown screen, since unknown
+    stands for every screen browsing does not read, such as a prompt over a page that failed to
+    load."""
+    return reached.kind != screen.kind or (
+        screen.kind == "unknown" and reached != screen
+    )
 
 
 def offers_profile(screen):

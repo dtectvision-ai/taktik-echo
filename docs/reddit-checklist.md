@@ -1094,4 +1094,107 @@ Runs that ran an earlier commit:
 
 ## Milestone 6: Release gates
 
-Not started.
+The release gates of the whole platform: one mixed soak of an hour across Home, Search and Subreddit completes with no unhandled stop, clean cleanup and no pending mutation, and its feature coverage is reported without gating it.
+`scripts/eval/reddit_validation.py` gains the workflow `soak`, written in `scripts/eval/reddit_soak.py` with the engagement run's round trips moved to `scripts/eval/reddit_steps.py`, and `scripts/eval/reddit_coverage.py` evaluates its log.
+No item of this milestone depends on rare content, so none needs a search budget; what the soak reaches is reported only.
+
+Tests:
+
+- `tests/unit/scripts/eval/test_reddit_coverage.py`
+- `tests/unit/scripts/eval/test_reddit_soak.py`
+- `tests/unit/scripts/eval/test_reddit_validation.py`
+- `tests/unit/scripts/eval/test_device_run.py`
+- `tests/unit/scripts/lab/test_reddit_capture.py`
+- `tests/unit/scripts/build/test_verify_browsing_distribution.py`
+- `tests/unit/social_media/reddit/test_ci_wiring.py`
+
+Red check: on 2026-12-13, the new tests ran against `origin/integration/reddit` (commit d13370eb): `test_reddit_coverage.py` and `test_reddit_validation.py` failed to import the missing evaluator and soak, 4 distribution tests failed on an archive with a browsing source the checkout lacks, and 3 CI wiring tests failed on the missing lint paths and integration branch.
+The tests of `DeviceRun.note` were written with their implementation, not before it.
+No review of the acceptance list and the tests was recorded before the implementation: the milestone ran unattended.
+
+### Coverage evaluator
+
+- [x] `validated on device` A soak passes on its gates alone: its duration, no unhandled stop, a clean cleanup, the phone's keyboard back, the locks released and no pending mutation.
+  Run 06: every gate held and the soak passed (`soak.gates` and `soak.passed` in `run.json`).
+- [x] `validated on device` The duration is one hour by default, and a shorter one can be asked for.
+  Run 06 asked for none and was held to 3600 seconds; probe 02 asked for 0 and passed after one rotation (`soak.minimum_seconds` in each `run.json`).
+- [x] `validated on device` A round trip whose step did not end leaves a pending mutation; a refused one changed nothing.
+  Run 01, step `r01-home-3`: the hide that raised failed the `no_pending_mutation` gate; run 06 refused one save and kept that gate.
+- [x] `validated on device` The coverage counts the rotations, the posts of each feed, their media and caption types, the skipped items, the outcome of each operation, the recoveries after a failure and the planned ones, the visits that landed elsewhere and the ambiguous titles, and gates nothing.
+  Run 06: `soak.coverage` in `run.json` holds each count, listed under Device run below.
+- [x] `validated on device` `not_reached` names each feed, media type and operation that no post showed or verified.
+  Run 06 met no link post, and `not_reached` names `media:link` only.
+- [x] `passing` The evaluator reads a run log again from the command line and exits on its verdict.
+
+### Mixed soak accounting
+
+- [x] `validated on device` A rotation opens the community, the search and Home, browses a few posts in each with one operation per post, leaves Reddit with the Home key and recovers; rotations repeat until the soak lasted its duration.
+  Run 06: 9 rotations of 6 post steps in each feed, each ending with `leave` and `recover` steps, until 3916.2 seconds (the `soak` step).
+- [x] `validated on device` Each post takes the operation it offers that ran least so far, and each round trip runs at most 3 times.
+  Run 06: each round trip ran 3 times and each visit 25 times, refusals included (`soak.coverage.operations`).
+- [x] `validated on device` A refusal is logged and the soak goes on; a refused round trip changed nothing.
+  Run 06 logged 28 refusals as `refused` outcomes and went on; its refused save left no pending mutation.
+- [x] `validated on device` A failure that ends browsing gets one recovery, logged by the error's type and status only, and the soak goes on; a recovery that fails stops it.
+  Run 04: steps `r01-subreddit-6`, `r02-subreddit-6` and `r02-search-1` recovered and logged `RedditError: failed` or `InteractionError: failed`, then the failed recovery `r02-recover` stopped the soak.
+- [x] `passing` Each recovery of a post, an off-feed landing's included, is listed in its `recovered_from` and counted among the recoveries after a failure.
+- [x] `passing` A visit that lands on another post is not advanced past, and one that lands off the feed is recovered.
+- [x] `passing` A search that found no posts ends the browsing of that feed; a feed that runs out after showing posts fails its next advance, which is recovered like any failure.
+- [x] `passing` An uncertain change, or a refusal after a round trip's change, stops the soak with a pending mutation; the vote and join round trips of the engagement run now fail on such a refusal too, as the save and hide round trips did.
+- [x] `validated on device` A post's operation is noted before it runs, so the log names a round trip that raised.
+  Run 01, step `r01-home-3`: the failed step names its operation, `not_interested`.
+- [x] `passing` Every failure keeps the screen and the hierarchy it left in the run folder, as `failure-<n>-<step>.png` and `.xml`, before the soak recovers from it or the run ends; a session that can no longer read logs the capture as unavailable.
+- [x] `validated on device` The soak's log names no account, community, author, query or post text.
+  Run 06: `run.json` and `result.json` hold neither the account nor the community nor the query, and posts appear as hashed keys only.
+- [x] `passing` The capture record hashes the soak, its shared steps and the evaluator with the driver.
+
+### Found by the soak, fixed in this milestone
+
+Each was met by a soak run and reproduced first by a replay test that failed with the device's error, before its fix.
+
+- [x] `passing` A hide whose receipt runs past the bottom of the feed is verified: the receipt in the post's place names no community there, because Reddit has not drawn the row that names it; a receipt on screen that names no community is still `uncertain`.
+  Run 01, step `r01-home-3`: a Home post below a promoted post was hidden, its receipt ran past the bottom of the screen (`step-19-r01-home-3.png`), and the hide was reported `uncertain` although it happened; probe 03 tapped the receipt's Undo and the post came back (`001-undone.png`).
+- [x] `passing` Copy link waits until the post menu it closes is gone before it comes back: right after the copy, Reddit showed the menu's sheet emptied, which no visit leaves.
+  Run 01, step `r01-search-1`: the copy came back `off_feed` from the first search result, and the soak recovered.
+- [x] `passing` Leaving goes on past an unknown screen that Back turns into another unknown screen: a prompt Reddit draws over a page, closed onto a page that failed to load.
+  Run 03, step `r02-search-1`: the author line opened a full-screen prompt to add a birthday (`read-02150-hierarchy.xml`), the profile read timed out under it, and recovery's Back closed it onto the author's profile, which showed `Looks like Reddit is having some trouble.` with Retry (`step-33-r02-search-1.png`); both read as unknown, so leaving stopped the soak.
+  The two screens are the fixtures `visit-birthday-prompt.xml` and `visit-profile-error.xml`.
+- [x] `passing` A profile behind Reddit's age gate, its prompt for a birthday, is refused: browsing never answers the prompt, which would change the account, and comes back through the prompt and the profile that failed to load under it.
+  Run 04, step `r02-search-1`: the same author's profile showed the prompt again (`read-02459-hierarchy.xml`); the leaving fixed after run 03 came back, and the soak recovered from the failure.
+- [x] `passing` A profile that shows no `u/` username line is refused after coming back, since nothing tells it is the author's.
+  Run 04, step `r01-subreddit-6`: the author line opened a profile with a display name and a description only (`read-00715-hierarchy.xml`), which read as unknown until the profile read timed out, and the soak recovered; it is the fixture `visit-profile-no-username.xml`.
+- [x] `passing` A title or a media target is scrolled up until it shows whole before its tap or long press, as a target the bottom bar cuts to a sliver is too thin to tap.
+  Run 04, step `r02-subreddit-6`: the selected post's title showed 8 pixels above the bottom bar (`read-02347-hierarchy.xml`), the phone refused the tap with "Excluded controls leave no usable touch region.", and the soak recovered.
+- [x] `passing` Bars that three flicks leave hidden come back with Reddit stopped and launched again, which opens Home at its top with its bars; bars still hidden after that stop the start or the recovery as before.
+  Run 04, step `r02-recover`: brought back after the Home key, Reddit showed Home with its bars hidden (`step-47-r02-recover.png`), and three flicks scrolled the feed back without bringing them back (`read-03301` to `read-03309`), so recovery found no way to the profile.
+  The captures already hold that state, `feed-after-back.xml`, so the reproduction replays it with flicks that leave it as it is.
+
+### Distribution and CI
+
+- [x] `passing` Both distributions carry the Reddit code byte for byte, and one that holds a browsing source the checkout no longer has fails the distribution gate.
+- [x] `passing` The browsing workflow lints and formats the evaluator and its test, runs the evaluator tests and the tree layout audit on Python 3.10 and 3.14, and runs on every push to `integration/reddit`.
+
+### Device run
+
+On the Galaxy A06, Reddit `2026.48.2`, from the community `cats`, the search `cat advice` and Home, with `--seconds 5400`; the evidence stays in ignored local storage under `tests/smoke/reddit-plan/6-release-gates/` in the main checkout.
+Each run is listed, failed ones included, with what it showed; every failure was reproduced by a replay test before its fix.
+
+- `probe-01`, 2026-12-13: failed before any input; the reservation check could not open two controller databases of a workspace that no longer exists, and the local run configuration was moved to the two that exist.
+- `probe-02`, commit `bf3ead493`, a soak of one rotation of 3 posts per feed: passed in 372.5 seconds, with every operation verified and every gate held.
+- `run-01`, commit `163e6071c`: failed at 580.9 seconds on `r01-home-3`, a hide reported `uncertain` although it happened; its receipt ran past the bottom of the screen.
+  `probe-03` tapped the receipt's Undo and the post came back, so no change was left on the account.
+  It also showed Copy link coming back `off_feed`, recovered.
+- `run-02`, commit `047ca81bc`: interrupted at 316.7 seconds, between two steps, to run the Copy link fix; its cleanup, keyboard and locks held, and no change was pending.
+- `run-03`, commit `89c8e6c2d`: failed at 899.9 seconds on `r02-search-1`, where recovery could not back out of the birthday prompt and the profile that failed to load under it; no change was pending, and the cleanup, keyboard and locks held.
+- `run-04`, commit `b0872814a`: failed at 1349.8 seconds on `r02-recover`, where three flicks left Home's bars hidden; before that it recovered from the age gate, the profile without a username and the title cut to a sliver; no change was pending, and the cleanup, keyboard and locks held.
+- `run-05`, commit `4d965dc6e`: the profile without a username and the age-gated profile were refused as planned, then the run failed at 1060 seconds on `r02-search-5` when the phone left adb; the host's lid was closed at 18:11 and the host suspended at 18:17, so the cleanup and the keyboard restore could not reach the phone and its failure capture is unavailable.
+  The phone kept its uptime; once it was back, no controller had reserved it, the account lock was free, it showed the launcher, and the Samsung keyboard was selected again by hand; no change was pending, since the failed step was a visit.
+
+- `run-06`, commit `17120665f`: passed in 3923.2 seconds with every gate held: 9 rotations, 54 post steps in each feed, no unhandled stop, a clean cleanup, the keyboard back, the locks released and no pending mutation.
+  The 54 steps of each feed met 22 distinct community posts, 9 distinct search results and 45 distinct Home posts, as each rotation opens the community and the search at their top.
+  Every operation was verified at least once: the vote, save, membership and Show fewer posts like this round trips 3, 2, 3 and 3 times, and `read_more` 23, `inspect_thread` 24, `inspect_profile` 5, `inspect` 25, `copy_link` 21 and `watch` 25 times.
+  It refused `inspect_profile` on 13 video posts of the community and Home, whose title opens the media viewer, and 15 operations on search results (`inspect_profile` 7, `copy_link` 4, `read_more` 2, `inspect_thread` 1, save 1), where a result's detail visit can open the media viewer; the log keeps no refusal message, so those 15 are not broken down by reason.
+  No failure needed a recovery, and the 9 planned recoveries after the Home key all held.
+  It met 17 promoted posts and 9 community modules, skipped, and video, album, image and text posts; `not_reached` names only the `link` media type.
+
+Every one of the 255 screenshots of `run-06` was reviewed against its step on 2026-12-13, in `docs/validation/2026-12-13-reddit.md`: none shows a wrong screen, a menu, sheet, dialog or keyboard left open, or a state its step record contradicts.
+Still open: the user's look at a sample of the screenshots of `run-06`.

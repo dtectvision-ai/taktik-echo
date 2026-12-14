@@ -41,7 +41,6 @@
   "scripts/audits/audit_workflow_registry.py": 10,
   "scripts/audits/inventory_capabilities.py": 10,
   "scripts/dev/check_problematic_page_detector.py": 42,
-  "scripts/eval/replay_models.py": 18,
   "scripts/repairs/backfill_niche_categories.py": 8,
   "scripts/repairs/merge_duplicate_regions.py": 8,
   "scripts/repairs/repair_collab_post_authors.py": 9,

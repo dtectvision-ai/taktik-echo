@@ -1,4 +1,5 @@
-"""Check built archives contain the checkout's browsing code and native assets."""
+"""Check built archives contain the checkout's browsing code and native assets, and no browsing
+source the checkout no longer has, such as a module an old `build/` folder still holds."""
 
 import argparse
 import hashlib
@@ -7,17 +8,22 @@ import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-
-def browsing_files(root):
-    root = Path(root)
-    paths = set()
+BROWSING_PACKAGES = tuple(
+    f"taktik/core/{package}/"
     for package in (
         "social_media/x",
         "social_media/facebook",
         "social_media/reddit",
         "shared/phone_interaction",
-    ):
-        paths.update((root / "taktik/core" / package).rglob("*.py"))
+    )
+)
+
+
+def browsing_files(root):
+    root = Path(root)
+    paths = set()
+    for package in BROWSING_PACKAGES:
+        paths.update((root / package).rglob("*.py"))
     for name in (
         "browsing.py",
         "platform_browser.py",
@@ -74,7 +80,14 @@ def verify_archive(path, expected):
             raise ValueError(f"{path.name}: missing {name}")
         if files[name] != data:
             raise ValueError(f"{path.name}: checkout content differs for {name}")
+    for name in sorted(files):
+        if browsing_source(name) and name not in expected:
+            raise ValueError(f"{path.name}: unexpected {name}")
     return len(expected)
+
+
+def browsing_source(name):
+    return name.endswith(".py") and name.startswith(BROWSING_PACKAGES)
 
 
 def main():

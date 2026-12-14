@@ -18,6 +18,7 @@ from taktik.core.social_media.reddit.services.browsing.inspection import (
     open_detail,
     shown_target,
     visible,
+    visible_whole,
     visit,
 )
 from taktik.core.social_media.reddit.services.browsing.version import (
@@ -98,10 +99,6 @@ def on_screen(app, key):
         return None
     item = next((i for i in screen.posts_within() if i.key == key), None)
     return (screen, item) if item is not None else None
-
-
-def visible_whole(rect, screen):
-    return rect is not None and visible(rect, screen) == rect
 
 
 # Votes
@@ -391,7 +388,8 @@ def not_interested(app):
 
 
 def title_shown(screen, item):
-    return visible(item.title_bounds, screen) is not None
+    """Framed as the post menu's long press frames it, so that the place of the post holds."""
+    return visible_whole(item.title_bounds, screen)
 
 
 def hidden(app, place, community):
@@ -400,8 +398,20 @@ def hidden(app, place, community):
     screen = app._snapshot()
     if not app.feed.shows(screen) or place >= len(screen.items):
         return None
-    receipt = screen.items[place].receipt
-    return screen if receipt is not None and names(receipt, community) else None
+    item = screen.items[place]
+    return screen if receipt_of(item, community, screen.feed_viewport[3]) else None
+
+
+def receipt_of(item, community, bottom):
+    """Whether the item is the receipt of a post of `community`. A receipt that reaches the
+    bottom of the feed names no community: the row that names it is not drawn yet. Android clips
+    bounds to the screen, so where the feed ends at the screen's bottom, a cut receipt ends there
+    too."""
+    if item.receipt is None:
+        return False
+    if item.receipt.community is None:
+        return item.bounds[3] >= bottom
+    return names(item.receipt, community)
 
 
 def names(receipt, community):
