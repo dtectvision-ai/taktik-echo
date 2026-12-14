@@ -320,3 +320,58 @@ def test_search_starts_from_the_top_bar_button_labelled_search(search):
     assert "Search" in search.taps and "Search Facebook" not in search.taps
     assert search.screen == "galaxy-a06/search-results-reels"
     assert browser.observe().workflow == "search"
+
+
+def with_tabs(name):
+    """Synthetic: the captured Home tab row over a captured feed screen, as Home."""
+    root = etree.fromstring(xml("galaxy-a06/" + name).encode())
+    tabs = etree.fromstring(xml("galaxy-a06/home-top").encode()).xpath(
+        './/*[starts-with(@content-desc,"Home, tab")]/..'
+    )[0]
+    tabs.set("drawing-order", "99")
+    facebook = next(w for w in root if w.get("package") == "com.facebook.katana")
+    facebook[0].append(tabs)
+    return etree.tostring(root, encoding="unicode")
+
+
+@pytest.mark.parametrize("name", ["feed-scrolled-4", "feed-after-comments-close"])
+def test_engagement_bar_with_a_counts_row_offers_the_count_as_comments_entry(name):
+    post = screen(name).posts[0]
+    labels = [c.label for c in post.controls]
+    assert "2.4K comments" in labels and "Comment" in labels
+    assert not any(label.startswith("Comment, ") for label in labels)
+
+
+def test_a_screen_with_only_an_engagement_bar_reads_as_feed():
+    root = etree.fromstring(xml("galaxy-a06/feed-scrolled-4").encode())
+    landmarks = './/*[starts-with(@content-desc,"More options for ") or starts-with(@content-desc,"View reel by")]'
+    for node in root.xpath(landmarks):
+        node.set("content-desc", "")
+    assert read_screen(etree.tostring(root, encoding="unicode"), SIZE).kind == "feed"
+    for node in root.xpath('.//*[@content-desc="Comment"]'):
+        node.set("content-desc", "Reply")
+    assert (
+        read_screen(etree.tostring(root, encoding="unicode"), SIZE).kind
+        == "unsupported"
+    )
+
+
+def test_comments_open_through_the_count_not_the_composer_button(a06):
+    a06.screens["counts-home"] = with_tabs("feed-scrolled-4")
+    a06.transitions["galaxy-a06/own-profile-top", "Home, tab 1 of 6"] = "counts-home"
+    a06.transitions["galaxy-a06/own-profile-top", "All, 1 of 3"] = "counts-home"
+    a06.transitions["counts-home", "2.4K comments"] = (
+        "galaxy-a06/comments-feed-photo-no-keyboard"
+    )
+    a06.transitions["galaxy-a06/comments-feed-photo-no-keyboard", "Close"] = (
+        "counts-home"
+    )
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    source = browser.observe()
+    assert source.author_display_name == "Context Corner"
+    a06.taps.clear()
+    report = browser.inspect_thread(source, max_scrolls=0)
+    assert a06.taps == ["2.4K comments", "Close"]
+    assert report["source_key"] == source.source_key
+    assert browser.observe(previous=source).identity == source.identity

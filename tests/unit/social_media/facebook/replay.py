@@ -24,10 +24,21 @@ def xml(name):
 def _clickables(hierarchy):
     """Each clickable node of a screen, as (bounds, label) in document order: read once per screen,
     not at every tap."""
-    from taktik.core.shared.ui.geometry import bounds, text_of
+    from taktik.core.shared.ui.geometry import bounds
 
     nodes = etree.fromstring(hierarchy.encode()).xpath('.//*[@clickable="true"]')
-    return tuple((rect, text_of(node)) for node in nodes if (rect := bounds(node)))
+    return tuple((rect, _label(node)) for node in nodes if (rect := bounds(node)))
+
+
+def _label(node):
+    """A wordless button is named by its one descendant text, as the reader names it."""
+    from taktik.core.shared.ui.geometry import text_of
+
+    label = text_of(node)
+    if label:
+        return label
+    texts = {text_of(n) for n in node.iterdescendants()} - {""}
+    return texts.pop() if len(texts) == 1 else ""
 
 
 def with_home_chrome(captured):

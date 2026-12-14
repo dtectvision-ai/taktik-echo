@@ -8,6 +8,7 @@ from taktik.core.shared.behavior.gesture_primitives import _minimum_controlled_t
 from taktik.core.shared.behavior.tap import free_tap_zone
 from taktik.core.shared.ui.geometry import bounds, free_regions, intersection, text_of
 from taktik.core.social_media.facebook.services.browsing.version import FacebookError
+from taktik.core.social_media.facebook.ui.engagement_bar import is_comment_count
 from taktik.core.social_media.facebook.ui.lengths import (
     bounds_tolerance,
     tap_region_minimum,
@@ -517,13 +518,8 @@ def inspect_media(app, *, index=0, frame_count=1, interval=1.0, max_scrolls=0):
 
 
 def _comment_control(source):
-    return source_control(
-        source,
-        lambda label: (
-            label.startswith("Comment, ")
-            or (source.kind == "reel" and re.fullmatch(r"[\d.,KMB]+ comments", label))
-        ),
-    )
+    """The comment count, never a Comment button that only opens the composer."""
+    return source_control(source, is_comment_count)
 
 
 def _entry_header(source, screen):
@@ -618,6 +614,13 @@ def _frame_comment_entry(app, source):
     return current, movement
 
 
+def _labelled(node, label):
+    """The node carries the label itself or, wordless, through its descendants' one text."""
+    if text_of(node):
+        return text_of(node) == label
+    return {text_of(n) for n in node.iterdescendants("node")} - {""} == {label}
+
+
 def _fresh_comment_entry(app, source):
     app.guard.check()
     raw, size = app._read_in_front()
@@ -652,7 +655,7 @@ def _fresh_comment_entry(app, source):
         [
             node
             for node in root.iter("node")
-            if text_of(node) == target.label
+            if _labelled(node, target.label)
             and bounds(node) == target.bounds
             and node.get("clickable") == "true"
             and native(node)
@@ -684,7 +687,7 @@ def _fresh_comment_entry(app, source):
 
 
 def _comment_entry_ready(source, screen):
-    if not any(c.label.startswith("Comment, ") for c in source.controls):
+    if not any(is_comment_count(c.label) for c in source.controls):
         return False
     target = _comment_control(source)
     spans = [span for span in source.spans if span.text == target.label]
@@ -693,7 +696,8 @@ def _comment_entry_ready(source, screen):
             "Comment entry requires unambiguous native control geometry."
         )
     span = spans[0]
-    if span.visible and span.bounds == target.bounds:
+    # The count is the control's own label on one layout and its child's text on another.
+    if span.visible and intersection(span.bounds, target.bounds) == span.bounds:
         return True
     if (
         not span.visible

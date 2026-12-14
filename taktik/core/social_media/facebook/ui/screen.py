@@ -22,6 +22,7 @@ from taktik.core.social_media.facebook.ui.constants import PACKAGE
 from .app_chrome import tab_bar_top, top_bar
 from .clipboard import receipt
 from .detail_header import detail_header
+from .engagement_bar import has_engagement_bar
 from .inspection import comments, comments_close_present, profile_actions, profile_name
 from .media import photo_sphere, photo_sphere_heading
 from .menus.labels import menu_labels
@@ -594,10 +595,7 @@ def _try_feed(facts):
     if not (
         navigation_modules(window, viewport, overlays)
         or any(value.startswith("More options for ") for value in targets)
-        or (
-            any(value.startswith("Comment, ") for value in targets)
-            and "Share button. Double tap to share the post." in targets
-        )
+        or has_engagement_bar(targets)
     ):
         return None
     return _feed_reading(facts, "feed", viewport)
