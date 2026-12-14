@@ -42,8 +42,9 @@ def with_home_chrome(captured):
 
 
 class Replay:
-    def __init__(self, screen="home", *, seed=1):
+    def __init__(self, screen="home", *, seed=1, size=(1080, 2340)):
         self.screen = screen
+        self.size = size
         self.launches = []
         self.taps = []
         self.gestures = []
@@ -79,7 +80,7 @@ class Replay:
         return SimpleNamespace(output=output, exit_code=0)
 
     def window_size(self):
-        return 1080, 2340
+        return self.size
 
     def dump_hierarchy(self):
         return (

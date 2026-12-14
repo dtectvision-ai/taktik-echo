@@ -6,8 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 from lxml import etree
-from unit.social_media.facebook.replay import FIXTURES, xml
+from unit.social_media.facebook.replay import FIXTURES, Replay, xml
+from unit.social_media.facebook.test_browser import ACCOUNT
 
+from taktik.core.shared.input import taktik_keyboard as keyboard
+from taktik.core.social_media.facebook.services.browsing import FacebookBrowser
 from taktik.core.social_media.facebook.services.browsing.engagement import settled_menu
 from taktik.core.social_media.facebook.ui.screen import read_screen
 from taktik.core.social_media.facebook.ui.startup import blank_startup
@@ -161,3 +164,159 @@ def test_blank_startup_shell_is_recognized_between_system_bar_windows():
         {"package": "com.example.other", "bounds": "[0,600][720,700]", "class": "x"}
     )
     assert not blank_startup(blank_shell(other), SIZE)
+
+
+TOP_BAR_TO_TABS = (0, 126, 720, 1405)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "home-top",
+        "home-relaunched",
+        "home-after-search-exit",
+        "home-chrome-revealed-midfeed",
+        "feed-after-profile-back",
+        "feed-after-media-back",
+        "feed-caption-expanded",
+        "feed-counts-row",
+    ],
+)
+def test_home_without_a_menu_button_reads_between_its_top_bar_and_tabs(name):
+    home = screen(name)
+    assert home.kind == "home"
+    assert home.viewport == TOP_BAR_TO_TABS
+    assert home.posts[0].author_display_name
+    assert not any(c.label == "Menu" for c in home.controls)
+
+
+def test_post_detail_reads_with_its_own_top_bar():
+    detail = screen("detail-post-from-timestamp")
+    assert detail.kind == "detail"
+    assert detail.viewport == BETWEEN_BARS
+
+
+def test_menu_tab_page_is_the_account_menu():
+    menu = screen("account-menu")
+    assert menu.kind == "account_menu"
+    assert not menu.posts
+
+
+def test_a_second_unknown_page_beside_the_menu_page_is_refused():
+    root = etree.fromstring(xml("galaxy-a06/account-menu").encode())
+    page = root.xpath('.//*[@resource-id="android:id/content"]')[-1]
+    extra = etree.SubElement(page, "node")
+    extra.attrib.update({**page[0].attrib, "bounds": "[0,600][720,900]"})
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert read.kind == "unsupported"
+
+
+def test_a_clickable_layer_below_the_top_bar_is_still_refused():
+    root = etree.fromstring(xml("galaxy-a06/home-top").encode())
+    bar = root.xpath('.//*[@class="android.widget.FrameLayout" and @clickable="true"]')[
+        0
+    ]
+    bar.set("bounds", "[0,600][720,683]")
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert read.kind == "unsupported"
+
+
+A06_START = {
+    ("galaxy-a06/home-top", "Profile, tab 4 of 6"): "galaxy-a06/own-profile-top",
+    # The link row is captured after scrolling; these two captures are not one gesture apart.
+    ("galaxy-a06/own-profile-top", "More profile settings"): (
+        "galaxy-a06/own-settings-scrolled-to-link"
+    ),
+    ("galaxy-a06/own-settings-scrolled-to-link", "Back"): (
+        "galaxy-a06/own-profile-top"
+    ),
+    ("galaxy-a06/own-profile-top", "Home, tab 1 of 6"): "galaxy-a06/home-top",
+    # The profile's filter tab lies beneath the Home tab, and the replay's hit test picks the
+    # smallest node instead of the one drawn on top, as the phone does.
+    ("galaxy-a06/own-profile-top", "All, 1 of 3"): "galaxy-a06/home-top",
+}
+
+
+@pytest.fixture
+def a06(monkeypatch):
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    replay = Replay("galaxy-a06/home-top", size=SIZE)
+    replay.transitions.update(A06_START)
+    return replay
+
+
+def test_account_verification_and_home_observation(a06):
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    assert browser.browsing_valid
+    assert a06.taps[:3] == ["Profile, tab 4 of 6", "More profile settings", "Back"]
+    assert a06.screen == "galaxy-a06/home-top"
+    assert not a06.gestures
+    assert browser.observe().author_display_name == "Errol Gager"
+
+
+class SearchReplay(Replay):
+    """Typing goes into the captured entry's field; Enter shows the captured All results."""
+
+    entry = "galaxy-a06/search-entry-empty"
+
+    def __init__(self):
+        super().__init__("galaxy-a06/home-top", size=SIZE)
+        self.transitions.update(A06_START)
+        self.transitions["galaxy-a06/home-top", "Search"] = self.entry
+        reels = "Reels search results, 2 of 7"
+        self.transitions["galaxy-a06/search-results-default", reels] = (
+            "galaxy-a06/search-results-reels"
+        )
+        self.query = "Search"
+
+    def dump_hierarchy(self):
+        value = super().dump_hierarchy()
+        if self.screen != self.entry:
+            return value
+        root = etree.fromstring(value.encode())
+        root.xpath('.//*[@class="android.widget.EditText"]')[0].set("text", self.query)
+        return etree.tostring(root, encoding="unicode")
+
+    def click(self, x, y):
+        if self.screen == self.entry:
+            self.transitions[self.screen, self.query] = lambda: None
+        super().click(x, y)
+
+    def press(self, key):
+        if key == "enter":
+            self.screen = "galaxy-a06/search-results-default"
+        else:
+            super().press(key)
+
+
+@pytest.fixture
+def search(monkeypatch):
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    replay = SearchReplay()
+    monkeypatch.setattr(
+        keyboard, "run_adb_shell", lambda *a: keyboard.TAKTIK_KEYBOARD_IME
+    )
+    monkeypatch.setattr(keyboard, "select_taktik_keyboard", lambda *a: True)
+    monkeypatch.setattr(keyboard, "wait_until_bound", lambda *a: None)
+    monkeypatch.setattr(keyboard, "restore_original_keyboard", lambda *a: True)
+
+    def clear(*args):
+        replay.query = ""
+        return True
+
+    def type_text(serial, value, **kwargs):
+        replay.query += value
+        return True
+
+    monkeypatch.setattr(keyboard, "clear_text_with_taktik_keyboard", clear)
+    monkeypatch.setattr(keyboard, "type_text_human", type_text)
+    return replay
+
+
+def test_search_starts_from_the_top_bar_button_labelled_search(search):
+    browser = FacebookBrowser(search.phone, {"search"})
+    browser.start(ACCOUNT, "search", "astronomy", search_tab="reels")
+    assert "Search" in search.taps and "Search Facebook" not in search.taps
+    assert search.screen == "galaxy-a06/search-results-reels"
+    assert browser.observe().workflow == "search"

@@ -814,8 +814,18 @@ class Facebook:
     def _search(self, screen, query, tab):
         from .search_input import enter_query
 
+        # Home's top bar sits above the content viewport; one account labels its Search button
+        # "Search Facebook" and another "Search".
+        entries = [
+            c.label
+            for c in screen.controls
+            if c.bounds[3] <= screen.viewport[1]
+            and (c.label == "Search" or c.label.startswith("Search "))
+        ]
+        if len(entries) != 1:
+            raise FacebookError.unsupported("No unique Search button in the top bar.")
         self.phone.select_keyboard().require()
-        self._tap(screen, "Search Facebook")
+        self._tap(screen, entries[0])
         self._wait(lambda s: s.kind == "search_entry", "global Search")
         enter_query(self, query)
         results = self._wait(

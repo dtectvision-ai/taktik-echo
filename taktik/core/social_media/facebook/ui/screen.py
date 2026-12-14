@@ -19,6 +19,7 @@ from taktik.core.shared.ui.tree_facts import once_per_dump, remembered
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
+from .app_chrome import tab_bar_top, top_bar
 from .clipboard import receipt
 from .detail_header import detail_header
 from .inspection import comments, comments_close_present, profile_actions, profile_name
@@ -93,6 +94,7 @@ class _Facts:
     comment_composers: list[_Element]
     follow_sheet: bool
     post_header: DetailHeader | None
+    top_bar: Rect | None
 
 
 @dataclass(frozen=True)
@@ -166,9 +168,10 @@ def _is_search_toolbar(node, viewport, size):
     )
 
 
-def _is_nested_layer(node, viewport, size):
+def _is_nested_layer(node, viewport, size, top_bar):
     return (
         node.get("class") == "android.widget.FrameLayout"
+        and bounds(node) != top_bar
         and text_of(node) != "Tap to show video controls"
         and not photo_sphere(node)
         and not photo_sphere_heading(node)
@@ -181,7 +184,7 @@ def _is_nested_layer(node, viewport, size):
     )
 
 
-def _require_single_native_layer(window, viewport, size, follow_sheet):
+def _require_single_native_layer(window, viewport, size, follow_sheet, top_bar):
     content = [n for n in window if bounds(n) and intersection(bounds(n), viewport)]
     if len(content) != 1 or (
         content[0].get("class") != "android.widget.LinearLayout" and not follow_sheet
@@ -195,9 +198,12 @@ def _require_single_native_layer(window, viewport, size, follow_sheet):
     for node in window.iter("node"):
         if node.get("visible-to-user") == "false":
             continue
-        if _is_nested_layer(node, viewport, size):
+        if _is_nested_layer(node, viewport, size, top_bar):
             raise _Refusal("unrecognized nested layer")
-        if node.get("resource-id") == "android:id/content" and len(node) != 1:
+        if (
+            node.get("resource-id") == "android:id/content"
+            and sum(bounds(page) != top_bar for page in node) != 1
+        ):
             raise _Refusal("unrecognized native content layers")
 
 
@@ -278,7 +284,8 @@ def _try_page_follow_settings(facts):
 
 
 def _try_account_menu(facts):
-    if "Close menu." in facts.labels and "Open profile switcher" in facts.labels:
+    drawer = "Close menu." in facts.labels and "Open profile switcher" in facts.labels
+    if drawer or facts.selected == ["Menu"]:
         return _reading(facts, "account_menu")
     return None
 
@@ -472,22 +479,13 @@ def _try_search_entry(facts):
     )
 
 
-def _below_headers(facts):
-    bottom = min(
-        (tab_rect[1] for n in facts.tabs if (tab_rect := bounds(n))),
-        default=facts.viewport[3],
-    )
-    headers = [
-        c.bounds[3]
-        for c in facts.controls
-        if c.label in {"Menu", "Search Facebook", "Navigate to your Reels profile"}
-    ]
-    return (
-        facts.viewport[0],
-        max([facts.viewport[1], *headers]),
-        facts.viewport[2],
-        bottom,
-    )
+def _between_chrome(facts):
+    """The content viewport: below the page's top bar and above its tabs."""
+    left, top, right, bottom = facts.viewport
+    if facts.top_bar is not None:
+        top = max(top, facts.top_bar[3])
+    tabs_top = tab_bar_top(facts.tabs)
+    return left, top, right, bottom if tabs_top is None else tabs_top
 
 
 def _feed_reading(facts, kind, viewport):
@@ -509,13 +507,13 @@ def _feed_reading(facts, kind, viewport):
 def _try_home(facts):
     if facts.selected != ["Home"]:
         return None
-    return _feed_reading(facts, "home", _below_headers(facts))
+    return _feed_reading(facts, "home", _between_chrome(facts))
 
 
 def _try_reels(facts):
     if not (facts.selected == ["Reels"] and "Reels" in facts.labels):
         return None
-    viewport = _below_headers(facts)
+    viewport = _between_chrome(facts)
     posts = reel_posts(facts.window, viewport, facts.overlays)
     try:
         prompt = playback_prompt(facts.window, viewport, facts.overlays)
@@ -660,7 +658,8 @@ def _read_native_window(root, window, size, xml):
         raise _Refusal(str(error)) from error
     viewport = _window_viewport(window, size, bars)
     follow_sheet = _follow_sheet(window)
-    _require_single_native_layer(window, viewport, size, follow_sheet)
+    chrome_top = top_bar(window, viewport, size)
+    _require_single_native_layer(window, viewport, size, follow_sheet, chrome_top)
     overlays, clipboard = _read_external_windows(root, window, size, viewport, bars)
     all_controls = controls(window, viewport, overlays)
     all_spans = spans(window, viewport, overlays)
@@ -689,6 +688,7 @@ def _read_native_window(root, window, size, xml):
         ],
         follow_sheet=follow_sheet,
         post_header=detail_header(window, viewport, overlays),
+        top_bar=chrome_top,
     )
     reading = _read_kind(facts)
     return Screen(
