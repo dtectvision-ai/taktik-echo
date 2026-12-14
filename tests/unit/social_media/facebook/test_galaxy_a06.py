@@ -10,6 +10,7 @@ from unit.social_media.facebook.replay import FIXTURES, xml
 
 from taktik.core.social_media.facebook.services.browsing.engagement import settled_menu
 from taktik.core.social_media.facebook.ui.screen import read_screen
+from taktik.core.social_media.facebook.ui.startup import blank_startup
 
 A06 = FIXTURES / "galaxy-a06"
 SIZE = (720, 1600)
@@ -121,3 +122,42 @@ def test_an_open_menu_settles_without_system_bar_overlays(name):
     )
     assert menu.menu_labels
     assert settled_menu(app, menu) == menu
+
+
+def test_notification_shade_beside_the_navigation_bar_is_a_system_cover():
+    read = screen("system-shade-over-home")
+    assert read.kind == "system_cover"
+    assert read.overlays == ((0, 0, *SIZE),)
+    assert not read.posts and not read.controls
+
+
+def test_a_full_display_system_window_without_the_notification_panel_is_no_shade():
+    root = etree.fromstring(xml("galaxy-a06/system-shade-over-home").encode())
+    panel = root.xpath(
+        './/*[@resource-id="com.android.systemui:id/notification_panel"]'
+    )
+    panel[0].getparent().remove(panel[0])
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert read.kind != "system_cover"
+
+
+def blank_shell(*extra_windows):
+    """Synthetic: an empty edge-to-edge Facebook window between the captured A06 bars."""
+    root = etree.fromstring(xml("galaxy-a06/home-top").encode())
+    facebook = next(w for w in root if w.get("package") == "com.facebook.katana")
+    for child in list(facebook):
+        facebook.remove(child)
+    content = etree.SubElement(facebook, "node")
+    content.attrib.update({**facebook.attrib, "resource-id": "android:id/content"})
+    for window in extra_windows:
+        root.append(window)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_blank_startup_shell_is_recognized_between_system_bar_windows():
+    assert blank_startup(blank_shell(), SIZE)
+    other = etree.Element("node")
+    other.attrib.update(
+        {"package": "com.example.other", "bounds": "[0,600][720,700]", "class": "x"}
+    )
+    assert not blank_startup(blank_shell(other), SIZE)

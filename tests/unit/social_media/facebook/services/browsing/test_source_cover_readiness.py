@@ -110,7 +110,7 @@ def test_persistent_shade_refuses_without_input(running, name):
         "disabled",
         "partial",
         "panel_missing",
-        "scrim_duplicate",
+        "panel_duplicate",
         "child_foreign",
         "clipboard",
         "unknown",
@@ -139,8 +139,9 @@ def test_unknown_missing_windows_are_not_readiness(running, variant):
                     './*[@resource-id="com.android.systemui:id/notification_panel"]'
                 )[0]
             )
-        elif variant == "scrim_duplicate":
-            window.append(deepcopy(window[0]))
+        elif variant == "panel_duplicate":
+            panel = './*[@resource-id="com.android.systemui:id/notification_panel"]'
+            window.append(deepcopy(window.xpath(panel)[0]))
         elif variant == "child_foreign":
             window[0].set("package", "com.example.foreign")
         elif variant == "clipboard":

@@ -4,21 +4,20 @@ from taktik.core.shared.ui.geometry import bounds
 
 from ..constants import PACKAGE
 from ..models import CoveredContext, CoveredSource
+from ..system_bars import SYSTEM_UI, bar_windows
 
-SYSTEM_UI = "com.android.systemui"
-SHADE_LAYERS = {
-    "scrim_behind": "android.view.View",
-    "scrim_notifications": "android.view.View",
-    "light_reveal_scrim": "android.view.View",
-    "scrim_in_front": "android.view.View",
-    "notification_panel": "android.widget.FrameLayout",
-}
+NOTIFICATION_PANEL = SYSTEM_UI + ":id/notification_panel"
 
 
 def system_shade(root, size):
-    windows = [node for node in root if node.get("package") == SYSTEM_UI]
+    """The pulled-down notification shade: one full-display System UI window holding the panel.
+
+    The system bars may stay drawn beside it; what else the vendor layers into it varies.
+    """
+    others = [node for node in root if node not in bar_windows(root, size)]
+    windows = [node for node in others if node.get("package") == SYSTEM_UI]
     if len(windows) != 1 or any(
-        node.get("package") not in {SYSTEM_UI, PACKAGE} for node in root
+        node.get("package") not in {SYSTEM_UI, PACKAGE} for node in others
     ):
         return None
     window = windows[0]
@@ -29,18 +28,9 @@ def system_shade(root, size):
         or window.xpath('.//*[@resource-id="com.android.systemui:id/clipboard_ui"]')
     ):
         return None
-    for name, class_name in SHADE_LAYERS.items():
-        layers = [
-            node
-            for node in window
-            if node.get("resource-id") == SYSTEM_UI + ":id/" + name
-        ]
-        if (
-            len(layers) != 1
-            or layers[0].get("class") != class_name
-            or not full_layer(layers[0], size)
-        ):
-            return None
+    panels = [node for node in window if node.get("resource-id") == NOTIFICATION_PANEL]
+    if len(panels) != 1 or not full_layer(panels[0], size):
+        return None
     return window
 
 

@@ -131,6 +131,7 @@ def test_unrecognized_or_actionable_layout_is_not_delayed(pending, change):
     elif change == "missing-status":
         bar = window.xpath('.//*[@resource-id="android:id/statusBarBackground"]')[0]
         window.remove(bar)
+        root.remove(root[1])
     data = (
         "<invalid"
         if change == "malformed"

@@ -2,7 +2,8 @@
 
 from taktik.core.shared.ui.geometry import bounds, intersection, text_of
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
-from taktik.core.social_media.facebook.ui.nodes import parse, status_bar_bounds
+from taktik.core.social_media.facebook.ui.nodes import parse
+from taktik.core.social_media.facebook.ui.system_bars import system_bars
 
 STRUCTURAL_CLASSES = {
     "android.widget.FrameLayout",
@@ -25,15 +26,11 @@ def blank_startup(xml, size):
     if outer is None or intersection(outer, (0, 0, *size)) != outer:
         return False
     try:
-        status = status_bar_bounds(window)
+        bars = system_bars(root, window, size)
     except ValueError:
         return False
-    content = window.xpath('.//*[@resource-id="android:id/content"]')
-    if not status or not content:
-        return False
-    if any(
-        (content_rect := bounds(node)) is None or content_rect[1] < status[3]
-        for node in content
+    if bars.status is None or not window.xpath(
+        './/*[@resource-id="android:id/content"]'
     ):
         return False
     for node in window.iter("node"):
@@ -56,23 +53,4 @@ def blank_startup(xml, size):
             )
         ):
             return False
-    for other in root:
-        if other is window:
-            continue
-        rect = bounds(other)
-        if (
-            other.get("package") != "com.android.systemui"
-            or rect is None
-            or intersection(rect, (0, 0, size[0], status[3])) != rect
-        ):
-            return False
-        if any(
-            node.get("package") != "com.android.systemui"
-            or node.get("clickable") != "false"
-            or node.get("long-clickable") != "false"
-            or bounds(node) is None
-            or intersection(bounds(node), rect) != bounds(node)
-            for node in other.iter("node")
-        ):
-            return False
-    return True
+    return all(other is window or other in bars.windows for other in root)
