@@ -394,16 +394,25 @@ Native clipped or collapsed text remains incomplete; an accessible description d
 `read_more` returns outer commentary in its existing fields and shared text in a separate `shared_post` inspection report bound to the same `source_key`.
 For an already complete outer caption, it can reframe the shared body within the current feed up to the requested scroll bound.
 Every step requires independently verified movement, unchanged outer and embedded attribution, preservation of any already-known embedded body, and a visible outer author.
-On first contact with the shared card's verified native scroll-container top, the card top may stop at that boundary either together with the author top or while the author remains fully below it.
-An unclipped author top must translate exactly with the independently established movement.
+When the shared card's top reaches or already sits at its verified native scroll-container top, the card top stays at that boundary.
+The author top, at or below the card top, translates exactly with the independently established movement or stops at that boundary once the movement carries it past.
 The container, viewport, overlays, and scroll regions must remain unchanged, while the author bottom, card bottom, and both inset edges must translate exactly with that movement.
-This captured exception supplies no movement or successor evidence itself and does not permit owner-relative reflow or continued motion of an already-clipped owner.
+This captured exception supplies no movement or successor evidence itself and does not permit owner-relative reflow or a clipped top leaving the boundary.
+A card or inset bottom already clipped at the container's lower boundary may rise by at most the established movement.
 The browser retains the same occurrence through its own verified framing and rechecks that occurrence before returning the report.
 It stops incomplete at the scroll bound or the outer-header retention limit.
+Home advance needs no visible outer author, because it only moves past the card and never attributes or acts on it.
+Scrolling under the feed top recycles the outer name row first, then the post menu, then the metadata.
+While the profile picture still sits at the verified scroll-container top, the card keeps its parse with an unknown outer destination and stays unobservable.
+That clipped header may hold only the picture, metadata, post menu, and Hide post, and the picture must name the menu's author.
+Like a native post body, the verified inset supplies navigation evidence that survives the outer header leaving the hierarchy: its embedded header controls, metadata, and body text must translate together.
+The outer author and metadata stay attached while the post menu remains and carry forward only through verified movement.
+Recycling the embedded name row ends that evidence, so Home drags keep the source's inset landmarks below the header floor, as for a native post body, until later content supplies movement anchors.
+A different outer owner, changed embedded identity or body, or an ambiguous, foreign, or detached inset refuses continuation.
 An embedded native more marker stops with `expansion_unavailable`; uncaptured embedded expansion, external Shared Link visits, and nested-page return layouts remain unavailable.
 
 Embedded author, destination, disclosure, link, Buy, and other clickable controls stay excluded from gestures and outer-post actions.
-Only the captured owned pair of unnamed leaf ImageViews provides an embedded drag surface, with native ancestry, role, visibility, containment, and paired geometry checks.
+Only an owned preview made wholly of unnamed leaf ImageView tiles provides an embedded drag surface: one image, a pair, or a collage spanning the inset's width, with native ancestry, role, visibility, containment, disjoint tiles, and at least 95% tile coverage.
 Unknown or foreign control geometry blocks scrolling, and ambiguous nested attribution cannot create an observable embedded or flattened outer post.
 These preview surfaces do not add embedded media-opening or purchase actions.
 

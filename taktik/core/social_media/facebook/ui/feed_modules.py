@@ -13,6 +13,7 @@ from .lengths import rect_size
 from .models import NavigationModule, Span
 from .nodes import native, uncovered_part, visible
 from .reel_tail import reel_tail
+from .shared_posts import shared_body
 from .survey_tail import survey_tail
 
 CAPTION_MEDIA_GAP = 0.1185
@@ -329,6 +330,7 @@ def feed_modules(window, viewport, overlays):
             reel_tail(row, body, viewport, overlays),
             survey_tail(row, body, viewport, overlays),
             recommendation(row, viewport, overlays),
+            shared_body(row, viewport, overlays),
         ):
             if module is not None:
                 result.append(module)

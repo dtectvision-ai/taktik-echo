@@ -148,13 +148,44 @@ def test_clipping_requires_independent_movement_and_refuses_unchanged_screen(
     assert motion(*without_anchors) is None
 
 
-def test_synthetic_already_clipped_card_cannot_use_first_contact(clipping_prefix):
+def with_top(rect, top):
+    return (rect[0], top, *rect[2:])
+
+
+@pytest.mark.parametrize(
+    "change",
+    [None, "card_leaves_edge", "author_leaves_edge", "author_reflow", "inset_reflow"],
+)
+def test_synthetic_already_clipped_card_moves_only_with_the_feed(
+    clipping_prefix, change
+):
     before, after = captured_boundary(clipping_prefix)
-    post = before.posts[0]
-    post = replace(
-        post, bounds=(post.bounds[0], post.shared_scroll_bounds[1], *post.bounds[2:])
-    )
-    assert motion(replace(before, posts=(post, *before.posts[1:])), after) is None
+    old, new = before.posts[0], after.posts[0]
+    edge = old.shared_scroll_bounds[1]
+    old = replace(old, bounds=with_top(old.bounds, edge))
+    if change == "card_leaves_edge":
+        new = replace(new, bounds=with_top(new.bounds, edge + 3))
+    elif change == "author_leaves_edge":
+        old = replace(
+            old, author=replace(old.author, bounds=with_top(old.author.bounds, edge))
+        )
+        new = replace(
+            new,
+            author=replace(new.author, bounds=with_top(new.author.bounds, edge + 3)),
+        )
+    elif change == "author_reflow":
+        left, top, right, bottom = new.author.bounds
+        new = replace(
+            new, author=replace(new.author, bounds=(left, top + 3, right, bottom + 3))
+        )
+    elif change == "inset_reflow":
+        left, top, right, bottom = new.embedded_bounds
+        new = replace(new, embedded_bounds=(left, top + 3, right, bottom + 3))
+    expected = -37 if clipping_prefix == "home-shared-card-clipping" else -121
+    assert motion(
+        replace(before, posts=(old, *before.posts[1:])),
+        replace(after, posts=(new, *after.posts[1:])),
+    ) == (None if change else expected)
 
 
 class CardClippingBoundary(Replay):

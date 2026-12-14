@@ -137,26 +137,30 @@ def shared_header_clipped(before, after, previous, current, shift):
     edge = container[1]
     old, new = previous.author.bounds, current.author.bounds
     inset, moved_inset = previous.embedded_bounds, current.embedded_bounds
-    author_top = old[1] + shift
-    author_clipped = author_top < edge and new[1] == edge
-    author_unclipped = author_top > edge and new[1] == author_top
-    # Only first contact with the owned native boundary has captured evidence.
+    # A top clipped at the owned native boundary stays there; every other edge translates.
     return (
-        old[1] > edge
-        and previous.bounds[1] > edge
+        edge <= previous.bounds[1] <= old[1]
         and previous.bounds[1] + shift < edge
         and current.bounds[1] == edge
-        and (author_clipped or author_unclipped)
+        and new[1] == max(old[1] + shift, edge)
         and new[3] > edge
         and new[0::2] == old[0::2]
         and new[3] - old[3] == shift
         and current.bounds[0::2] == previous.bounds[0::2]
-        and current.bounds[3] - previous.bounds[3] == shift
+        and bottom_moved(previous.bounds[3], current.bounds[3], shift, container[3])
         and inset is not None
         and moved_inset is not None
         and moved_inset[0::2] == inset[0::2]
-        and all(moved_inset[index] - inset[index] == shift for index in (1, 3))
+        and moved_inset[1] - inset[1] == shift
+        and bottom_moved(inset[3], moved_inset[3], shift, container[3])
     )
+
+
+def bottom_moved(old, new, shift, limit):
+    # A bottom clipped at the container's lower boundary only bounds how far it rose.
+    if old == limit:
+        return old + shift <= new <= limit
+    return new - old == shift
 
 
 def motion(before, after):
@@ -419,6 +423,20 @@ def header_clearance(screen):
 
 def header_floor(screen):
     return feed_top(screen) + header_clearance(screen)
+
+
+def body_anchors(module, post):
+    """Landmarks a source's body module must keep below the header floor to survive a drag."""
+    if module.key[0] == "post_body" and module.key[1] in post.navigation_key[2]:
+        return [s for s in module.spans if s.visible and s.text in module.text_anchors]
+    # A share's inset module ends when its embedded name row is recycled, so keep the whole module.
+    if (
+        module.key[0] == "shared_body"
+        and post.shared_identity
+        and module.key[1:4] == post.shared_identity[1:]
+    ):
+        return [s for s in module.spans if s.visible]
+    return []
 
 
 def text_geometry(spans):
@@ -1059,16 +1077,7 @@ class Facebook:
                         )
                 if self._post.navigation_key:
                     for module in screen.navigation_modules:
-                        if (
-                            module.key[0] != "post_body"
-                            or module.key[1] not in self._post.navigation_key[2]
-                        ):
-                            continue
-                        anchors = [
-                            s
-                            for s in module.spans
-                            if s.visible and s.text in module.text_anchors
-                        ]
+                        anchors = body_anchors(module, self._post)
                         if anchors:
                             margin = min(s.bounds[1] for s in anchors) - header_floor(
                                 screen

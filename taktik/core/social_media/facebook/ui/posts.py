@@ -23,7 +23,7 @@ from .reel_authors import read_reel_author
 from .reel_layouts import reel_layouts
 from .reel_readiness import clipped_reel_author, occluded_reel_author
 from .shared_posts import (
-    attribution,
+    outer_attribution,
     shared_evidence,
     shared_layout,
     unavailable_shared_exclusions,
@@ -486,13 +486,13 @@ def feed_posts(window, viewport, overlays):
         shared_identity = ()
         shared_attribution = {}
         if embedded is not None:
-            _, destination, metadata = attribution(header)
-            shared_identity = (text_of(destination), *embedded.identity)
+            _, destination, metadata = outer_attribution(header)
+            shared_identity = (destination, *embedded.identity)
             metadata_key += (("shared", *shared_identity),)
             shared_attribution = {
-                "destination_display_name": text_of(destination),
+                "destination_display_name": destination,
                 "destination_url": None,
-                "metadata": text_of(metadata),
+                "metadata": metadata,
             }
         navigation_key = (
             match[1],
