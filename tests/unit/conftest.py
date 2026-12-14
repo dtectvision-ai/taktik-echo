@@ -6,6 +6,7 @@ No test touches the operator's database. DB tests get a temp-file base (`db`, `c
 folder into a throwaway directory, then fails any test that opens a SQLite base there or
 anything in the operator's own data folder, even when the code under test swallows the error.
 """
+import itertools
 import logging
 import os
 import pathlib
@@ -279,15 +280,23 @@ def _network_watch_never_starts(monkeypatch):
     monkeypatch.setattr(network_door, "start_network_watch", lambda device_id, baseline: None)
 
 
+@pytest.fixture(scope="session")
+def _settings_files_of_this_run(tmp_path_factory):
+    return itertools.count(), tmp_path_factory.mktemp("taktik_home")
+
+
 @pytest.fixture(autouse=True)
-def _no_operator_settings_file(monkeypatch, tmp_path_factory):
+def _no_operator_settings_file(monkeypatch, _settings_files_of_this_run):
     """No test reads or writes the operator's `~/.taktik/api_config.json` (a saved OpenRouter key
     there would turn every "no key" test green or red depending on the machine), and no key typed
-    in one test serves the next."""
+    in one test serves the next. Each test gets a path of its own in one folder of the run, which
+    the writer creates: a numbered folder per test (`tmp_path_factory.mktemp`) lists every earlier
+    one first, and made setup grow with the square of the test count."""
     from taktik.cli.hosts import ai_key
     from taktik.core.shared.config import user_config
 
-    path = str(tmp_path_factory.mktemp("taktik_home") / "api_config.json")
+    counter, root = _settings_files_of_this_run
+    path = str(root / str(next(counter)) / "api_config.json")
     monkeypatch.setattr(user_config, "user_config_path", lambda: path)
     monkeypatch.setattr(ai_key, "user_config_path", lambda: path)
     ai_key.forget_typed_key()

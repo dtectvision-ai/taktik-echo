@@ -105,7 +105,7 @@ def perform_network_reset(device_id: str, method: str = "data", ipc=None) -> Net
     if strategy is None:
         logger.warning(f"Unknown network reset method '{method}', falling back to mobile data")
         method = "data"
-        strategy = reset_mobile_data
+        strategy = _STRATEGIES[method]
 
     if ipc:
         ipc.status("resetting_network", "Reading current IP...")
