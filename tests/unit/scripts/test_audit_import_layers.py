@@ -7,13 +7,14 @@ import sys
 
 import pytest
 from unit.paths import CORE
+from unit.read_later import ReadLater
 
 sys.path.insert(0, str(CORE / "scripts/audits"))
 
 import audit_import_layers as audit  # noqa: E402
 from python_imports import import_statements, module_name  # noqa: E402
 
-MODULES = audit.read_tree()
+MODULES = ReadLater(audit.read_tree)
 CASES = audit.self_test_cases(MODULES)
 
 
