@@ -5,8 +5,10 @@ scroll, and restarted again. Account verification returns to Home from Profile, 
 painted that Home 148 to 370 pixels to the left over the Profile page. The slide exists only in
 pixels: the slid captures keep the Home page at full width, so they read like the unslid one.
 Live captures add a one-image preview, and a card whose bottom starts clipped at the screen.
-Every frame is a real capture. Account startup is simulated, a tab bar is added where a start
-frame had none, and the persona frames are replayed against the direction they were recorded in.
+Two more keep scrolling while the outer card top, and then its author top, stay clipped at the
+feed's top edge. Every frame is a real capture. Account startup is simulated, a tab bar is added
+where a start frame had none, and the restart frames are replayed against the direction they were
+recorded in.
 The frames stop before the next post, so each case ends at the capture limit.
 """
 
@@ -47,6 +49,18 @@ CASES = {
         True,
         [],
         [f"home-shared-bottom-clip-{index}" for index in range(1, 7)],
+    ),
+    "held-header": (
+        "home-shared-held-header-0",
+        True,
+        [],
+        [f"home-shared-held-header-{index}" for index in range(1, 4)],
+    ),
+    "held-card": (
+        "home-shared-held-card-0",
+        True,
+        [],
+        [f"home-shared-held-card-{index}" for index in range(1, 6)],
     ),
 }
 

@@ -2983,6 +2983,76 @@
       "synthetic_variant": false,
       "anonymized": true,
       "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-header-0.xml": {
+      "sha256": "05051b825778072999e9451bcd1a406baa0cf300fd3910aaeb5122c34918a5d2",
+      "source_sha256": "4f2e65c7dfe7a0b2fcf8b4d3c89b12495ba8622dd2291098080fdebf1c61ab89",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose outer card and author top stay clipped at the feed's top edge while the rest of the card keeps moving; frame 0 shows the selected post and frames 1 to 3 follow each gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-header-1.xml": {
+      "sha256": "d00e65cac342a9d20e49a758df8cace17f6babeafbe20136e0f6713b9345d63b",
+      "source_sha256": "f8e5a28ce7f252cbf60bd2b82e84cac3591765db3c8e500354b5c51eef523868",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose outer card and author top stay clipped at the feed's top edge while the rest of the card keeps moving; frame 0 shows the selected post and frames 1 to 3 follow each gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-header-2.xml": {
+      "sha256": "6a2e1739eda9cc6cd9338bc97cc81aa6572e44fdb9a2f27658036a586e9639fb",
+      "source_sha256": "e8b88a0d737760a66d0d833960fc9c29eaa948b245a869dc31f9008837ddc32f",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose outer card and author top stay clipped at the feed's top edge while the rest of the card keeps moving; frame 0 shows the selected post and frames 1 to 3 follow each gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-header-3.xml": {
+      "sha256": "87864d5e5e738f724c2485970ea0a8235bc121a81de5f5c9befe767cbd3bc3f8",
+      "source_sha256": "9eafd23e4e81c9b90be6130171fa8f2e60cd8187d50a1772a0542b2de78ab9f6",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose outer card and author top stay clipped at the feed's top edge while the rest of the card keeps moving; frame 0 shows the selected post and frames 1 to 3 follow each gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-0.xml": {
+      "sha256": "b5de4507ddbfe53ef789f59432541949e47356ba2efbf7d02268bbff4f1dd2e3",
+      "source_sha256": "2deefbb13de0f555cbf599e85ba9f410027373574fc7cae89b56a931e60e2384",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-1.xml": {
+      "sha256": "eaa2b168567f386c0522c99e05cd79daf934b93a075ea77fc232703f1b20c96b",
+      "source_sha256": "f62ae37647d0fa21bf7a478941cb3977f8187351436b9ada273d7a32aa283c2f",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-2.xml": {
+      "sha256": "90fd888bb089d231ee31e7d7bbdb81c45459e5bc6210e068590542f9cddbb299",
+      "source_sha256": "b61bc7d2d5b2b45c94e1c7d2cecc60eca1273474c52569a93b2cff87b550d2ab",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-3.xml": {
+      "sha256": "9e6b2a45e6e70ad01dd8741edab1726e3b5c8102fbd2bc5269494521b76ad622",
+      "source_sha256": "119cd1dca8cf64a7f4d4e93a38fe6b502088b37bfa592d1e033c4d59cfd88999",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-4.xml": {
+      "sha256": "74f43e3054d5e72bfe16ce15caa989e564821fc2968a66aed518f34de2390656",
+      "source_sha256": "07f3c121f55acdca7b7f659c6315319fbb9324abafebe7052c5ff990ccc3e47c",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-held-card-5.xml": {
+      "sha256": "1b73fe6da613bc6434b0dda1699c618e9ff7fe174766265783f5beee12a474ea",
+      "source_sha256": "5c8a906523440cb60b10ad4c57e8b144ecaffae5f0c8075a87a2f9ef2596d242",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
     }
   }
 }
