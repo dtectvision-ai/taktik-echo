@@ -15,7 +15,7 @@ from taktik.core.shared.ui.geometry import (
     required_bounds,
     text_of,
 )
-from taktik.core.shared.ui.tree_facts import remembered
+from taktik.core.shared.ui.tree_facts import once_per_dump, remembered
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
@@ -43,6 +43,7 @@ def _query_input_ready(xml, size):
     return field["focused"]
 
 
+@once_per_dump
 def read_screen(xml, size):
     size = tuple(size)
     root = parse(xml)

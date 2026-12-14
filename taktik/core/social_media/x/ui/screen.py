@@ -15,7 +15,7 @@ from lxml import etree
 
 from taktik.core.shared.phone_interaction import TextField
 from taktik.core.shared.ui.geometry import UNBOUNDED, bounds, screen_length
-from taktik.core.shared.ui.tree_facts import fold_down, per_tree, remembered
+from taktik.core.shared.ui.tree_facts import fold_down, once_per_dump, per_tree, remembered
 
 if TYPE_CHECKING:
     from .engagement import PostOptions, RemovalNotice
@@ -4180,6 +4180,7 @@ def _read_window(window, area, external, keyboard, system_bars):
     )
 
 
+@once_per_dump
 def read_screen(xml, size):
     """Return immutable snapshot evidence; unsupported structures carry a reason.
 

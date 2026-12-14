@@ -1,8 +1,8 @@
-"""Node facts kept for one reading of an unchanging tree."""
+"""Node facts kept for one reading of an unchanging tree, and readings kept per dump text."""
 
 from lxml import etree
 
-from taktik.core.shared.ui.tree_facts import fold_down, per_tree, remembered
+from taktik.core.shared.ui.tree_facts import fold_down, once_per_dump, per_tree, remembered
 
 
 def _tree():
@@ -82,3 +82,51 @@ def test_a_tree_index_is_built_once_per_reading_and_never_outside_one():
         assert per_tree(c, index) == 5
         assert per_tree(d, index) == 5
     assert built == [root]
+
+
+def test_the_same_dump_is_read_once_and_each_caller_gets_its_own_copy():
+    reads = []
+
+    @once_per_dump
+    def read(xml, size):
+        reads.append((xml, size))
+        return {"xml": xml, "size": size, "words": xml.split()}
+
+    first = read("one dump", (1080, 2400))
+    first["words"].append("changed by a caller")
+    second = read("one dump", (1080, 2400))
+
+    assert second == {"xml": "one dump", "size": (1080, 2400), "words": ["one", "dump"]}
+    assert len(reads) == 1
+
+
+def test_another_dump_or_screen_size_is_read_again():
+    reads = []
+
+    @once_per_dump
+    def read(xml, size):
+        reads.append((xml, size))
+        return len(xml) * size[0]
+
+    read("one dump", (1080, 2400))
+    read("another dump", (1080, 2400))
+    read("one dump", (720, 1600))
+    read(b"one dump", (1080, 2400))
+
+    assert len(reads) == 4
+
+
+def test_a_size_that_is_not_a_tuple_of_ints_is_read_every_time():
+    reads = []
+
+    @once_per_dump
+    def read(xml, size):
+        reads.append(size)
+        return size
+
+    assert read("one dump", [1080, 2400]) == [1080, 2400]
+    assert read("one dump", [1080, 2400]) == [1080, 2400]
+    assert read("one dump", (1080.0, 2400.0)) == (1080.0, 2400.0)
+    assert read("one dump", (1080.0, 2400.0)) == (1080.0, 2400.0)
+
+    assert len(reads) == 4
