@@ -28,11 +28,12 @@ from .menus.surface import menu_bounds
 from .menus.tail import tail_clipped
 from .models import Control, DetailHeader, Post, Rect, Screen, Span
 from .modules import navigation_modules
-from .nodes import controls, parse, spans, status_bar_bounds, visible
+from .nodes import controls, parse, spans, visible
 from .overlays.system_cover import context_evidence, system_shade
 from .playback_prompt import playback_prompt
 from .posts import feed_posts, reel_posts, search_reels
 from .suggestions import card_exclusions
+from .system_bars import system_bars
 
 
 def _query_input_ready(xml, size):
@@ -120,18 +121,12 @@ def _read_window(root, size, xml):
         return Screen("unsupported", size, reason=str(refusal))
 
 
-def _window_viewport(window, size):
+def _window_viewport(window, size, bars):
     window_bounds = bounds(window)
     viewport = intersection(window_bounds, (0, 0, *size)) if window_bounds else None
     if viewport is None:
         raise _Refusal("invalid window geometry")
-    try:
-        status_bar = status_bar_bounds(window)
-    except ValueError as error:
-        raise _Refusal(str(error)) from error
-    left, top, right, bottom = viewport
-    if status_bar:
-        top = max(top, status_bar[3])
+    left, top, right, bottom = bars.inset(viewport)
     content_tops = [
         content_rect[1]
         for n in window.xpath('.//*[@resource-id="android:id/content"]')
@@ -139,14 +134,6 @@ def _window_viewport(window, size):
     ]
     if content_tops:
         top = max(top, min(content_tops))
-    navigation_tops = [
-        navigation_rect[1]
-        for n in window.iter("node")
-        if n.get("resource-id") == "android:id/navigationBarBackground"
-        and (navigation_rect := bounds(n))
-    ]
-    if navigation_tops:
-        bottom = min(bottom, *navigation_tops)
     return (left, top, right, bottom)
 
 
@@ -214,12 +201,12 @@ def _require_single_native_layer(window, viewport, size, follow_sheet):
             raise _Refusal("unrecognized native content layers")
 
 
-def _read_external_windows(root, window, size, viewport):
+def _read_external_windows(root, window, size, viewport, bars):
     overlays = []
     clipboard = None
     clipboard_window = None
     for other in root:
-        if other is window:
+        if other is window or other in bars.windows:
             continue
         try:
             candidate = receipt(other, size)
@@ -654,21 +641,27 @@ def _read_kind(facts):
     return _unsupported(facts)
 
 
-def _scroll_regions(window, size):
+def _scroll_regions(window, size, unbarred):
+    """Native scroll regions, without the parts the system bars cover."""
     return tuple(
         region
         for n in window.iter("node")
         if n.get("scrollable") == "true"
-        and (region := bounds(n))
+        and (native := bounds(n))
+        and (region := intersection(native, unbarred))
         and region[3] - region[1] > size[0] * 0.7
     )
 
 
 def _read_native_window(root, window, size, xml):
-    viewport = _window_viewport(window, size)
+    try:
+        bars = system_bars(root, window, size)
+    except ValueError as error:
+        raise _Refusal(str(error)) from error
+    viewport = _window_viewport(window, size, bars)
     follow_sheet = _follow_sheet(window)
     _require_single_native_layer(window, viewport, size, follow_sheet)
-    overlays, clipboard = _read_external_windows(root, window, size, viewport)
+    overlays, clipboard = _read_external_windows(root, window, size, viewport, bars)
     all_controls = controls(window, viewport, overlays)
     all_spans = spans(window, viewport, overlays)
     tabs = [
@@ -706,7 +699,7 @@ def _read_native_window(root, window, size, xml):
         reading.controls,
         reading.spans,
         reading.overlays,
-        _scroll_regions(window, size),
+        _scroll_regions(window, size, bars.inset((0, 0, *size))),
         clipboard_text=clipboard[0] if clipboard else None,
         clipboard_bounds=clipboard[1] if clipboard else None,
         **reading.fields,
