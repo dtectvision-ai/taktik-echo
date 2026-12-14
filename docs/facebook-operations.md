@@ -401,6 +401,14 @@ This captured exception supplies no movement or successor evidence itself and do
 A card or inset bottom already clipped at the container's lower boundary may rise by at most the established movement.
 The browser retains the same occurrence through its own verified framing and rechecks that occurrence before returning the report.
 It stops incomplete at the scroll bound or the outer-header retention limit.
+Home advance needs no visible outer author, because it only moves past the card and never attributes or acts on it.
+Scrolling under the feed top recycles the outer name row first, then the post menu, then the metadata.
+While the profile picture still sits at the verified scroll-container top, the card keeps its parse with an unknown outer destination and stays unobservable.
+That clipped header may hold only the picture, metadata, post menu, and Hide post, and the picture must name the menu's author.
+Like a native post body, the verified inset supplies navigation evidence that survives the outer header leaving the hierarchy: its embedded header controls, metadata, and body text must translate together.
+The outer author and metadata stay attached while the post menu remains and carry forward only through verified movement.
+Recycling the embedded name row ends that evidence, so Home drags keep the source's inset landmarks below the header floor, as for a native post body, until later content supplies movement anchors.
+A different outer owner, changed embedded identity or body, or an ambiguous, foreign, or detached inset refuses continuation.
 An embedded native more marker stops with `expansion_unavailable`; uncaptured embedded expansion, external Shared Link visits, and nested-page return layouts remain unavailable.
 
 Embedded author, destination, disclosure, link, Buy, and other clickable controls stay excluded from gestures and outer-post actions.

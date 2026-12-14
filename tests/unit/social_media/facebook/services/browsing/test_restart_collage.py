@@ -10,7 +10,8 @@ feed's top edge. A tall share keeps scrolling after its outer name row leaves th
 a start that lands below a share's outer header frames the next post once that header is gone.
 Every frame is a real capture. Account startup is simulated, a tab bar is added where a start
 frame had none, and the restart frames are replayed against the direction they were recorded in.
-Each case ends at the capture limit.
+Each case ends at the capture limit. One more continues past the last tall-share capture with
+synthetic drags that move its real geometry by the dragged distance.
 """
 
 import pytest
@@ -19,6 +20,7 @@ from unit.social_media.facebook.replay import Replay, xml
 from unit.social_media.facebook.test_browser import ACCOUNT
 
 from taktik.core.shared.phone_interaction import InteractionError
+from taktik.core.shared.ui.geometry import bounds
 from taktik.core.social_media.facebook.services.browsing import FacebookBrowser
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
@@ -130,5 +132,61 @@ def test_home_advance_scrolls_through_shared_preview(
         assert not replay.frames
         assert replay.moves == len(frames)
         assert not replay.taps
+    finally:
+        replay.phone.close().require()
+
+
+def continued(name, offset):
+    """The capture moved up by `offset`, recycling nodes that leave the feed top as on device."""
+    root = etree.fromstring(xml(name).encode())
+    feed = root.xpath('.//*[@class="androidx.recyclerview.widget.RecyclerView"]')[0]
+    edge = bounds(feed)[1]
+    for node in list(feed.iterdescendants()):
+        left, top, right, bottom = bounds(node)
+        if bottom - offset <= edge:
+            node.getparent().remove(node)
+        else:
+            node.set(
+                "bounds",
+                f"[{left},{max(edge, top - offset)}][{right},{bottom - offset}]",
+            )
+    return etree.tostring(root, encoding="unicode")
+
+
+class Continuation(Restart):
+    """Drags past the last capture move its content by the dragged distance, up to `limit`."""
+
+    offset = 0
+    limit = 700
+
+    def swipe_points(self, points, duration):
+        if self.screen.startswith("own-") or self.frames:
+            return super().swipe_points(points, duration)
+        self.offset += points[0][1] - points[-1][1]
+        if self.offset > self.limit:
+            raise RuntimeError("No captured successor")
+        self.moves += 1
+        self.screens["continued"] = continued("home-shared-tall-5", self.offset)
+        self.screen = "continued"
+
+
+def test_home_advance_keeps_inset_evidence_until_the_next_post_takes_over(
+    monkeypatch,
+):
+    """Synthetic drags past the recycled outer name row pass the embedded name row too."""
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    frames = [f"home-shared-tall-{index}" for index in range(1, 6)]
+    replay = Continuation()
+    replay.screens["restart"] = with_tabs("home-shared-tall-0")
+    replay.screens.update({name: xml(name) for name in frames})
+    replay.frames = list(frames)
+    browser = FacebookBrowser(replay.phone, {"home"})
+    try:
+        browser.start(ACCOUNT, "home")
+        assert browser.observe().author_display_name == OUTER
+        with pytest.raises(InteractionError, match="No captured successor"):
+            browser.advance()
+        # The last capture's embedded name row ends 225 pixels below the feed top.
+        assert replay.offset > 225 and replay.moves > len(frames) + 1
     finally:
         replay.phone.close().require()

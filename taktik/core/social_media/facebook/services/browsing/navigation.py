@@ -425,6 +425,20 @@ def header_floor(screen):
     return feed_top(screen) + header_clearance(screen)
 
 
+def body_anchors(module, post):
+    """Landmarks a source's body module must keep below the header floor to survive a drag."""
+    if module.key[0] == "post_body" and module.key[1] in post.navigation_key[2]:
+        return [s for s in module.spans if s.visible and s.text in module.text_anchors]
+    # A share's inset module ends when its embedded name row is recycled, so keep the whole module.
+    if (
+        module.key[0] == "shared_body"
+        and post.shared_identity
+        and module.key[1:4] == post.shared_identity[1:]
+    ):
+        return [s for s in module.spans if s.visible]
+    return []
+
+
 def text_geometry(spans):
     return tuple((span.text, span.bounds) for span in spans)
 
@@ -1063,16 +1077,7 @@ class Facebook:
                         )
                 if self._post.navigation_key:
                     for module in screen.navigation_modules:
-                        if (
-                            module.key[0] != "post_body"
-                            or module.key[1] not in self._post.navigation_key[2]
-                        ):
-                            continue
-                        anchors = [
-                            s
-                            for s in module.spans
-                            if s.visible and s.text in module.text_anchors
-                        ]
+                        anchors = body_anchors(module, self._post)
                         if anchors:
                             margin = min(s.bounds[1] for s in anchors) - header_floor(
                                 screen
