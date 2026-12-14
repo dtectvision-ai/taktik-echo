@@ -33,4 +33,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install -c requirements.lock -r requirements-dev.txt
       - name: Run the full unit suite
-        run: python -m pytest -o addopts='' -q -n auto --durations=20
+        run: python -m pytest -o addopts='' -q -n auto --dist worksteal --durations=20
