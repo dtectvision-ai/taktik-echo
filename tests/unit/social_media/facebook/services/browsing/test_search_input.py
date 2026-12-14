@@ -33,7 +33,10 @@ class PrefixReplay(SearchReplay):
             return super().dump_hierarchy()
         if self.phase == "refocused" and self.pending_seen < self.pending_reads:
             self.pending_seen += 1
-            return xml("search-prefix-refocus-pending")
+            root = etree.fromstring(xml("search-prefix-refocus-pending").encode())
+            field = root.xpath('.//*[@class="android.widget.EditText"]')[0]
+            field.set("text", self.query)
+            return etree.tostring(root, encoding="unicode")
         frame = {
             "before": "before",
             "lost": "lost",
@@ -126,15 +129,17 @@ def prefix(monkeypatch):
         replay.phone.close().require()
 
 
-@pytest.mark.parametrize("pending_reads", [0, 3, 7])
-def test_native_prefix_refocus_waits_then_submits_exact_query(prefix, pending_reads):
+@pytest.mark.parametrize("pending_reads", [0, 3, 100])
+def test_native_prefix_refocus_reads_through_the_cursor_handle_window(
+    prefix, pending_reads
+):
     replay, browser = prefix
     replay.pending_reads = pending_reads
     browser.transition("search", "astronomy", search_tab="reels")
     assert replay.submissions == ["astronomy"]
     assert replay.chunks == [("astronom", False), ("stronomy", False)]
     assert replay.clears == 1 and replay.entry_taps == 2
-    assert replay.pending_seen == pending_reads
+    assert (replay.pending_seen > 0) == (pending_reads > 0)
     assert browser.observe().post_context["search_query"] == "astronomy"
 
 
@@ -148,10 +153,10 @@ def test_nonprefix_focus_loss_never_refocuses_or_submits(prefix, retained):
     assert len(replay.chunks) == 1 and not browser.browsing_valid
 
 
-@pytest.mark.parametrize("defect", ["window", "focus", "query", "second_loss"])
+@pytest.mark.parametrize("defect", ["focus", "query", "second_loss"])
 def test_prefix_recovery_refuses_unsettled_or_changed_field(prefix, defect):
     replay, browser = prefix
-    replay.pending_reads = 100 if defect == "window" else 0
+    replay.pending_reads = 0
     replay.focus_after_tap = defect != "focus"
     replay.change_after_tap = defect == "query"
     replay.lose_focus_again = defect == "second_loss"
@@ -160,8 +165,6 @@ def test_prefix_recovery_refuses_unsettled_or_changed_field(prefix, defect):
     assert not replay.submissions and not browser.browsing_valid
     assert replay.entry_taps <= 2
     assert len(replay.chunks) == (2 if defect == "second_loss" else 1)
-    if defect == "window":
-        assert replay.pending_seen == 8
 
 
 @pytest.mark.parametrize(

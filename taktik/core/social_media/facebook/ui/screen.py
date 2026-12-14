@@ -8,6 +8,7 @@ from taktik.core.shared.phone_interaction import (
     InteractionError,
     TextField,
     resolve_field,
+    text_handles_only,
 )
 from taktik.core.shared.ui.geometry import (
     bounds,
@@ -112,6 +113,9 @@ class _Reading:
 
 
 def _read_window(root, size, xml):
+    # A window holding only a text field's cursor handles belongs to that field.
+    for handles in [n for n in root if text_handles_only(n)]:
+        root.remove(handles)
     windows = [n for n in root if n.get("package") == PACKAGE]
     if not windows:
         return Screen("missing_window", size, reason="missing Facebook window")

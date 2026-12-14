@@ -322,6 +322,17 @@ def test_search_starts_from_the_top_bar_button_labelled_search(search):
     assert browser.observe().workflow == "search"
 
 
+def test_search_types_while_the_cursor_handle_has_its_own_window(search):
+    search.entry = "galaxy-a06/search-handle-window"
+    search.transitions["galaxy-a06/home-top", "Search"] = search.entry
+    assert read_screen(xml(search.entry), SIZE).kind == "search_entry"
+    browser = FacebookBrowser(search.phone, {"search"})
+    browser.start(ACCOUNT, "search", "astronomy", search_tab="reels")
+    assert "Search" in search.taps and "Search Facebook" not in search.taps
+    assert search.screen == "galaxy-a06/search-results-reels"
+    assert browser.observe().workflow == "search"
+
+
 def with_tabs(name):
     """Synthetic: the captured Home tab row over a captured feed screen, as Home."""
     root = etree.fromstring(xml("galaxy-a06/" + name).encode())

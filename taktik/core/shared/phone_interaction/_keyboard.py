@@ -107,18 +107,11 @@ class Keyboard:
         )
         attempts = 8 if expected_prefix is not None else 30
         for attempt in range(attempts):
-            try:
-                info = self._field(resource_id)
-            except InteractionError as error:
-                if expected_prefix is None or str(error) != (
-                    "The text field window is missing or ambiguous."
-                ):
-                    raise
-            else:
-                self._require_prefix(info, expected_prefix)
-                if info.get("focused"):
-                    keyboard.wait_until_bound(self.backend.serial)
-                    return
+            info = self._field(resource_id)
+            self._require_prefix(info, expected_prefix)
+            if info.get("focused"):
+                keyboard.wait_until_bound(self.backend.serial)
+                return
             if expected_prefix is None or attempt + 1 < attempts:
                 phone.wait(
                     0.3 if expected_prefix is not None else 0.1, purpose="readiness"
