@@ -42,6 +42,7 @@ first moves `screen` to `restarted` where a test names the capture Reddit starts
 No launcher capture exists, so the launcher reads as an empty hierarchy and a blank screenshot.
 """
 
+import functools
 import json
 import weakref
 from pathlib import Path
@@ -78,6 +79,11 @@ REPLAYS = weakref.WeakValueDictionary()
 LAUNCHER_HIERARCHY = '<hierarchy rotation="0" />'
 
 
+#: A screen at another size, rescaled once per run rather than at every dump.
+_rescaled = functools.lru_cache(maxsize=64)(rescale)
+
+
+@functools.cache
 def xml(name):
     return (FIXTURES / (name + ".xml")).read_text(encoding="utf-8")
 
@@ -186,7 +192,7 @@ class Replay:
             captured = with_field_text(captured, self.typed)
         if self.size == CAPTURED_SIZE:
             return captured
-        return rescale(captured, CAPTURED_SIZE, self.size)
+        return _rescaled(captured, CAPTURED_SIZE, self.size)
 
     def app_current(self):
         package, activity = self.foreground()

@@ -1,5 +1,6 @@
 """Captured screens over the real Phone/backend and simulated Android transport."""
 
+import functools
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,8 +15,19 @@ from taktik.core.shared.phone_interaction._device import TaktikDevice
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@functools.cache
 def xml(name):
     return (FIXTURES / (name + ".xml")).read_text(encoding="utf-8")
+
+
+@functools.lru_cache(maxsize=64)
+def _clickables(hierarchy):
+    """Each clickable node of a screen, as (bounds, label) in document order: read once per screen,
+    not at every tap."""
+    from taktik.core.shared.ui.geometry import bounds, text_of
+
+    nodes = etree.fromstring(hierarchy.encode()).xpath('.//*[@clickable="true"]')
+    return tuple((rect, text_of(node)) for node in nodes if (rect := bounds(node)))
 
 
 def with_home_chrome(captured):
@@ -90,23 +102,14 @@ class Replay:
         self.click(x, y)
 
     def click(self, x, y):
-        from taktik.core.shared.ui.geometry import bounds, text_of
-
-        nodes = etree.fromstring(self.dump_hierarchy().encode()).xpath(
-            './/*[@clickable="true"]'
-        )
         hits = [
-            n
-            for n in nodes
-            if bounds(n)
-            and bounds(n)[0] <= x < bounds(n)[2]
-            and bounds(n)[1] <= y < bounds(n)[3]
+            (rect, label)
+            for rect, label in _clickables(self.dump_hierarchy())
+            if rect[0] <= x < rect[2] and rect[1] <= y < rect[3]
         ]
-        target = min(
-            hits,
-            key=lambda n: (bounds(n)[2] - bounds(n)[0]) * (bounds(n)[3] - bounds(n)[1]),
+        _, label = min(
+            hits, key=lambda hit: (hit[0][2] - hit[0][0]) * (hit[0][3] - hit[0][1])
         )
-        label = text_of(target)
         self.taps.append(label)
         if (self.screen, label) in self.transitions:
             outcome = self.transitions[self.screen, label]
