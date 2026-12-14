@@ -1,6 +1,11 @@
 """Native screen geometry and selector helpers shared by platform adapters."""
 
+from math import inf
+
 from taktik.core.shared.device.ui_dump import parse_bounds
+
+# The box nothing constrains: intersecting it with a box gives that box.
+UNBOUNDED = (-inf, -inf, inf, inf)
 
 
 def intersection(a, b):

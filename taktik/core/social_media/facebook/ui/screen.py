@@ -15,6 +15,7 @@ from taktik.core.shared.ui.geometry import (
     required_bounds,
     text_of,
 )
+from taktik.core.shared.ui.tree_facts import remembered
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
@@ -112,7 +113,8 @@ def _read_window(root, size, xml):
     if len(windows) != 1:
         return Screen("unsupported", size, reason="ambiguous Facebook window")
     try:
-        return _read_native_window(root, windows[0], size, xml)
+        with remembered():
+            return _read_native_window(root, windows[0], size, xml)
     except _Refusal as refusal:
         return Screen("unsupported", size, reason=str(refusal))
 
