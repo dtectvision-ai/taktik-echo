@@ -151,6 +151,7 @@ def read_post(root, width, height, *, captured_at=None):
 def read_metadata(root, crop, window, captured_at):
     from taktik.core.social_media.instagram.ui.extractors import (
         count_from_counter_label,
+        counter_shows,
         likes_from_media_label,
     )
 
@@ -159,21 +160,29 @@ def read_metadata(root, crop, window, captured_at):
         like_count = likes_from_media_label(node.get("content-desc"))
         if like_count is not None:
             break
-    if like_count is None:
+    labels = (
+        text_of(node)
         for selector in [
             *POST_SELECTORS.like_count_selectors,
             *POST_SELECTORS.like_count_line,
-        ]:
-            for node in nodes(root, [selector], crop):
-                # A facepile naming people is not a total like count.
-                label = text_of(node)
-                if re.search(r"\b(?:others?|autres?)\b", label, re.IGNORECASE):
-                    continue
-                like_count = count_from_counter_label(label)
-                if like_count is not None:
-                    break
-            if like_count is not None:
-                break
+        ]
+        for node in nodes(root, [selector], crop)
+    )
+    counter = next(
+        (
+            label
+            for label in labels
+            # A facepile naming people is not a total like count.
+            if not re.search(r"\b(?:others?|autres?)\b", label, re.IGNORECASE)
+            and count_from_counter_label(label) is not None
+        ),
+        None,
+    )
+    # The media label can say 0 likes while the counter beside the heart shows 224.
+    if counter is not None and (
+        like_count is None or not counter_shows(counter, like_count)
+    ):
+        like_count = count_from_counter_label(counter)
 
     if window is not None:
         bottom = max(

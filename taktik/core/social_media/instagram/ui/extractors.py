@@ -698,6 +698,25 @@ def count_from_counter_label(label: Optional[str]) -> Optional[int]:
     return parse_number_from_text(match.group(0))
 
 
+def counter_shows(label: str, count: int) -> bool:
+    """Whether a counter label shows `count`, to the precision it is written with.
+
+    A counter shortens a large count by dropping its last digits ("18.3K" for 18,358, "14,1 K" for
+    14 194), so it shows every count within one unit of its last digit. A counter written in full
+    shows its own count alone.
+    """
+    match = _COUNTER_VALUE.search(normalise_number_spaces(label))
+    if not match:
+        return False
+    token = match.group(0)
+    unit = 1
+    shortened = re.search(r"(?:[.,](\d+))? ?([KkMmBb])$", token)
+    if shortened:
+        decimals, suffix = shortened.groups()
+        unit = {"k": 10**3, "m": 10**6, "b": 10**9}[suffix.lower()] // 10 ** len(decimals or "")
+    return abs(count - parse_number_from_text(token)) < unit
+
+
 def likes_from_media_label(label: Optional[str]) -> Optional[int]:
     """The like count of a post's media label; `None` when the label carries none (not zero)."""
     match = _MEDIA_LABEL_LIKES.search(normalise_number_spaces(label)) if label else None

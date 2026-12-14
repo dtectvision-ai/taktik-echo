@@ -297,16 +297,13 @@ def _no_operator_settings_file(monkeypatch, tmp_path_factory):
 
 @pytest.fixture(autouse=True, scope="session")
 def _device_locks_of_this_run(tmp_path_factory):
-    """A device lock lives in the system temporary folder, shared by every process of the user: two
-    runs of the suite at once (two worktrees) each found the other's fixture phone in use, and the
-    Reddit device-run tests failed. Each run locks its phones in a folder of its own."""
-    from types import SimpleNamespace
-
+    """A device lock lives in one folder shared by every process of the user: two runs of the suite
+    at once (two worktrees) each found the other's fixture phone in use, and the Reddit device-run
+    tests failed. Each run locks its phones in a folder of its own."""
     from taktik.core.shared.phone_interaction import locks
 
-    run_folder = str(tmp_path_factory.mktemp("device_locks"))
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(locks, "tempfile", SimpleNamespace(gettempdir=lambda: run_folder))
+        patch.setattr(locks, "DEVICE_LOCK_ROOT", tmp_path_factory.mktemp("device_locks"))
         yield
 
 
