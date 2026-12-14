@@ -2843,6 +2843,146 @@
       "source_sha256": "7e2283d27da4b363edb14228e64b9345e65950e2895c7916cd36b6312f55acdf",
       "synthetic_variant": false,
       "anonymized": true
+    },
+    "home-restart-collage-0.xml": {
+      "sha256": "3ecce1d37534b4b1ad115a44c99392ac2799b7cb50706f37be4f1d2160b252a9",
+      "source_sha256": "6d8a372f79d7e141c86e8bb1aaa81325f67cb0e0cbe871df20e592a0bc2b265e",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home restart onto a shared post whose three-image embedded collage fills the feed; Facebook painted the Home page slid left over the Profile page by 0, 166 or 370 pixels while every hierarchy keeps the Home page at full width (captures slid 148 and 216 pixels anonymize byte-identical to the 166 one). The 370 capture comes from the next persona run; its outer age label read 3h and is normalized to the 2h of the others. The scrolled and clipped frames are the same post recorded scrolling down after relaunch, replayed upward. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-restart-collage-166.xml": {
+      "sha256": "6624fc826d972b3cd5b7e335c0d7716051ed83adaea710300cd0165f6b43d74f",
+      "source_sha256": "0616c46185e6e7a6602d42fb8d9a2a57d9ec93b42e70973c300f7802bf4dd3c0",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home restart onto a shared post whose three-image embedded collage fills the feed; Facebook painted the Home page slid left over the Profile page by 0, 166 or 370 pixels while every hierarchy keeps the Home page at full width (captures slid 148 and 216 pixels anonymize byte-identical to the 166 one). The 370 capture comes from the next persona run; its outer age label read 3h and is normalized to the 2h of the others. The scrolled and clipped frames are the same post recorded scrolling down after relaunch, replayed upward. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-restart-collage-370.xml": {
+      "sha256": "adbf4d2756faba2ca561733b998b33c0cf7df3b7abb6e642f8f12d90c217304e",
+      "source_sha256": "6348df775a610904a78bad4aa625355a4f84d5297e9df7086cc1824ef342b981",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home restart onto a shared post whose three-image embedded collage fills the feed; Facebook painted the Home page slid left over the Profile page by 0, 166 or 370 pixels while every hierarchy keeps the Home page at full width (captures slid 148 and 216 pixels anonymize byte-identical to the 166 one). The 370 capture comes from the next persona run; its outer age label read 3h and is normalized to the 2h of the others. The scrolled and clipped frames are the same post recorded scrolling down after relaunch, replayed upward. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-restart-collage-scrolled.xml": {
+      "sha256": "8b1bf8aa1f8b47ee421e9256ec698085db383bf3071a603d5e958a9fbe4d2afa",
+      "source_sha256": "cfaf17e88c9d936156cff520668632649ecdc98336533a5b9c5ec97f0f228ac9",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home restart onto a shared post whose three-image embedded collage fills the feed; Facebook painted the Home page slid left over the Profile page by 0, 166 or 370 pixels while every hierarchy keeps the Home page at full width (captures slid 148 and 216 pixels anonymize byte-identical to the 166 one). The 370 capture comes from the next persona run; its outer age label read 3h and is normalized to the 2h of the others. The scrolled and clipped frames are the same post recorded scrolling down after relaunch, replayed upward. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-restart-collage-clipped.xml": {
+      "sha256": "926e52a54c067e3a4a7612e522c3e128dac1fbeea52e3d85d847deee40fae03b",
+      "source_sha256": "f00b58b2bc5066d4c28956d1906e728c4abb332756c9c2203611ba470b7a9187",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Persona Home restart onto a shared post whose three-image embedded collage fills the feed; Facebook painted the Home page slid left over the Profile page by 0, 166 or 370 pixels while every hierarchy keeps the Home page at full width (captures slid 148 and 216 pixels anonymize byte-identical to the 166 one). The 370 capture comes from the next persona run; its outer age label read 3h and is normalized to the 2h of the others. The scrolled and clipped frames are the same post recorded scrolling down after relaunch, replayed upward. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-0.xml": {
+      "sha256": "8e4d1260394085c0c1015fa7afd91d23b04833f8199a2e8ecd921dfb3d0126d5",
+      "source_sha256": "3292e14f7cf9f19c58888d6235b4d30291851b93db0323b7786804c04ddf3f3b",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-1.xml": {
+      "sha256": "bca0be41bfb118652438a5a5c625e249f411845fd28e3297fa90e7696d614797",
+      "source_sha256": "11d968157f2f1d970bdc7a4b3767890531bf6f6366ae00642aa1e0fc6f570e64",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-2.xml": {
+      "sha256": "01eb4e371d052fa2a6a6efd9f7466941e8288c6d3dae5268e992754e429b9687",
+      "source_sha256": "af46876d3da6a1b864d73178814c816735c380afbbba66f8e5334a4af2220a56",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-3.xml": {
+      "sha256": "5df858d2b2ebe28e5dc44c1d275fcf257f1bae75fdd0f0082d12578f3867cc65",
+      "source_sha256": "fcd0f378ffdd9a0989d8a5ec83c4e4e688012b94e2ad1451292df0b83c3ad4ca",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-4.xml": {
+      "sha256": "fa80946577bcb93e1d530b92f188cf45359a5e6c4c0a5591c48e5bcc75dfab8b",
+      "source_sha256": "e82c5a6608cb840e12696993058847735ecb8d47b15938c2c0cfb67eb968dcfb",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-5.xml": {
+      "sha256": "5ca471a3541b6724321994623c2fc958fa83288b3180294a9fc2ca50cb7210bb",
+      "source_sha256": "01cd42b3c4ba2448720fc38a4687c293ac89cbad2ea05822882f14b14d814b02",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-6.xml": {
+      "sha256": "5808eb14a1b74da3bf12ac152307e9ffcc5915984ee9b7307d95a31b0ebd3589",
+      "source_sha256": "42e2d650728550df2e022ac3fdcf86fa977e9c38795f4379a6c793d14a68328d",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-single-image-7.xml": {
+      "sha256": "dfac82dccb4a7c4f48b3031895e99b43bcd2d377265e16fc1594ce2d62dcc247",
+      "source_sha256": "6c96e7b8623237ee3c23f3683e0a212bea58fb5e1bd82c91050191a12b872dac",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance into a shared post whose one-image embedded preview fills the feed; frame 0 precedes the first advance and frames 1 to 7 follow each later gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-0.xml": {
+      "sha256": "bc060aa1210dbfe9c272ee60d920bbd0bb71215804ba65f61a1eb9aac1502c44",
+      "source_sha256": "3c5054445dd8053547391df4ed840a7e243b9fe308fd1fd59d5267413d5a6897",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-1.xml": {
+      "sha256": "71a0fa5e39b3224b56a896914d994a7bd50c97a9bea18f2d6d6f6ff720da2f8d",
+      "source_sha256": "49c46b057c2d016244712fe0df4060379e38a5886e922f6dd20c8f45ca9cec63",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-2.xml": {
+      "sha256": "35686bc1e2f64078c362d234e5550ad3d26dea0d443ab5e39112522a1a05a5bf",
+      "source_sha256": "d2538666f41a0f43dcdf7f7607ccd5ecda1bb0162156a52b1a74804b33e8146a",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-3.xml": {
+      "sha256": "e6485a8bae39542ef0e03a6a52880f52f5292308272e87934df9867a5a334a54",
+      "source_sha256": "c7cdd8a44d90314762629db4c91db16a6e7f231b2985a0f5999117ce4a4fbde4",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-4.xml": {
+      "sha256": "b2c5d50117083db6137d6ba99fcaf7662707f4cc060adfb0291c48db2f086950",
+      "source_sha256": "993152072ada10b37907a9058c8fb223a4c20028376fcb641339b83800456491",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-5.xml": {
+      "sha256": "902bb3be1aee17848ed11033db042be02b93f21d7808be2dafc08cf21998cb0d",
+      "source_sha256": "efd66c2ff407b88ea14108845cd7c0d16b57d3865d500245f465d92216fd11a9",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-bottom-clip-6.xml": {
+      "sha256": "2bbd264479edf63b39401f666bae23e1efbc067c9bdd84cb9a2042870727d988",
+      "source_sha256": "976e8b1755b7afdfbdd21df93a04a2f7cf126f5bfd446227ae2e48901637967d",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a shared post whose card bottom starts clipped at the screen bottom; frame 0 shows the selected post and frames 1 to 6 follow each gesture. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
     }
   }
 }
