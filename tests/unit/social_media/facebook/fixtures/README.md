@@ -121,3 +121,14 @@ Creator, partner display text, caption, preview authors, audio metadata, and not
 The partner is retained only in the disclosure string and does not establish an account identity or profile link.
 The public pager regression uses a separate captured Reel as a synthetic successor and provides no physical transition or screenshot-quality claim.
 Removing the row is an explicitly synthetic absence check and never establishes organic content.
+
+## Galaxy A06
+
+The `galaxy-a06` folder holds 46 captures of the same Facebook build on a second phone: a Samsung Galaxy A06 on Android 16 (One UI), 720 × 1600 at density 300, with three-button navigation and English chrome.
+Each is a uiautomator2 `dump_hierarchy()` taken during a read-only survey; its own `manifest.json` records the capture and fixture hashes and the screen size.
+Facebook runs edge to edge there, so the status and navigation bars exist only as separate System UI windows, and its content starts at the top of the display.
+The account on that phone shows a separate counts row above its engagement bar, bubble comments, and Menu as a tab page instead of a header drawer.
+Only the phone's own account is replaced: its display name reads `Fixture Account` and its profile id `100000000000001`.
+Public authors, captions and Pages from the feed and System UI notification app names are kept as captured; nothing structural is removed.
+`search-handle-window.xml` was captured in-process on the first focus of Search, without a screenshot; it holds the extra Facebook window made only of the text cursor's insertion handle.
+No capture in this folder is synthetic.
