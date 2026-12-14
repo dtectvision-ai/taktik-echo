@@ -336,6 +336,7 @@ def markup_literals(source: str) -> int:
 OUTSIDE_FIXTURES = "outside a fixtures/ folder"
 
 
+@cache
 def fixture_problem(path: str, content: bytes) -> str | None:
     """Why an .xml under tests/ is not a real dump, or None."""
     if "fixtures" not in Path(path).parts[:-1]:
