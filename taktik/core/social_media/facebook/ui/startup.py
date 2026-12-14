@@ -1,9 +1,9 @@
 """Passive recognition of the captured blank Facebook startup shell."""
 
 from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.social_media.facebook.ui.chrome.system_bars import system_bars
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 from taktik.core.social_media.facebook.ui.nodes import parse
-from taktik.core.social_media.facebook.ui.system_bars import system_bars
 
 STRUCTURAL_CLASSES = {
     "android.widget.FrameLayout",

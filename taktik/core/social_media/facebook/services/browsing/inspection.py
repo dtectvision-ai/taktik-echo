@@ -8,7 +8,7 @@ from taktik.core.shared.behavior.gesture_primitives import _minimum_controlled_t
 from taktik.core.shared.behavior.tap import free_tap_zone
 from taktik.core.shared.ui.geometry import bounds, free_regions, intersection, text_of
 from taktik.core.social_media.facebook.services.browsing.version import FacebookError
-from taktik.core.social_media.facebook.ui.engagement_bar import is_comment_count
+from taktik.core.social_media.facebook.ui.chrome.engagement_bar import is_comment_count
 from taktik.core.social_media.facebook.ui.lengths import (
     bounds_tolerance,
     tap_region_minimum,

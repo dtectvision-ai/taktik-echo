@@ -6,7 +6,7 @@ button in its top bar and another account has none, and the bar's wrapper class 
 
 from taktik.core.shared.ui.geometry import bounds
 
-from .models import Rect
+from ..models import Rect
 
 # A strip inside one of these scrolls away with the content, so it is content, not chrome.
 LISTS = {

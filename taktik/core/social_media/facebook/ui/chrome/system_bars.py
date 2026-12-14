@@ -12,8 +12,8 @@ from lxml.etree import _Element
 
 from taktik.core.shared.ui.geometry import bounds
 
-from .models import Rect
-from .nodes import status_bar_bounds
+from ..models import Rect
+from ..nodes import status_bar_bounds
 
 SYSTEM_UI = "com.android.systemui"
 NAVIGATION_BACKGROUND = "android:id/navigationBarBackground"

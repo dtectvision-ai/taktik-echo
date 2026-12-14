@@ -2,9 +2,9 @@
 
 from taktik.core.shared.ui.geometry import bounds
 
+from ..chrome.system_bars import SYSTEM_UI, bar_windows
 from ..constants import PACKAGE
 from ..models import CoveredContext, CoveredSource
-from ..system_bars import SYSTEM_UI, bar_windows
 
 NOTIFICATION_PANEL = SYSTEM_UI + ":id/notification_panel"
 

@@ -20,10 +20,11 @@ from taktik.core.shared.ui.tree_facts import once_per_dump, remembered
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
-from .app_chrome import tab_bar_top, top_bar
+from .chrome.app_chrome import tab_bar_top, top_bar
+from .chrome.engagement_bar import has_engagement_bar
+from .chrome.system_bars import system_bars
 from .clipboard import receipt
 from .detail_header import detail_header
-from .engagement_bar import has_engagement_bar
 from .inspection import comments, comments_close_present, profile_actions, profile_name
 from .media import photo_sphere, photo_sphere_heading
 from .menus.labels import menu_labels
@@ -36,7 +37,6 @@ from .overlays.system_cover import context_evidence, system_shade
 from .playback_prompt import playback_prompt
 from .posts import feed_posts, reel_posts, search_reels
 from .suggestions import card_exclusions
-from .system_bars import system_bars
 
 
 def _query_input_ready(xml, size):
