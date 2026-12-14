@@ -573,3 +573,34 @@ def conn(tmp_db_path: str):
     run_migrations(con)
     yield con
     con.close()
+
+
+#: What an AI coding agent sets in the shell it runs its commands in.
+_AGENT_VARIABLES = ("AI_AGENT", "CLAUDECODE", "CURSOR_AGENT", "CODEX_SANDBOX", "GEMINI_CLI")
+#: The most tests an agent runs on its own machine: the tests of the area it changed. More (the
+#: whole suite) runs in CI, the `Tests` workflow.
+AGENT_LOCAL_TEST_LIMIT = 5000
+
+
+def _refuse_an_agents_full_run(count):
+    if count <= AGENT_LOCAL_TEST_LIMIT or os.environ.get("CI"):
+        return
+    if not any(os.environ.get(name) for name in _AGENT_VARIABLES):
+        return
+    pytest.exit(
+        f"{count} tests selected: an agent runs at most {AGENT_LOCAL_TEST_LIMIT} on this machine and "
+        "the full suite in CI (tests/unit/conftest.py). Run the tests of the area you changed "
+        "(python -m pytest tests/unit/<area>), then push the branch and read the Tests workflow: "
+        "gh pr checks --watch, or gh workflow run tests.yml --ref <branch> and gh run watch.",
+        returncode=pytest.ExitCode.USAGE_ERROR,
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if not hasattr(config, "workerinput"):
+        _refuse_an_agents_full_run(len(items))
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_node_collection_finished(node, ids):
+    _refuse_an_agents_full_run(len(ids))

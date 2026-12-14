@@ -37,7 +37,7 @@ sys.path.insert(0, str(CORE / "scripts/audits"))
 
 from python_imports import import_statements, module_name  # noqa: E402
 
-DEV_TOOLS = ("pytest", "pytest-cov", "setuptools", "black", "flake8", "isort")
+DEV_TOOLS = ("pytest", "pytest-cov", "pytest-xdist", "setuptools", "black", "flake8", "isort")
 BUILD_TOOLS = ("pyinstaller",)
 #: The code the package installs; scripts/ and tests/ are tools, their packages are listed apart.
 ENGINE_ROOTS = ("taktik", "bridges")
