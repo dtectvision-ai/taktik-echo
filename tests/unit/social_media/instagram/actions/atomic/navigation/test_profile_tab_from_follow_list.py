@@ -161,7 +161,7 @@ class _RealPhone:
         return self.screen
 
     def app_current(self):
-        return {"package": "com.instagram.android"}
+        return {"package": "com.instagram.android", "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, 2160

@@ -43,6 +43,6 @@ def launch_youtube(d, p, _S):
     d.app_start(YOUTUBE_PACKAGE, "com.google.android.youtube.app.honeycomb.Shell$HomeActivity")
     time.sleep(4)
     app = current_app(d)
-    is_yt = app.get("package") == YOUTUBE_PACKAGE
+    is_yt = app.package == YOUTUBE_PACKAGE
     log("info" if is_yt else "warning", "YouTube launched" if is_yt else "YouTube may not be in foreground")
     return is_yt

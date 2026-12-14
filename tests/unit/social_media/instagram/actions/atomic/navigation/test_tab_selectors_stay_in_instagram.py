@@ -163,7 +163,7 @@ class _Phone:
         return 1080, 2160
 
     def app_current(self):
-        return {"package": LAUNCHER_PKG if self.screen == LAUNCHER else IG}
+        return {"package": LAUNCHER_PKG if self.screen == LAUNCHER else IG, "activity": ".MainActivity"}
 
     def app_start(self, package, *_a, **_k):
         self.started.append(package)

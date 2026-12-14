@@ -54,21 +54,21 @@ import sys
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # The bot's own modules — this script drives PRODUCTION code paths. A local reimplementation of
 # the prompt would benchmark the reimplementation.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from taktik.core.ai.credential import KEY_ENV, AICredential  # noqa: E402
-from taktik.core.ai.factory import build_ai_service  # noqa: E402
-from taktik.core.ai.openrouter_policy import (  # noqa: E402
+from taktik.core.ai.credential import KEY_ENV, AICredential
+from taktik.core.ai.factory import build_ai_service
+from taktik.core.ai.openrouter_policy import (
     AI_PROVIDERS,
     ANTHROPIC_PRICES_USD_PER_MTOK,
     PROVIDER_ANTHROPIC,
     PROVIDER_OPENROUTER,
 )
-from taktik.core.database.ai_benchmark import AIBenchmark  # noqa: E402
+from taktik.core.database.ai_benchmark import AIBenchmark
 
 # Cost of one replayed call on the reference model, measured on the production ledger over
 # 2026-08-20..22 (1 799 profiles, 107 comments). Used ONLY for the dry-run estimate; the real
@@ -94,10 +94,10 @@ class SpendCapture:
     def __init__(self) -> None:
         self.total_usd = 0.0
         self.calls = 0
-        self.by_kind: Dict[str, float] = defaultdict(float)
+        self.by_kind: dict[str, float] = defaultdict(float)
 
     def ai_spend(self, cost: float, model: str = "", label: str = "", kind: str = "other",
-                 provider: Optional[str] = None, cost_basis: Optional[str] = None) -> None:
+                 provider: str | None = None, cost_basis: str | None = None) -> None:
         try:
             value = float(cost)
         except (TypeError, ValueError):
@@ -114,7 +114,7 @@ class BudgetExceeded(Exception):
     """Raised the moment the ceiling is crossed — the caller writes out and stops."""
 
 
-def append_jsonl(path: Path, record: Dict[str, Any]) -> None:
+def append_jsonl(path: Path, record: dict[str, Any]) -> None:
     """Write one result NOW, not at the end.
 
     A benchmark is stopped mid-way for the most ordinary reason there is: you look at the first
@@ -134,7 +134,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
-def sample_profiles(conn: sqlite3.Connection, count: int, seed: int) -> List[sqlite3.Row]:
+def sample_profiles(conn: sqlite3.Connection, count: int, seed: int) -> list[sqlite3.Row]:
     """`count` classified profiles that still have their screenshot, SPREAD ACROSS NICHES.
 
     Taking the last N rows would take one run's worth of profiles — on this base, fifty
@@ -162,8 +162,8 @@ def sample_profiles(conn: sqlite3.Connection, count: int, seed: int) -> List[sql
 
     random.Random(seed).shuffle(rows)
     per_niche = max(1, count // 8)
-    picked: List[sqlite3.Row] = []
-    used: Dict[str, int] = defaultdict(int)
+    picked: list[sqlite3.Row] = []
+    used: dict[str, int] = defaultdict(int)
     for row in rows:
         niche = row["niche_slug"]
         if used[niche] >= per_niche:
@@ -179,7 +179,7 @@ def sample_profiles(conn: sqlite3.Connection, count: int, seed: int) -> List[sql
     return picked[:count]
 
 
-def sample_comments(conn: sqlite3.Connection, count: int, seed: int) -> List[sqlite3.Row]:
+def sample_comments(conn: sqlite3.Connection, count: int, seed: int) -> list[sqlite3.Row]:
     """`count` comments that actually went out, with the context they were written from."""
     rows = conn.execute(
         """
@@ -195,7 +195,7 @@ def sample_comments(conn: sqlite3.Connection, count: int, seed: int) -> List[sql
     return rows[:count]
 
 
-def load_persona(conn: sqlite3.Connection, username: str) -> Optional[Dict[str, Any]]:
+def load_persona(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
     """The voice of ONE named account, in the shape `generate_smart_comment` expects.
 
     Named explicitly rather than joined from the comment, because the join does not hold: on this
@@ -234,23 +234,9 @@ def load_persona(conn: sqlite3.Connection, username: str) -> Optional[Dict[str, 
         "language": row["preferred_language"] or "",
     }
     return persona if any(persona.values()) else None
-    for row in rows:
-        persona = {
-            "displayName": row["display_name"] or "",
-            "niche": row["niche"] or "",
-            "productService": row["product_service"] or "",
-            "objective": row["objective"] or "",
-            "tonePersonality": row["tone_personality"] or "",
-            "uniqueSellingPoint": row["unique_selling_point"] or "",
-            "customContext": row["custom_context"] or "",
-            "language": row["preferred_language"] or "",
-        }
-        if any(persona.values()):
-            personas[row["id"]] = persona
-    return personas
 
 
-def write_screenshots(rows: List[sqlite3.Row], out_dir: Path) -> Dict[str, Path]:
+def write_screenshots(rows: list[sqlite3.Row], out_dir: Path) -> dict[str, Path]:
     """Materialise the stored images — the vision call takes a path, not bytes.
 
     `ai_screenshots.image_data` is TEXT holding base64, not a binary blob: the column doubles as
@@ -259,7 +245,7 @@ def write_screenshots(rows: List[sqlite3.Row], out_dir: Path) -> Dict[str, Path]
     image. Binary is still accepted, for a base that stores it that way.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    paths: Dict[str, Path] = {}
+    paths: dict[str, Path] = {}
     for row in rows:
         data = row["image_data"]
         if not data:
@@ -267,7 +253,7 @@ def write_screenshots(rows: List[sqlite3.Row], out_dir: Path) -> Dict[str, Path]
         if isinstance(data, str):
             try:
                 data = base64.b64decode(data, validate=False)
-            except Exception:  # noqa: BLE001 — a single unreadable image is not a reason to stop
+            except Exception:  # noqa: BLE001, S112 - one unreadable image is no reason to stop
                 continue
         path = out_dir / f"ai_{row['username']}.jpg"
         path.write_bytes(data)
@@ -275,7 +261,7 @@ def write_screenshots(rows: List[sqlite3.Row], out_dir: Path) -> Dict[str, Path]
     return paths
 
 
-def profile_context_of(row: sqlite3.Row) -> Dict[str, Any]:
+def profile_context_of(row: sqlite3.Row) -> dict[str, Any]:
     """The text hints production sends ALONGSIDE the screenshot.
 
     `classify_profile_niche` reads `biography`, `business_category` and the counts out of this
@@ -284,27 +270,33 @@ def profile_context_of(row: sqlite3.Row) -> Dict[str, Any]:
     the missing bio, not the model. The fields come from `social_profiles`, which is where the run
     had read them too.
     """
-    context: Dict[str, Any] = {}
+    context: dict[str, Any] = {}
     for key, column in (
         ("biography", "biography"),
         ("business_category", "business_category"),
         ("website", "website"),
     ):
-        value = row[column] if column in row.keys() else None
+        value = column_value(row, column)
         if value:
             context[key] = value
     for key in ("followers_count", "following_count", "posts_count"):
-        value = row[key] if key in row.keys() else None
+        value = column_value(row, key)
         if value is not None:
             context[key] = value
     for key in ("is_private", "is_verified"):
-        value = row[key] if key in row.keys() else None
+        value = column_value(row, key)
         if value is not None:
             context[key] = bool(value)
     return context
 
 
-def service_on(model: str, credential: AICredential, spend: SpendCapture, taxonomy: Optional[Dict[str, list]]):
+def column_value(row: sqlite3.Row, column: str) -> Any:
+    """The row's value of `column`, or None when the row has no such column."""
+    # `column in row` would search the row's values: a sqlite3.Row is a sequence.
+    return row[column] if column in row.keys() else None  # noqa: SIM118
+
+
+def service_on(model: str, credential: AICredential, spend: SpendCapture, taxonomy: dict[str, list] | None):
     """An AIService that actually calls `model`, at the provider of `credential`.
 
     `build_ai_service(vision_model=..., text_model=...)` does NOT honour those arguments: since
@@ -333,7 +325,7 @@ def service_on(model: str, credential: AICredential, spend: SpendCapture, taxono
     return service
 
 
-def unwrap(answer: Dict[str, Any]) -> Dict[str, Any]:
+def unwrap(answer: dict[str, Any]) -> dict[str, Any]:
     """The classification itself, out of the envelope the service returns.
 
     `classify_profile_niche` answers `{success, classification: {...}, model, cost_usd, ...}`.
@@ -344,14 +336,14 @@ def unwrap(answer: Dict[str, Any]) -> Dict[str, Any]:
     return inner if isinstance(inner, dict) else answer
 
 
-def field(payload: Dict[str, Any], name: str) -> str:
+def field(payload: dict[str, Any], name: str) -> str:
     value = payload.get(name)
     if value is None:
         return ""
     return str(value).strip().lower()
 
 
-def compare_classification(baseline: Dict[str, Any], candidate: Dict[str, Any]) -> Dict[str, bool]:
+def compare_classification(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict[str, bool]:
     """Field-by-field agreement with what is already stored.
 
     The baseline is not a truth — it is what the production model answered and what the app has
@@ -371,18 +363,18 @@ def compare_classification(baseline: Dict[str, Any], candidate: Dict[str, Any]) 
 
 def replay_profiles(
     model: str,
-    rows: List[sqlite3.Row],
-    shots: Dict[str, Path],
-    taxonomy: Optional[Dict[str, list]],
+    rows: list[sqlite3.Row],
+    shots: dict[str, Path],
+    taxonomy: dict[str, list] | None,
     credential: AICredential,
     spend: SpendCapture,
     budget: float,
     sink: Path,
-    run_id: Optional[int],
-) -> List[Dict[str, Any]]:
+    run_id: int | None,
+) -> list[dict[str, Any]]:
     """Classify each sampled profile again, on `model`, through the production entry point."""
     service = service_on(model, credential, spend, taxonomy)
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     for index, row in enumerate(rows, start=1):
         username = row["username"]
         shot = shots.get(username)
@@ -431,17 +423,17 @@ def replay_profiles(
 
 def replay_comments(
     model: str,
-    rows: List[sqlite3.Row],
-    persona: Optional[Dict[str, Any]],
+    rows: list[sqlite3.Row],
+    persona: dict[str, Any] | None,
     credential: AICredential,
     spend: SpendCapture,
     budget: float,
     sink: Path,
-    run_id: Optional[int],
-) -> List[Dict[str, Any]]:
+    run_id: int | None,
+) -> list[dict[str, Any]]:
     """Write each sampled comment again, on `model`, from the same post context."""
     service = service_on(model, credential, spend, None)
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     for index, row in enumerate(rows, start=1):
         if spend.total_usd >= budget:
             raise BudgetExceeded(f"budget reached before comment {index}/{len(rows)}")
@@ -484,11 +476,11 @@ def replay_comments(
 
 
 def estimate(
-    profile_models: List[str],
-    comment_models: List[str],
+    profile_models: list[str],
+    comment_models: list[str],
     profiles: int,
     comments: int,
-    prices: Dict[str, Dict[str, float]],
+    prices: dict[str, dict[str, float]],
 ) -> None:
     """What this would cost, per model, before a single call is made.
 
@@ -496,7 +488,7 @@ def estimate(
     fifty profiles it will never see. Getting that wrong overstates the estimate by two thirds —
     on the one script whose entire purpose is to answer "what is this going to cost me".
     """
-    print(f"\nDry run — nothing was called, nothing was spent.\n")
+    print("\nDry run — nothing was called, nothing was spent.\n")
     print(f"{'model':<38} {'profiles':>10} {'comments':>10} {'total':>10}")
     print("-" * 70)
     grand = 0.0
@@ -518,7 +510,7 @@ def estimate(
     print("\nRe-run with --run and a --budget to execute.\n")
 
 
-def fetch_prices(models: List[str]) -> Dict[str, Dict[str, float]]:
+def fetch_prices(models: list[str]) -> dict[str, dict[str, float]]:
     """Live per-million prices from OpenRouter's public catalogue. No key, no cost."""
     try:
         import urllib.request
@@ -529,7 +521,7 @@ def fetch_prices(models: List[str]) -> Dict[str, Dict[str, float]]:
         print(f"(could not read the price catalogue: {exc})")
         return {}
     wanted = set(models)
-    prices: Dict[str, Dict[str, float]] = {}
+    prices: dict[str, dict[str, float]] = {}
     for entry in catalogue:
         if entry.get("id") in wanted:
             pricing = entry.get("pricing") or {}
@@ -540,7 +532,7 @@ def fetch_prices(models: List[str]) -> Dict[str, Dict[str, float]]:
     return prices
 
 
-def prices_for(provider: str, models: List[str]) -> Dict[str, Dict[str, float]]:
+def prices_for(provider: str, models: list[str]) -> dict[str, dict[str, float]]:
     """Per-million prices of the models, at the provider that will serve them: Anthropic's public
     prices of the policy, or OpenRouter's live catalogue."""
     if provider == PROVIDER_ANTHROPIC:
@@ -549,6 +541,14 @@ def prices_for(provider: str, models: List[str]) -> Dict[str, Dict[str, float]]:
             for model in models if model in ANTHROPIC_PRICES_USD_PER_MTOK
         }
     return fetch_prices(models)
+
+
+AGREEMENT_FIELDS = ("niche_category", "niche", "gender", "age_group", "country")
+
+
+def agreement_rate(scored: list[dict[str, Any]], key: str) -> str:
+    """The share of `scored` results whose answer for `key` agrees with the stored one."""
+    return f"{100 * sum(1 for r in scored if r['agreement'].get(key)) / len(scored):.0f}%"
 
 
 def main() -> int:
@@ -604,7 +604,7 @@ def main() -> int:
     print(f"Sample: {len(profile_rows)} profiles across {len(niches)} niches, "
           f"{len(comment_rows)} comments (seed {args.seed})")
     print(f"  niches: {', '.join(niches)}")
-    with_bio = sum(1 for row in profile_rows if (row["biography"] if "biography" in row.keys() else None))
+    with_bio = sum(1 for row in profile_rows if column_value(row, "biography"))
     print(f"  context: {with_bio}/{len(profile_rows)} profiles replayed with their bio, as production sends it")
 
     if comment_rows:
@@ -645,8 +645,8 @@ def main() -> int:
         print(f"Benchmark run #{run_id} — visible in the app's admin benchmark page")
 
     spend = SpendCapture()
-    profile_results: List[Dict[str, Any]] = []
-    comment_results: List[Dict[str, Any]] = []
+    profile_results: list[dict[str, Any]] = []
+    comment_results: list[dict[str, Any]] = []
     stopped = None
 
     try:
@@ -675,18 +675,17 @@ def main() -> int:
 
     print("\n=== agreement with what is already stored ===")
     print(f"{'model':<38} {'n':>4} {'category':>9} {'niche':>7} {'gender':>7} {'age':>6} {'country':>8} {'$':>8}")
-    by_model: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    by_model: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for result in profile_results:
         by_model[result["model"]].append(result)
     for model, results in by_model.items():
         scored = [r for r in results if r["agreement"]]
         if not scored:
             continue
-        def rate(key: str) -> str:
-            return f"{100 * sum(1 for r in scored if r['agreement'].get(key)) / len(scored):.0f}%"
+        rates = {key: agreement_rate(scored, key) for key in AGREEMENT_FIELDS}
         cost = sum(r["usd"] for r in results)
-        print(f"{model:<38} {len(scored):>4} {rate('niche_category'):>9} {rate('niche'):>7} "
-              f"{rate('gender'):>7} {rate('age_group'):>6} {rate('country'):>8} {cost:>7.4f}$")
+        print(f"{model:<38} {len(scored):>4} {rates['niche_category']:>9} {rates['niche']:>7} "
+              f"{rates['gender']:>7} {rates['age_group']:>6} {rates['country']:>8} {cost:>7.4f}$")
 
     print(f"\nSpent: ${spend.total_usd:.4f} over {spend.calls} calls "
           f"({', '.join(f'{k} ${v:.4f}' for k, v in sorted(spend.by_kind.items()))})")

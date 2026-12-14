@@ -75,7 +75,7 @@ class _Phone:
         return SCREENS[self.screen]
 
     def app_current(self):
-        return {"package": CHROME if self.screen == "chrome" else PKG}
+        return {"package": CHROME if self.screen == "chrome" else PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, 2400

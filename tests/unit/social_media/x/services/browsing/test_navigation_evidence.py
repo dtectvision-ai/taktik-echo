@@ -75,13 +75,13 @@ class TimelinePhone:
         self.scrolls = []
         self.phone = Mock(spec=Phone)
         self.phone.read.side_effect = self.read
+        self.phone.foreground_app.return_value = ForegroundApp(
+            "com.twitter.android", "com.twitter.app.main.MainActivity"
+        )
         self.phone.gesture.side_effect = self.gesture
 
     def read(self, what):
         return {
-            "app": ForegroundApp(
-                "com.twitter.android", "com.twitter.app.main.MainActivity"
-            ),
             "size": self.size,
             "hierarchy": self.document,
         }[what]
@@ -1112,12 +1112,12 @@ def test_advance_from_a_tall_tagged_image_reaches_the_next_post_with_a_gap():
     ]
     phone = Mock(spec=Phone)
     phone.read.side_effect = lambda what: {
-        "app": ForegroundApp(
-            "com.twitter.android", "com.twitter.app.main.MainActivity"
-        ),
         "size": TAGGED_SIZE,
         "hierarchy": documents[phone.gesture.call_count],
     }[what]
+    phone.foreground_app.return_value = ForegroundApp(
+        "com.twitter.android", "com.twitter.app.main.MainActivity"
+    )
     phone.gesture.return_value = Result(Status.SUCCESS)
     browser = XBrowser(phone, {"search"})
     browser.browser = app = search_app(phone)

@@ -147,7 +147,7 @@ Title and body are no longer duplicated in `post_context`.
 - The vote is one tri-state value, so the navigator has one setter instead of two toggles.
 - An already matching state is a verified no-op.
 - `follow` on a post with no owning subreddit (a post on a user profile) returns `Status.UNSUPPORTED` without tapping.
-- `inspect_profile` visits the author profile (`u/name`), and is `Status.UNSUPPORTED` when the card shows no author.
+- `inspect_profile` visits the author profile (`u/name`) from the author line of the post detail, so it also works on Home and on search results, whose cards name no author, and is `Status.UNSUPPORTED` when the detail shows no author line.
 - `not_interested` outside Home returns `Status.UNSUPPORTED`.
 - Every mutation is issued once and then verified by bounded rereads.
   An unknown outcome raises `Status.UNCERTAIN` with no retry.
@@ -236,6 +236,7 @@ Rule kept from Facebook: `ui/` has no device access and never imports from `serv
 - `taktik/core/shared/behavior/gesture_primitives.py` and `tap.py`.
 - `taktik/core/shared/vision/ocr.py` only if a control has no native node.
 - `Phone.read("screen_reader_hierarchy")` for text the plain hierarchy omits.
+- `read_in_front(phone, PACKAGE)` for a hierarchy and size read that proves Reddit stayed in front, as Facebook and X read every screen.
 
 ### Shared files to edit
 

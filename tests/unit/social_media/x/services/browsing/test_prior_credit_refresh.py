@@ -27,9 +27,6 @@ def captured_app(name):
 
     def read(what):
         return {
-            "app": ForegroundApp(
-                "com.twitter.android", "com.twitter.app.main.MainActivity"
-            ),
             "size": (1080, 2340),
             "hierarchy": device.document,
         }[what]
@@ -40,6 +37,9 @@ def captured_app(name):
         return Result(Status.SUCCESS)
 
     device.phone.read.side_effect = read
+    device.phone.foreground_app.return_value = ForegroundApp(
+        "com.twitter.android", "com.twitter.app.main.MainActivity"
+    )
     device.phone.gesture.side_effect = gesture
     app = X(device.phone)
     app.timeline, app.verified_account = "for_you", "@fixture_owner"

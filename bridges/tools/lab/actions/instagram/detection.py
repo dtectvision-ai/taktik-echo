@@ -40,7 +40,7 @@ def account_challenge(a, p):
 def get_current_screen(a, p):
     try:
         app = current_app(a.device._device)
-        logger.info(f"Current app: {app.get('package')} / activity: {app.get('activity')}")
+        logger.info(f"Current app: {app.package} / activity: {app.activity}")
     except Exception as exc:
         logger.error(f"Could not get current app: {exc}")
     return True

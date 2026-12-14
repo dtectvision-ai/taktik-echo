@@ -30,6 +30,11 @@ def resource_ids(*ids: str) -> List[str]:
     return [f"//*[{_any_package(rid)}]" for rid in ids]
 
 
+def resource_id_step(rid: str) -> str:
+    """Une etape `*[...]` sur cet id, quel que soit le paquet, a chainer sous une autre etape."""
+    return f"*[{_any_package(rid)}]"
+
+
 def resource_ids_with(*ids: str, xpath_filter: str) -> List[str]:
     """Idem, avec un filtre XPath commun accroche a chaque selecteur."""
     return [f"//*[{_any_package(rid)}]{xpath_filter}" for rid in ids]

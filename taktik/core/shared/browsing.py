@@ -10,7 +10,7 @@ PLATFORM_WORKFLOWS = {
     "tiktok": ["for_you", "search", "profile"],
     "x": ["for_you", "following", "search"],
     "facebook": ["home", "search", "reels"],
-    "reddit": ["home"],
+    "reddit": ["home", "search", "subreddit"],
 }
 
 ACTIONS = [
@@ -31,8 +31,8 @@ PLATFORM_ACTIONS = {
     "tiktok": ACTIONS,
     "x": [*ACTIONS, "inspect_thread", "inspect_profile"],
     "facebook": [*ACTIONS, "inspect_thread", "inspect_profile"],
-    # Home is read-only until the engagement and inspection milestones add their actions.
-    "reddit": ["skip", "watch"],
+    # `downvote` exists only on Reddit, whose vote is one tri-state value: `like` votes up.
+    "reddit": [*ACTIONS, "downvote", "inspect_thread", "inspect_profile"],
 }
 
 

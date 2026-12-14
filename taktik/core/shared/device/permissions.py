@@ -35,6 +35,9 @@ outcome = allow_prompts_this_time_only(device)
 
 # Any app's prompt (YouTube's first-launch notifications ask), answered "Don't allow":
 declined = decline_permission_prompt(device)
+
+# Google Play's "Update from Google Play available" sheet, closed by its X, never updated:
+closed = close_play_update_prompt(device)
 """
 
 from __future__ import annotations
@@ -48,6 +51,7 @@ from loguru import logger
 
 from taktik.core.shared.ui.selectors.system.permission_prompt import (
     PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
 )
 
 from .facade import as_device_facade
@@ -94,10 +98,8 @@ _ALLOW_TEXT_FR = [
 
 # ── "Deny" / "Refuse" buttons ─────────────────────────────────────────────────
 
-_DENY_RESOURCE_IDS = [
-    "com.android.permissioncontroller:id/permission_deny_button",
-    "com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button",
-    "com.android.packageinstaller:id/permission_deny_button",
+# Android's own refusal ids live in `PERMISSION_PROMPT_SELECTORS.deny`; only vendor prompts here.
+_DENY_VENDOR_RESOURCE_IDS = [
     "com.miui.securitycenter:id/btn_cancel",
 ]
 
@@ -119,16 +121,13 @@ _DENY_TEXT_FR = [
 
 # ── Detection indicators (any of these → permission dialog is on screen) ──────
 
+# Android's own prompt containers live in `PERMISSION_PROMPT_SELECTORS.prompt`.
 _DIALOG_RESOURCE_IDS = [
-    # Android 10+ root container
-    "com.android.permissioncontroller:id/grant_dialog",
     # Allow buttons double as indicators
     "com.android.permissioncontroller:id/permission_allow_foreground_only_button",
     "com.android.permissioncontroller:id/permission_allow_one_time_button",
     "com.android.permissioncontroller:id/permission_allow_button",
     "com.android.permissioncontroller:id/permission_allow_selected_button",
-    # Android 9 root container
-    "com.android.packageinstaller:id/grant_singleton",
     "com.android.packageinstaller:id/permission_allow_button",
     # MIUI
     "com.miui.securitycenter:id/btn_agree",
@@ -154,20 +153,31 @@ def _text_contains(text: str) -> str:
     return f'//android.widget.Button[contains(@text, "{text}")]'
 
 
-def _build_selectors(resource_ids: list[str], texts_en: list[str], texts_fr: list[str]) -> list[str]:
+# Last resort for the Allow button only: some also match a refusal ("NE PAS AUTORISER") or a
+# lasting grant ("While using the app"), so a refusal list must never carry them.
+_ALLOW_TEXT_FRAGMENTS = ["Allow", "ALLOW", "Autoriser", "AUTORISER", "While using", "Pendant"]
+
+
+def _build_selectors(
+    id_selectors: Sequence[str],
+    texts_en: list[str],
+    texts_fr: list[str],
+    text_fragments: Sequence[str] = (),
+) -> list[str]:
     """
-    Assemble an ordered selector list: resource-ids first (most reliable),
+    Assemble an ordered selector list: resource-id selectors first (most reliable),
     then exact-text matches (EN then FR), then contains-text fallbacks.
     """
-    selectors: list[str] = []
-    for rid in resource_ids:
-        selectors.append(_rid(rid))
-    for t in texts_en + texts_fr:
-        selectors.append(_text_exact(t))
-    # contains-text as last resort (handles partial / case variations we may have missed)
-    for t in ["Allow", "ALLOW", "Autoriser", "AUTORISER", "While using", "Pendant"]:
-        selectors.append(_text_contains(t))
+    selectors = list(id_selectors)
+    selectors += [_text_exact(t) for t in texts_en + texts_fr]
+    selectors += [_text_contains(t) for t in text_fragments]
     return selectors
+
+
+def _build_allow_selectors(resource_ids: list[str]) -> list[str]:
+    return _build_selectors(
+        [_rid(r) for r in resource_ids], _ALLOW_TEXT_EN, _ALLOW_TEXT_FR, _ALLOW_TEXT_FRAGMENTS
+    )
 
 
 # Pre-built selector lists (module-level constants, built once)
@@ -175,8 +185,12 @@ def _build_selectors(resource_ids: list[str], texts_en: list[str], texts_fr: lis
 # SDK-aware version lazily via _build_allow_selectors_for_sdk() so that the
 # most likely resource-id for the detected Android version is tried FIRST,
 # avoiding up to 4 × 4 s timeouts on wrong-version selectors.
-ALLOW_SELECTORS: list[str] = _build_selectors(_ALLOW_RESOURCE_IDS, _ALLOW_TEXT_EN, _ALLOW_TEXT_FR)
-DENY_SELECTORS: list[str] = _build_selectors(_DENY_RESOURCE_IDS, _DENY_TEXT_EN, _DENY_TEXT_FR)
+ALLOW_SELECTORS: list[str] = _build_allow_selectors(_ALLOW_RESOURCE_IDS)
+DENY_SELECTORS: list[str] = _build_selectors(
+    [*PERMISSION_PROMPT_SELECTORS.deny, *(_rid(r) for r in _DENY_VENDOR_RESOURCE_IDS)],
+    _DENY_TEXT_EN,
+    _DENY_TEXT_FR,
+)
 
 
 def _build_allow_selectors_for_sdk(sdk: int) -> list[str]:
@@ -219,8 +233,12 @@ def _build_allow_selectors_for_sdk(sdk: int) -> list[str]:
             "com.android.packageinstaller:id/permission_allow_button",
             "com.miui.securitycenter:id/btn_agree",
         ]
-    return _build_selectors(rid_list, _ALLOW_TEXT_EN, _ALLOW_TEXT_FR)
-DIALOG_INDICATORS: list[str] = [_rid(r) for r in _DIALOG_RESOURCE_IDS] + [
+    return _build_allow_selectors(rid_list)
+
+
+DIALOG_INDICATORS: list[str] = [
+    *PERMISSION_PROMPT_SELECTORS.prompt,
+    *(_rid(r) for r in _DIALOG_RESOURCE_IDS),
     _text_exact("AUTORISER"),
     _text_exact("Autoriser"),
     _text_exact("ALLOW"),
@@ -366,6 +384,7 @@ class PermissionHandler:
         Returns the number of dialogs successfully dismissed.
         """
         dismissed = 0
+        close_play_update_prompt(self._d, wait_s=0.0)
         for i in range(rounds):
             if not _wait_for_any(self._d, DIALOG_INDICATORS, timeout=per_round_wait):
                 break
@@ -389,6 +408,7 @@ class PermissionHandler:
         Returns the number of dialogs successfully dismissed.
         """
         dismissed = 0
+        close_play_update_prompt(self._d, wait_s=0.0)
         for i in range(rounds):
             if not _wait_for_any(self._d, DIALOG_INDICATORS, timeout=per_round_wait):
                 break
@@ -555,6 +575,41 @@ def decline_permission_prompt(
         lambda p: not p.exists(sel.prompt) or prompt_question(p) != question,
         settle_s,
     )
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Google Play's update sheet: closed, never updated
+# ---------------------------------------------------------------------------
+
+
+def close_play_update_prompt(
+    device,
+    *,
+    wait_s: float = 1.0,
+    settle_s: float = 2.0,
+    log: Callable[[str, str], None] | None = None,
+) -> bool:
+    """Close Google Play's "Update from Google Play available" sheet by its X, over any app.
+
+    True once the X was tapped, after the sheet closed (at most `settle_s`). False, touching
+    nothing, when no sheet shows within `wait_s`. Never taps "Update from Play".
+    `device`: a device facade, or a uiautomator2 device (wrapped in the shared facade).
+    """
+    facade = as_device_facade(device)
+    say = log or _log_to_logger
+    sel = PLAY_UPDATE_PROMPT_SELECTORS
+    photo = facade.wait_for_snapshot(lambda p: p.exists(sel.prompt), wait_s)
+    if photo is None:
+        return False
+    button = photo.first(sel.dismiss)
+    pause_to_read_prompt()
+    if button is None or not button.bounds or not facade.human_tap(button.bounds):
+        say("warning", "Google Play update sheet could not be closed")
+        return False
+    say("info", "Google Play update sheet closed")
+    facade.invalidate_snapshot()
+    facade.wait_for_snapshot(lambda p: not p.exists(sel.prompt), settle_s)
     return True
 
 

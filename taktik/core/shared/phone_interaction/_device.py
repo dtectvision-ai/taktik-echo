@@ -1,6 +1,7 @@
 """Explicit Taktik backend. Raw device access never leaves this package."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import uiautomator2 as u2
 
@@ -8,13 +9,11 @@ from taktik.core.shared.behavior.tap import (
     free_tap_zone,
     sample_tap_point,
 )
-from taktik.core.shared.device.app_inspection import (
-    WINDOW_DISPLAYS_COMMAND,
-    ForegroundApp,
-    focused_app,
-)
+from taktik.core.shared.device.app_inspection import ForegroundApp, current_app
 from taktik.core.shared.device.facade import BaseDeviceFacade
 
+from ._in_front import read_in_front
+from ._reads import ReadsByKind
 from ._session import ExecutionAborted, InteractionError, Result, Status
 
 
@@ -26,7 +25,14 @@ def _launch_target(value):
     return package, activity
 
 
-class TaktikDevice:
+def _uncertain(name, error):
+    return InteractionError(
+        f"{name} execution is uncertain: {error}",
+        result=Result(Status.UNCERTAIN, detail=f"{name}: {error}"),
+    )
+
+
+class TaktikDevice(ReadsByKind):
     def __init__(self, device, serial, selector_platforms=()):
         self._raw, self.serial = device, serial
         self.selector_platforms = tuple(selector_platforms)
@@ -62,7 +68,7 @@ class TaktikDevice:
         self.phone = phone
         self._gestures = Gestures(self)
 
-    def _call(self, method, *args, **kwargs):
+    def _call(self, method, *args, **kwargs) -> Any:
         self.phone._check()
         function = getattr(self._raw, method, None)
         if not callable(function):
@@ -73,12 +79,9 @@ class TaktikDevice:
                 raise RuntimeError("Device rejected the operation.")
             return value
         except Exception as error:
-            raise InteractionError(
-                f"{method} execution is uncertain: {error}",
-                result=Result(Status.UNCERTAIN, detail=f"{method}: {error}"),
-            ) from error
+            raise _uncertain(method, error) from error
 
-    def read(self, what):
+    def _read(self, what: str) -> object:
         if what == "size":
             return self._call("window_size")
         if what == "hierarchy":
@@ -93,8 +96,6 @@ class TaktikDevice:
 
                 return screenshot(self._raw, self.phone)
             return self._call("screenshot")
-        if what == "app":
-            return self._foreground_app()
         if what == "clipboard":
             try:
                 return self._raw.clipboard or ""
@@ -104,25 +105,18 @@ class TaktikDevice:
                 ) from error
         raise NotImplementedError(f"Unknown phone read: {what}")
 
-    def _foreground_app(self):
-        return focused_app(self._window_displays()) or self._library_app()
-
-    def _library_app(self):
-        answer = self._call("app_current")
+    def foreground_app(self) -> ForegroundApp:
+        self.phone._check()
         try:
-            return ForegroundApp(answer["package"], answer["activity"])
-        except (KeyError, TypeError) as error:
-            raise InteractionError(
-                f"The library named no foreground app: {answer!r}"
-            ) from error
-
-    def _window_displays(self):
-        try:
-            return self.shell(WINDOW_DISPLAYS_COMMAND)
-        except InteractionError:
-            # A refused or failed dump leaves the library read to answer; an ended
-            # session still surfaces, because that read raises again.
-            return ""
+            return current_app(self._raw)
+        except NotImplementedError:
+            # Phone reports a device without app_current as unsupported, not uncertain.
+            raise
+        except ValueError as error:
+            # The library answered, but named no app: the read failed, its outcome is known.
+            raise InteractionError(str(error)) from error
+        except Exception as error:
+            raise _uncertain("app read", error) from error
 
     def command(self, name, value):
         if name == "home":
@@ -174,7 +168,7 @@ class TaktikDevice:
             ]
         )
         home_package = home_activity.strip().splitlines()[-1].split("/")[0]
-        return self.read("app").package == home_package
+        return self.foreground_app().package == home_package
 
     def app_info(self, package):
         from ._apps import app_info
@@ -300,15 +294,8 @@ class TaktikDevice:
 
         self.phone._check()
         if isinstance(resource_id, TextField):
-            if self.read("app").package != resource_id.package:
-                raise InteractionError("The text field app is not foreground.")
-            size = self.read("size")
-            info = resolve_field(self.read("hierarchy"), size, resource_id)
-            if self.read("app").package != resource_id.package:
-                raise InteractionError(
-                    "The foreground app changed while reading the field."
-                )
-            return info
+            hierarchy, size = read_in_front(self, resource_id.package)
+            return resolve_field(hierarchy, size, resource_id)
         if not isinstance(resource_id, str) or not resource_id:
             raise InteractionError("Text entry requires a resource ID or TextField.")
         query = self._raw(resourceId=resource_id)

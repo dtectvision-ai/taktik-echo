@@ -21,7 +21,7 @@ import itertools
 import math
 import random
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from loguru import logger as _gesture_logger
@@ -29,7 +29,7 @@ from loguru import logger as _gesture_logger
 from taktik.core.shared.device.screen import screen_size_of
 from taktik.core.shared.telemetry import emit_step
 
-from .gesture import FULL_REACH_H, SWIPE_FLOOR_H, sample_swipe
+from .gesture import FULL_REACH_H, SWIPE_FLOOR_H, RandomSource, sample_swipe
 from .sampling import sample_within
 
 _Bounds = tuple[int, int, int, int]
@@ -440,6 +440,11 @@ def _resample_by_time(
     return out
 
 
+def _scaled_range(value_range, factor: float) -> tuple[float, float]:
+    low, high = value_range
+    return float(low) * factor, float(high) * factor
+
+
 def _requested(distance_px: float | None) -> int | None:
     """The travel a gesture was asked for, next to the one it covered (`distance_px`)."""
     return None if distance_px is None else round(abs(distance_px))
@@ -449,7 +454,7 @@ class GestureMixin:
     """Mixin of humanized scroll/drag/flick primitives. Host must expose `self.device`,
     `self.screen_width`, `self.screen_height`, `self.logger`."""
 
-    _interaction_rng = random
+    _interaction_rng: RandomSource = random
 
     def _interaction_sleep(self, seconds):
         time.sleep(seconds)
@@ -651,7 +656,7 @@ class GestureMixin:
             (sx, sy), (ex, ey) = path[0], path[-1]
             dy = abs(ey - sy) or 1
             speed = min(1.50, max(0.50, float(velocity_scale)))
-            scaled_vel_range = tuple(float(value) * speed for value in vel_range)
+            scaled_vel_range = _scaled_range(vel_range, speed)
             # On a video feed most flicks are short, so a hard floor would turn the duration into
             # a constant: see `_flick_duration`. The sampled range still lifts with enough
             # velocity to fling.
@@ -716,7 +721,7 @@ class GestureMixin:
             (sx, sy), (ex, ey) = path[0], path[-1]
             dy = abs(ey - sy) or 1
             speed = min(1.50, max(0.50, float(velocity_scale)))
-            scaled_vel_range = tuple(float(value) * speed for value in vel_range)
+            scaled_vel_range = _scaled_range(vel_range, speed)
             duration = _drag_duration(dy, scaled_vel_range, rng=self._interaction_rng)
             raw = getattr(self.device, "_device", None)
             if not self._execute_device_path(raw, path, duration):
@@ -883,6 +888,11 @@ class GestureMixin:
                 except Exception:  # noqa: BLE001, S110 - Preserve the original failure if cleanup fails.
                     pass
 
+    def _host_hook(self, name: str) -> Callable[[], Any] | None:
+        """An optional hook of the host; what it answers is the host's to type."""
+        hook = getattr(self, name, None)
+        return hook if callable(hook) else None
+
     def _prepare_gesture_path(
         self,
         path: Sequence[Sequence[int]],
@@ -898,8 +908,8 @@ class GestureMixin:
         requested_start = tuple(prepared[0])
         source = "none"
 
-        provider = getattr(self, "_gesture_start_exclusion_bounds", None)
-        if guard_start and callable(provider):
+        provider = self._host_hook("_gesture_start_exclusion_bounds")
+        if guard_start and provider is not None:
             try:
                 bounds = provider()
             except Exception as exc:  # noqa: BLE001 - An optional bounds provider can be unavailable.
@@ -909,8 +919,8 @@ class GestureMixin:
                 except Exception:  # noqa: BLE001, S110 - A diagnostic logger must not disable the fallback.
                     pass
             if bounds is None:
-                fallback_provider = getattr(self, "_gesture_fallback_safe_x_band", None)
-                if callable(fallback_provider):
+                fallback_provider = self._host_hook("_gesture_fallback_safe_x_band")
+                if fallback_provider is not None:
                     prepared, _ = _move_path_into_x_band(
                         prepared, screen_w, screen_h, fallback_provider()
                     )

@@ -138,7 +138,7 @@ class _Phone:
         return self.screen
 
     def app_current(self):
-        return {"package": IG}
+        return {"package": IG, "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, 2220

@@ -89,6 +89,7 @@ class Gestures:
             "bounds": zone,
             "velocity_scale": motor["velocity_scale"],
         }
+        ok = False
         for _ in range(3):
             phone._check()
             path_error = None

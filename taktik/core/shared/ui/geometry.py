@@ -33,8 +33,28 @@ def screen_length(size, share, *, at_least=1):
     return max(at_least, round(min(size) * share))
 
 
-def bounds(node):
+Rect = tuple[int, int, int, int]
+
+
+class MissingBounds(Exception):
+    """A node the reader needs on screen carries no bounds.
+
+    Not a ValueError: readers catch those to mean "not this layout", and a node without bounds is a
+    broken dump, not another layout.
+    """
+
+
+def bounds(node) -> Rect | None:
+    """The node's rectangle, or None for a node without one, like the dump's `hierarchy` root."""
     return parse_bounds(node.get("bounds", ""))
+
+
+def required_bounds(node) -> Rect:
+    """The rectangle of a node every native dump lays out; raises MissingBounds otherwise."""
+    rect = bounds(node)
+    if rect is None:
+        raise MissingBounds(f"A {node.get('class') or node.tag} node has no bounds.")
+    return rect
 
 
 def nodes(root, selectors, within=None):

@@ -171,7 +171,7 @@ class ProfilePostsPhone:
         return xml
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return SCREEN_W, self.height

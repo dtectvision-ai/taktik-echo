@@ -1,14 +1,16 @@
 """The contract every platform browser shares: its operations, capability checks and action guard."""
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 from taktik.core.shared.browsing import (
     PLATFORM_ACTIONS,
     PLATFORM_WORKFLOWS,
+    ActionResult,
     PlatformError,
+    PostObservation,
 )
 from taktik.core.shared.phone_interaction import Phone
-from taktik.core.shared.post_urls import post_link_in
 
 
 class PlatformBrowser(ABC):
@@ -31,11 +33,13 @@ class PlatformBrowser(ABC):
     display_name: str
     error_type: type[PlatformError]
     post_changed_error_type: type[PlatformError] | None = None
-    share_sheet_resource_ids: tuple[str, ...] = ()
     selector_platforms: tuple[str, ...] = ()
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, *, abstract=False, **kwargs):
+        """Check a platform's browser names what it relies on; `abstract` marks a shared base."""
         super().__init_subclass__(**kwargs)
+        if abstract:
+            return
         if cls._builds_shared_errors():
             missing = [a for a in ("display_name", "error_type") if not hasattr(cls, a)]
             if missing:
@@ -65,7 +69,8 @@ class PlatformBrowser(ABC):
             is not PlatformBrowser.register_selector_catalogues.__func__
         )
 
-    def __init__(self, phone):
+    def __init__(self, phone, enabled_workflows):
+        self.enabled = self.checked_workflows(enabled_workflows)
         self._require_matched_selectors(phone)
         self.phone = phone
 
@@ -121,8 +126,8 @@ class PlatformBrowser(ABC):
             raise self._post_changed_error()
         return view
 
-    def _view(self):
-        """Read the post the screen currently selects."""
+    def _view(self) -> Any:
+        """Read the post the screen currently selects, in whatever form `_same_post` compares."""
         return self.observe()
 
     def _same_post(self, view, observation, *, expanded):
@@ -156,10 +161,6 @@ class PlatformBrowser(ABC):
     def _post_changed(self, message):
         return (self.post_changed_error_type or self.error_type)(message)
 
-    def resolve_copied_link(self, value):
-        """The canonical post URL named by a copied share link, or None when it names none."""
-        return post_link_in(self.name, value)
-
     @abstractmethod
     def start(self, account, workflow, target=""):
         """Verify the account, then open the workflow."""
@@ -169,11 +170,11 @@ class PlatformBrowser(ABC):
         """Move the verified session to another enabled workflow."""
 
     @abstractmethod
-    def observe(self, frame_count=1, interval=1.0, previous=None):
+    def observe(self, frame_count=1, interval=1.0, previous=None) -> PostObservation:
         """Describe the selected post as a PostObservation."""
 
     @abstractmethod
-    def act(self, action, observation):
+    def act(self, action, observation) -> ActionResult:
         """Perform a registered action on the observed post."""
 
     @abstractmethod

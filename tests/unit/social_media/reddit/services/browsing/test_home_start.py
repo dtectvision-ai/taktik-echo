@@ -77,9 +77,9 @@ def test_a_missing_account_or_a_home_target_is_refused_before_any_input(
     assert inputs(replay) == NO_INPUT
 
 
-@pytest.mark.parametrize("workflows", [set(), {"search"}, {"home", "subreddit"}])
-def test_only_the_home_workflow_can_be_enabled(workflows):
-    with pytest.raises(ValueError, match="Reddit supports Home"):
+@pytest.mark.parametrize("workflows", [set(), {"reels"}, {"home", "explore"}])
+def test_only_the_home_search_and_subreddit_workflows_can_be_enabled(workflows):
+    with pytest.raises(ValueError, match="Reddit supports Home, Search and Subreddit"):
         browser(home_replay(), workflows)
 
 
@@ -192,7 +192,20 @@ def test_hidden_bars_that_one_flick_leaves_hidden_get_another_flick():
     assert replay.taps == ["You", "Home"]
 
 
-def test_bars_that_never_come_back_stop_start_after_three_flicks():
+def test_bars_three_flicks_leave_hidden_come_back_with_reddit_started_afresh():
+    replay = home_replay("video-player")
+    replay.after_reveal = {}
+    replay.restarted = "home-tabs"
+
+    browser(replay).start(ACCOUNT, "home")
+
+    assert len(replay.gestures) == 3
+    assert replay.stops == [MANIFEST["package"]]
+    assert replay.launches == [(MANIFEST["package"], MANIFEST["activity"])]
+    assert replay.taps == ["You", "Home"]
+
+
+def test_bars_that_never_come_back_stop_start_after_one_fresh_start():
     replay = home_replay("video-player")
     replay.after_reveal = {}
     reddit = browser(replay)
@@ -201,6 +214,7 @@ def test_bars_that_never_come_back_stop_start_after_three_flicks():
         reddit.start(ACCOUNT, "home")
 
     assert len(replay.gestures) == 3
+    assert len(replay.stops) == 1
     assert not replay.taps
 
 

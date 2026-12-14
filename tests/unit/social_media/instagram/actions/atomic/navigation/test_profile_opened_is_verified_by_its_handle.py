@@ -75,7 +75,7 @@ class _Phone:
         return [xml for since, xml in self.timeline if since <= elapsed][-1]
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, 2160

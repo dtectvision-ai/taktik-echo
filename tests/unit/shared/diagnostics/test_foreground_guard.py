@@ -18,7 +18,7 @@ class _Device:
         self._package = package
 
     def app_current(self):
-        return {"package": self._package}
+        return {"package": self._package, "activity": ".MainActivity"}
 
 
 class _DeviceQuiLeve:

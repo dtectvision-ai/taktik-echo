@@ -37,6 +37,24 @@ class VideoEngagementSelectors:
     def like_button_for_count(self) -> List[str]:
         return self._like_button_for_count_base + L("video_engagement.like_button_for_count")
 
+    #: The count in the like button's description ("Like video. 1,204 likes"), group 1.
+    like_button_count_pattern: str = r"(?:Like video|Unlike video)[. ]+([\d,.\s]+[KMB]?) likes?"
+
+    # How the like and save buttons describe themselves, as lowercase prefixes: done, or
+    # inviting the action. Read by the verified browser's `engaged`.
+    liked_prefixes: List[str] = field(default_factory=lambda: ["unlike", "liked"])
+    like_invitation_prefixes: List[str] = field(default_factory=lambda: ["like video"])
+    saved_prefixes: List[str] = field(default_factory=lambda: [
+        "remove from favour",
+        "remove from favor",
+    ])
+    save_invitation_prefixes: List[str] = field(default_factory=lambda: [
+        "add to favor",
+        "add to favour",
+        "add or remove this video from favor",
+        "add or remove this video from favour",
+    ])
+
     _like_count_base: List[str] = field(default_factory=lambda: [*resource_ids("f4z", "g2j")])
 
     @property

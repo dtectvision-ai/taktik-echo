@@ -328,9 +328,10 @@ class LinkReplay(SearchReplay):
         self.copy_pending = False
         self.receipt_reads = 0
 
+    def foreground_app(self):
+        return ForegroundApp(self.foreground, ".MainActivity")
+
     def read(self, what):
-        if what == "app":
-            return ForegroundApp(self.foreground, ".MainActivity")
         if what == "hierarchy" and self.copy_pending:
             self.receipt_reads += 1
             if self.receipt_reads > 1 and self.after:
@@ -1035,14 +1036,14 @@ def test_changed_receipt_or_foreground_during_reread_invalidates_browsing(change
         dismissal_document("return"),
     ]
     if change == "foreground":
-        original_read = replay.read
+        original_foreground_app = replay.foreground_app
 
-        def read(what):
-            if replay.now and what == "app":
+        def foreground_app():
+            if replay.now:
                 return ForegroundApp("other.app", ".MainActivity")
-            return original_read(what)
+            return original_foreground_app()
 
-        replay.read = read
+        replay.foreground_app = foreground_app
     events = list(replay.events)
     with pytest.raises(InteractionError, match="receipt changed|foreground"):
         browser.observe(previous=source)

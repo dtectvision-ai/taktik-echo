@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from taktik.core.shared.behavior.gesture_primitives import _minimum_controlled_travel
 from taktik.core.shared.browsing import outcome_known
+from taktik.core.shared.phone_interaction import NotInFront, read_in_front
 from taktik.core.shared.ui.geometry import free_regions, intersection, screen_length
 from taktik.core.social_media.facebook.services.browsing.version import (
     PACKAGE,
@@ -266,16 +267,21 @@ def landmark_motion(before, after):
         top = span.bounds[1] - previous.bounds[1]
         bottom = span.bounds[3] - previous.bounds[3]
         physical = previous.bounds, span.bounds
-        body = len(owner) == 3 and owner[0] == "post_body"
+        body_text = owner[2] if len(owner) == 3 and owner[0] == "post_body" else None
         if top < -tolerance and abs(top - bottom) <= tolerance:
             length = len(span.text) if caption else 0
             movements[physical] = (
                 top,
                 max(length, movements.get(physical, (0, 0))[1]),
             )
-            if body and span.text == owner[2]:
+            if body_text is not None and span.text == body_text:
                 body_media_shifts.setdefault(owner, []).append(top)
-        elif body and owner == clipping_body and caption and len(span.text) >= 32:
+        elif (
+            body_text is not None
+            and owner == clipping_body
+            and caption
+            and len(span.text) >= 32
+        ):
             shift = caption_edge_shift(previous, span, edge, tolerance)
             if shift is not None:
                 clipped_captions.append((owner, physical, shift))
@@ -545,9 +551,7 @@ class Facebook:
             self._resumable = False
 
     def _snapshot(self, *, startup=False):
-        if self.phone.read("app").package != PACKAGE:
-            raise FacebookError("Facebook is not foreground.")
-        xml, size = self.phone.read("hierarchy"), self.phone.read("size")
+        xml, size = self._read_in_front()
         screen = read_screen(xml, size)
         if (
             startup
@@ -556,9 +560,17 @@ class Facebook:
             and blank_startup(xml, size)
         ):
             screen = replace(screen, kind="startup_pending")
-        if self.phone.read("app").package != PACKAGE:
-            raise FacebookError("Facebook lost foreground while reading.")
         return screen
+
+    def _read_in_front(self):
+        try:
+            return read_in_front(self.phone, PACKAGE)
+        except NotInFront as error:
+            raise FacebookError(
+                "Facebook lost foreground while reading."
+                if error.left
+                else "Facebook is not foreground."
+            ) from error
 
     def _wait(self, predicate, description):
         for attempt in range(ATTEMPTS):
@@ -948,9 +960,11 @@ class Facebook:
             raise FacebookError("The empty Facebook context changed under a cover.")
 
     def _source_after_cover(self, screen, post):
+        selected = self._screen
         if (
-            screen.size != self._screen.size
-            or screen.viewport != self._screen.viewport
+            selected is None
+            or screen.size != selected.size
+            or screen.viewport != selected.viewport
             or source_evidence(post) != source_evidence(self._post)
         ):
             raise FacebookError(
@@ -1081,6 +1095,8 @@ class Facebook:
             if source is None:
                 return None
             screen, index = self._screen, self._index
+            if screen is None or index is None:
+                raise FacebookError("The observed Facebook post was not selected.")
             cursor = source.bounds[1]
             pending = 0
             for _ in range(MAX_GESTURES):

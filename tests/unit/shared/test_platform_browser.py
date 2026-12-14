@@ -44,8 +44,7 @@ def sample(monkeypatch):
         post_changed_error_type = AnotherSamplePost
 
         def __init__(self, phone, enabled_workflows):
-            super().__init__(phone)
-            self.enabled = self.checked_workflows(enabled_workflows)
+            super().__init__(phone, enabled_workflows)
             self.on_screen = "first post"
             self.performed = []
 
@@ -145,6 +144,14 @@ def test_a_browser_with_its_own_guard_errors_needs_no_display_name():
             return PlatformError("Another post.")
 
     assert not hasattr(OwnErrors, "display_name")
+
+
+def test_a_shared_base_leaves_the_naming_to_the_browsers_built_on_it():
+    class SharedBase(PlatformBrowser, abstract=True):
+        pass
+
+    with pytest.raises(TypeError, match="display_name and error_type"):
+        type("Unnamed", (SharedBase,), {"name": "sample"})
 
 
 def test_a_browser_that_registers_selector_catalogues_must_name_them(sample):
@@ -358,17 +365,3 @@ def test_the_expanded_allowance_reaches_the_platform_comparison(prefixed):
     with pytest.raises(PlatformError):
         browser.act("like", observation)
     assert browser.read_expanded(observation) == "first post, read in full"
-
-
-def test_a_copied_link_resolves_to_the_canonical_post_url_of_the_platform(
-    sample, monkeypatch
-):
-    monkeypatch.setattr(
-        "taktik.core.shared.platform_browser.post_link_in",
-        lambda platform, value: f"{platform}:{value}",
-    )
-    assert sample(Mock(), {"feed"}).resolve_copied_link("copied") == "sample:copied"
-
-
-def test_a_platform_has_no_share_sheet_ids_of_its_own_by_default(sample):
-    assert sample.share_sheet_resource_ids == ()

@@ -42,7 +42,7 @@ class _Phone:
         return self.screen
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def click(self, x, y):
         self.taps.append((x, y))

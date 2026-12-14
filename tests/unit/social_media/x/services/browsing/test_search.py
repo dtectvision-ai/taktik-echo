@@ -85,13 +85,15 @@ class SearchReplay:
     def sleep(self, seconds):
         self.now += seconds
 
+    def foreground_app(self):
+        return ForegroundApp(PACKAGE, "com.twitter.app.main.MainActivity")
+
     def read(self, what):
         if self.loading_reads and what in {"size", "hierarchy"}:
             return self._loading_read(what)
         return {
             "hierarchy": self.xml,
             "size": SIZE,
-            "app": ForegroundApp(PACKAGE, "com.twitter.app.main.MainActivity"),
         }[what]
 
     def _loading_read(self, what):

@@ -150,7 +150,7 @@ class _TextCoverage:
             else None
         )
         self.seen = bytearray(len(self.text or ""))
-        if self.text is not None and main.body_complete:
+        if main is not None and self.text is not None and main.body_complete:
             self.seen[:] = b"\1" * len(self.seen)
 
     def add(self, detail):

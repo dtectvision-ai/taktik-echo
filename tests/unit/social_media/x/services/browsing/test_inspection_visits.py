@@ -38,11 +38,12 @@ class InspectionReplay(SearchReplay):
         self.back_error = None
         self.capture_count = 0
 
+    def foreground_app(self):
+        return ForegroundApp(self.package, ".MainActivity")
+
     def read(self, what):
         if what == "screen_reader_hierarchy":
             return self.xml
-        if what == "app":
-            return ForegroundApp(self.package, ".MainActivity")
         if what == "screenshot":
             self.capture_count += 1
             if self.capture_error:

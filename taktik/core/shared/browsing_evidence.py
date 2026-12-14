@@ -5,6 +5,7 @@ import io
 from lxml import etree
 
 from taktik.core.shared.browsing import PlatformError
+from taktik.core.shared.native_app_browser import NativeAppBrowser
 from taktik.core.shared.phone_interaction import InteractionError, Status
 from taktik.core.shared.post_urls import post_link_in
 from taktik.core.shared.ui.geometry import nodes
@@ -33,10 +34,6 @@ def clipboard(app):
         return ""
 
 
-def verify_current(app, observation):
-    return app._current(observation, expanded=True)
-
-
 def share_sheet_xpath(resource_ids):
     matches = (f'contains(@resource-id, "{each}")' for each in resource_ids)
     return "//*[" + " or ".join(matches) + "]"
@@ -49,20 +46,20 @@ def close_share(app, observation):
             share_sheet_xpath(SHARE_SHEET_RESOURCE_IDS + app.share_sheet_resource_ids)
         )
         if not sheet:
-            verify_current(app, observation)
+            app.observed_view(observation)
             return
         app.phone.command("back").require()
         app.sleep(0.5)
     raise PlatformError("Could not close the benchmark share sheet.")
 
 
-def capture_evidence(app, observation):
-    verify_current(app, observation)
+def capture_evidence(app: NativeAppBrowser, observation):
+    app.observed_view(observation)
     image = app.phone.read("screenshot").convert("RGB")
     screen = etree.tostring(raw_screen(app), encoding="utf-8")
-    verify_current(app, observation)
-    app._close_caption()
-    choices = app._share_buttons(verify_current(app, observation), observation)
+    app.observed_view(observation)
+    app.close_caption()
+    choices = app.reveal_share_buttons(app.observed_view(observation), observation)
     if len(choices) != 1:
         raise PlatformError("The observed post has no unambiguous Share button.")
     before = clipboard(app)

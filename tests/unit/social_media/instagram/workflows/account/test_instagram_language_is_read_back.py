@@ -49,7 +49,7 @@ class _Phone:
             self.front = package
 
     def app_current(self):
-        return {"package": self.front}
+        return {"package": self.front, "activity": ".MainActivity"}
 
     def dump_hierarchy(self):
         self.calls.append(("read",))

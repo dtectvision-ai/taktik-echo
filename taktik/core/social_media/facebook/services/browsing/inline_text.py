@@ -47,9 +47,15 @@ def expanded_post(screen, source):
     return matches[0] if len(matches) == 1 else None
 
 
+def _author_top(post):
+    if post.author is None:
+        raise FacebookError("Inline text traversal lost its source author.")
+    return post.author.bounds[1]
+
+
 def read_inline(app, source, screen, max_scrolls, *, pause_at_inline_limit=False):
     main = expanded_post(screen, source)
-    if app.workflow != "home" or main.bounds[:2] != source.bounds[:2]:
+    if main is None or app.workflow != "home" or main.bounds[:2] != source.bounds[:2]:
         raise FacebookError("Inline expansion moved away from its source header.")
     screen = replace(screen, kind="home")
     body, scrolls, displacement = main.navigation_key[2][0], 0, 0
@@ -67,7 +73,7 @@ def read_inline(app, source, screen, max_scrolls, *, pause_at_inline_limit=False
                 and r[1] <= screen.viewport[1]
             ]
         )
-        limit = main.author.bounds[1] - top - header_clearance(screen)
+        limit = _author_top(main) - top - header_clearance(screen)
         if limit < screen.size[1] * 0.04:
             reason = "unverified_continuation"
             break
@@ -91,7 +97,7 @@ def read_inline(app, source, screen, max_scrolls, *, pause_at_inline_limit=False
         reason = "complete"
     fresh = app._snapshot()
     current = expanded_post(fresh, source)
-    if current != main:
+    if current is None or current != main:
         raise FacebookError("Expanded caption changed before native collapse.")
     if pause_at_inline_limit and reason == "unverified_continuation":
         app.guard.check()

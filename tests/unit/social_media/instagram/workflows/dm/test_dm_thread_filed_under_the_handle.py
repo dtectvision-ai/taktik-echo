@@ -74,7 +74,7 @@ class _Phone:
         return self.screen
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def __call__(self, resourceId=None, **_selector):
         return _Selection(self, resourceId)

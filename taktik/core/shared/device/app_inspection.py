@@ -7,7 +7,7 @@ reads the version here to apply the selector version overrides.
 """
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 from loguru import logger
@@ -36,23 +36,9 @@ _FOCUSED_ACTIVITY = re.compile(
 )
 
 
-def current_app(device: Any) -> dict[str, Any]:
-    """`package` and `activity` (its full class name) of the app that owns the focused activity.
-
-    uiautomator2's `app_current()` answers only when `dumpsys window displays` names no focused
-    activity on display 0, or cannot be read. On Android 13 and later it follows task order and can
-    name the launcher while another app has focus. Raises what `app_current()` raises.
-
-    Cost on a Pixel: ~90 ms for the dump, ~530 ms when it falls back (the dump, then ~440 ms for
-    `app_current()`, about twice a `dump_hierarchy`).
-    """
-    focused = focused_app(_window_displays(device))
-    return asdict(focused) if focused else device.app_current()
-
-
 @dataclass(frozen=True)
 class ForegroundApp:
-    """The app in front, as `Phone.read("app")` returns it.
+    """The app in front, as `current_app` and `Phone.foreground_app()` return it.
 
     `activity` is always the fully qualified class name, also when Android prints
     it in the short `.Name` form that is relative to the package.
@@ -62,8 +48,34 @@ class ForegroundApp:
     activity: str
 
     def __post_init__(self):
+        if not all(isinstance(name, str) and name for name in (self.package, self.activity)):
+            raise ValueError(f"No app is named by {self.package!r} and {self.activity!r}.")
         if self.activity.startswith("."):
             object.__setattr__(self, "activity", self.package + self.activity)
+
+
+def current_app(device: Any) -> ForegroundApp:
+    """The app that owns the focused activity.
+
+    uiautomator2's `app_current()` answers only when `dumpsys window displays` names no focused
+    activity on display 0, or cannot be read. On Android 13 and later it follows task order and can
+    name the launcher while another app has focus. Raises what `app_current()` raises,
+    NotImplementedError for a device without it, and ValueError for an answer that names no app.
+
+    Cost on a Pixel: ~90 ms for the dump, ~530 ms when it falls back (the dump, then ~440 ms for
+    `app_current()`, about twice a `dump_hierarchy`).
+    """
+    return focused_app(_window_displays(device)) or _library_app(device)
+
+
+def _library_app(device: Any) -> ForegroundApp:
+    if not callable(getattr(device, "app_current", None)):
+        raise NotImplementedError("Device does not support app_current.")
+    answer = device.app_current()
+    try:
+        return ForegroundApp(answer["package"], answer["activity"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"The library named no foreground app: {answer!r}") from error
 
 
 def focused_app(window_displays: str) -> ForegroundApp | None:
@@ -78,18 +90,17 @@ def focused_app(window_displays: str) -> ForegroundApp | None:
 
 def _window_displays(device: Any) -> str:
     """The text of `dumpsys window displays`, or "" when the device cannot give it."""
-    shell = getattr(device, "shell", None)
-    if not callable(shell):
+    if not callable(getattr(device, "shell", None)):
         return ""
     try:
-        reply = shell(WINDOW_DISPLAYS_COMMAND, timeout=_WINDOW_DISPLAYS_TIMEOUT_S)
+        reply = device.shell(WINDOW_DISPLAYS_COMMAND, timeout=_WINDOW_DISPLAYS_TIMEOUT_S)
         return reply.output if reply.exit_code == 0 else ""
     except Exception as exc:  # noqa: BLE001 -- the library read answers instead
         logger.debug(f"dumpsys window displays unreadable: {exc}")
         return ""
 
 
-def foreground_app(device: Any) -> dict[str, Any] | None:
+def foreground_app(device: Any) -> ForegroundApp | None:
     """The app in front as `current_app` reads it, or None when it cannot be read.
 
     `None` is "unknown", with the same rule as `foreground_package`.
@@ -111,7 +122,8 @@ def foreground_package(device: Any) -> str | None:
     reading the foreground is to tell "I am elsewhere" from "I did not find my button", and an
     unreadable device tells neither.
     """
-    return _foreground(device, "package")
+    app = foreground_app(device)
+    return app.package if app else None
 
 
 def foreground_activity(device: Any) -> str | None:
@@ -121,12 +133,8 @@ def foreground_activity(device: Any) -> str | None:
     screen". A platform reads it to name a screen without reading a word of it (Instagram's account
     check is its own activity, whatever the phone's language).
     """
-    return _foreground(device, "activity")
-
-
-def _foreground(device: Any, key: str) -> str | None:
     app = foreground_app(device)
-    return (app.get(key) or None) if app else None
+    return app.activity if app else None
 
 
 def is_app_running(device: Any, package_name: str, platform: str) -> bool:
@@ -138,7 +146,7 @@ def is_app_running(device: Any, package_name: str, platform: str) -> bool:
     if device is None:
         return False
     try:
-        return current_app(device).get("package") == package_name
+        return current_app(device).package == package_name
     except Exception as exc:  # noqa: BLE001 -- an unreadable phone is not running the app
         logger.warning(f"Could not check if {platform} is running: {exc}")
         return False

@@ -41,6 +41,15 @@ class NavigationSelectors:
     def profile_tab(self) -> List[str]:
         return self._profile_tab_base + L("navigation.profile_tab")
 
+    reels_tab: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/clips_tab"]',
+    ])
+
+    #: The bottom bar itself, whose top edge ends the content above it.
+    bottom_bar: List[str] = field(default_factory=lambda: [
+        '//*[@resource-id="com.instagram.android:id/tab_bar"]',
+    ])
+
     # === System buttons (lists, for fallbacks) ===
     @property
     def back_button(self) -> List[str]:

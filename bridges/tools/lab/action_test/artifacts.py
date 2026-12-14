@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
 
-from taktik.core.shared.device.app_inspection import foreground_app
+from taktik.core.shared.device.app_inspection import ForegroundApp, foreground_app
 from taktik.core.shared.device.screen import screen_size_of
 from taktik.core.shared.diagnostics.layout_fingerprint import layout_fingerprint
 
@@ -91,7 +91,7 @@ def resolve_session_invariant_context(
     bundle: Any,
     device_id: str,
     platform: str,
-    current_app: dict | None = None,
+    current_app: ForegroundApp | None = None,
 ) -> SessionInvariantContext:
     """Resolve the session-stable device/app context (one ADB/uiautomator pass).
 
@@ -124,7 +124,7 @@ def build_artifact_context(
     run_id: str,
     mode: str,
     session_context: SessionInvariantContext | None = None,
-    current_app: dict | None = None,
+    current_app: ForegroundApp | None = None,
 ) -> ActionArtifactContext:
     """Create the filesystem context before writing XML/PNG/report files.
 
@@ -209,8 +209,8 @@ def build_report_payload(
     message: str,
     screen_before: str | None,
     screen_after: str | None,
-    current_app_before: dict | None,
-    current_app_after: dict | None,
+    current_app_before: ForegroundApp | None,
+    current_app_after: ForegroundApp | None,
     selector_traces: list[dict],
     ui_action_trace: dict,
     artifacts: dict[str, str],
@@ -247,8 +247,8 @@ def build_report_payload(
             "platform": context.platform,
             "packageName": context.package_name,
             "version": context.app_version,
-            "currentBefore": current_app_before,
-            "currentAfter": current_app_after,
+            "currentBefore": _app_record(current_app_before),
+            "currentAfter": _app_record(current_app_after),
         },
         "action": {
             "id": action_id,
@@ -314,7 +314,9 @@ def artifact_dir_for(
     return context.artifact_dir
 
 
-def _resolve_package_name(bundle: Any, platform: str, *, current_app: dict | None = None) -> str | None:
+def _resolve_package_name(
+    bundle: Any, platform: str, *, current_app: ForegroundApp | None = None
+) -> str | None:
     """Resolve the package whose installed version stamps the run.
 
     The platform under test owns the stamp. Reading the foreground package first
@@ -328,7 +330,7 @@ def _resolve_package_name(bundle: Any, platform: str, *, current_app: dict | Non
     (``com.instagram.android.c1``) keep stamping their own version.
     """
     current = current_app if current_app is not None else bundle_foreground_app(bundle)
-    foreground = current.get("package") if current else None
+    foreground = current.package if current else None
 
     try:
         from taktik.core.shared.device.apps import get_app_config, packages_for_platform
@@ -502,10 +504,14 @@ def _safe_screenshot(bundle: Any, path: Path) -> bool:
         return False
 
 
-def bundle_foreground_app(bundle: Any) -> dict | None:
+def bundle_foreground_app(bundle: Any) -> ForegroundApp | None:
     """The app in front of the bundle's raw device, or None when it cannot be read."""
     raw_device = getattr(getattr(bundle, "device", None), "_device", None)
     return foreground_app(raw_device)
+
+
+def _app_record(app: ForegroundApp | None) -> dict[str, str] | None:
+    return asdict(app) if app else None
 
 
 def _safe_segment(value: str | None, fallback: str) -> str:

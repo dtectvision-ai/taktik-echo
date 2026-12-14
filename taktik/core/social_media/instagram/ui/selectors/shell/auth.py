@@ -1,6 +1,10 @@
 from typing import Dict, List, Optional, Any, Union
 from dataclasses import dataclass, field
 
+from taktik.core.shared.ui.selectors.system.permission_prompt import (
+    PERMISSION_PROMPT_SELECTORS,
+    PLAY_UPDATE_PROMPT_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.locales import L
 
 @dataclass
@@ -184,11 +188,11 @@ class AuthSelectors:
         '//android.widget.Button[@content-desc="Continue"]'
     ])
     
-    # === Permission système localisation (Android system dialog) ===
+    # === Android permission prompt (location, camera, notifications, ...) ===
     _location_permission_dialog_base: List[str] = field(default_factory=lambda: [
         '//*[contains(@text, "Permettre à Instagram d\'accéder à la position")]',
         '//android.widget.Button[@resource-id="com.android.packageinstaller:id/permission_allow_button"]',
-        '//android.widget.Button[@resource-id="com.android.packageinstaller:id/permission_deny_button"]',
+        *PERMISSION_PROMPT_SELECTORS.deny,
         '//android.widget.Button[@text="AUTORISER"]',
         '//android.widget.Button[@text="ALLOW"]',
         '//android.widget.Button[@text="REFUSER"]',
@@ -229,10 +233,18 @@ class AuthSelectors:
     ])
     
     deny_button_selectors: List[str] = field(default_factory=lambda: [
-        '//android.widget.Button[@resource-id="com.android.packageinstaller:id/permission_deny_button"]',
+        *PERMISSION_PROMPT_SELECTORS.deny,
         '//android.widget.Button[@text="REFUSER"]',
         '//android.widget.Button[@text="DENY"]'
     ])
+
+    # === Google Play's update sheet over Instagram: closed by its X, never updated ===
+    play_update_sheet: List[str] = field(
+        default_factory=lambda: list(PLAY_UPDATE_PROMPT_SELECTORS.prompt)
+    )
+    play_update_close: List[str] = field(
+        default_factory=lambda: list(PLAY_UPDATE_PROMPT_SELECTORS.dismiss)
+    )
     
     # =========================================================
     # === ÉCRAN D'ACCUEIL (non connecté) ===

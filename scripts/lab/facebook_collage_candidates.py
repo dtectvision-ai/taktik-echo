@@ -129,8 +129,10 @@ def post_candidates(root, post):
         images = collage_members(node)
         if not images:
             continue
-        owners = [owner_menu(image, post) for image in images]
-        if any(owner is None for owner in owners):
+        owners = [
+            owner for image in images if (owner := owner_menu(image, post)) is not None
+        ]
+        if len(owners) != len(images):
             continue
         groups += 1
         if groups > 1:

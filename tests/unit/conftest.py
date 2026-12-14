@@ -20,6 +20,8 @@ import urllib.parse
 import pytest
 from unit.paths import CORE
 
+pytest_plugins = ["unit.proof_trace"]
+
 _DATA_FOLDER = "taktik-desktop"
 _CORE_ROOT = str(CORE)
 

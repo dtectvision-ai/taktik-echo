@@ -193,6 +193,8 @@ MINIMAL_TREES: dict[str, tuple[int, str]] = {
         (2, "the bench evaluates an xpath like d.xpath() does: engine, not screen."),
     "tests/unit/shared/diagnostics/test_layout_fingerprint.py":
         (21, "the layout digest: same tree, same digest."),
+    "tests/unit/social_media/reddit/replay.py":
+        (1, "an empty hierarchy for the launcher, which no reader reads: a failure capture keeps it."),
     "tests/unit/one_path/conftest.py":
         (3, "the recording phone of the one-path tests: the bridge and the CLI see the same screen."),
     "tests/unit/scripts/test_leak_guard.py":
@@ -215,6 +217,8 @@ MINIMAL_TREES: dict[str, tuple[int, str]] = {
         (2, "the tree normalisation d.xpath() applies, on the shape of a real dump."),
     "tests/unit/shared/ui/test_language_engine.py":
         (5, "the language scoring rules shared by both platforms."),
+    "tests/unit/shared/ui/test_bounds.py":
+        (1, "a node's rectangle, read leniently or required: one laid-out node under the root."),
     "tests/unit/social_media/instagram/workflows/automation/feed/test_feed_suggestions_carousel_framing.py":
         (1,
          ("a carousel with no visible band (no feed list, no tab bar): the framing guard; every "

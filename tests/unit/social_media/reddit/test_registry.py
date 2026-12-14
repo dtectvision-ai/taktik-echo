@@ -1,8 +1,9 @@
-"""Reddit is registered with what milestone 2 supports, and observations can carry its fields."""
+"""Reddit is registered with what milestone 5 supports, and observations can carry its fields."""
 
 from dataclasses import fields
 
 from taktik.core.shared.browsing import (
+    ACTIONS,
     PLATFORM_ACTIONS,
     PLATFORM_WORKFLOWS,
     PostObservation,
@@ -12,12 +13,18 @@ from taktik.core.social_media.reddit.services.browsing import Reddit, RedditBrow
 from taktik.core.social_media.reddit.services.browsing.version import RedditError
 
 
-def test_reddit_offers_the_home_workflow_only():
-    assert PLATFORM_WORKFLOWS["reddit"] == ["home"]
+def test_reddit_offers_the_home_search_and_subreddit_workflows():
+    assert PLATFORM_WORKFLOWS["reddit"] == ["home", "search", "subreddit"]
 
 
-def test_reddit_offers_only_the_actions_that_send_no_input():
-    assert PLATFORM_ACTIONS["reddit"] == ["skip", "watch"]
+def test_reddit_offers_every_shared_action_downvote_and_the_two_inspections():
+    assert PLATFORM_ACTIONS["reddit"] == [
+        *ACTIONS,
+        "downvote",
+        "inspect_thread",
+        "inspect_profile",
+    ]
+    assert "downvote" not in ACTIONS
 
 
 def test_an_observation_carries_a_title_and_a_community_that_default_to_none():

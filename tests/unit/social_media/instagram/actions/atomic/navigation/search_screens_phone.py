@@ -229,7 +229,7 @@ class SearchPhone:
         return self.screen
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return self.screens.width, self.screens.height

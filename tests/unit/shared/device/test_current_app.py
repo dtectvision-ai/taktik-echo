@@ -34,27 +34,25 @@ from taktik.core.shared.device.app_inspection import (
 )
 from taktik.core.shared.device.facade import BaseDeviceFacade
 
+FACEBOOK = ForegroundApp(**FACEBOOK_LOGIN)
+# The launcher as the library names it, with its short activity form expanded.
+LAUNCHER_APP = ForegroundApp("example.home", "example.home.HomeActivity")
+
 
 @pytest.mark.parametrize(
     "dump,app",
     [
-        (ANDROID_13, FACEBOOK_LOGIN),
+        (ANDROID_13, FACEBOOK),
         (
             ANDROID_16,
-            {
-                "package": "com.twitter.android",
-                "activity": "com.twitter.app.main.MainActivity",
-            },
+            ForegroundApp("com.twitter.android", "com.twitter.app.main.MainActivity"),
         ),
         (
             UNINDENTED_WRAP,
-            {
-                "package": "com.android.launcher",
-                "activity": "com.android.launcher.Launcher",
-            },
+            ForegroundApp("com.android.launcher", "com.android.launcher.Launcher"),
         ),
-        (SHADE_OVER_APP, FACEBOOK_LOGIN),
-        (SECONDARY_DISPLAY_FIRST, FACEBOOK_LOGIN),
+        (SHADE_OVER_APP, FACEBOOK),
+        (SECONDARY_DISPLAY_FIRST, FACEBOOK),
     ],
     ids=[
         "android-13",
@@ -95,12 +93,12 @@ def test_the_focused_activity_names_the_app_in_front(dump, app):
 def test_without_a_focused_activity_the_library_answer_is_used(dump, exit_code):
     phone = WindowDisplaysPhone(dump, exit_code)
 
-    assert current_app(phone) == LAUNCHER
+    assert current_app(phone) == LAUNCHER_APP
     assert phone.app_current_calls == 1
 
 
 def test_a_device_without_a_shell_uses_the_library_answer():
-    assert current_app(SimpleNamespace(app_current=lambda: LAUNCHER)) == LAUNCHER
+    assert current_app(SimpleNamespace(app_current=lambda: LAUNCHER)) == LAUNCHER_APP
 
 
 def test_a_shell_that_gives_no_command_reply_uses_the_library_answer():
@@ -109,7 +107,37 @@ def test_a_shell_that_gives_no_command_reply_uses_the_library_answer():
         app_current=lambda: LAUNCHER,
     )
 
-    assert current_app(device) == LAUNCHER
+    assert current_app(device) == LAUNCHER_APP
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"package": "example.home"},
+        {"package": "example.home", "activity": ""},
+        {"package": None, "activity": ".HomeActivity"},
+        None,
+        "example.home/.HomeActivity",
+    ],
+    ids=["no-activity", "empty-activity", "no-package", "nothing", "not-a-dict"],
+)
+def test_a_library_answer_that_names_no_app_is_rejected(answer):
+    phone = WindowDisplaysPhone(NOTHING_FOCUSED)
+    phone.app_current = lambda: answer
+
+    with pytest.raises(ValueError, match="named no foreground app"):
+        current_app(phone)
+    assert foreground_app(phone) is None
+    assert not is_app_running(phone, "example.home", "launcher")
+
+
+def test_a_device_without_a_library_read_or_a_focused_activity_is_unsupported():
+    device = SimpleNamespace(
+        shell=WindowDisplaysPhone(NOTHING_FOCUSED).shell,
+    )
+
+    with pytest.raises(NotImplementedError):
+        current_app(device)
 
 
 def test_an_activity_outside_its_package_keeps_its_full_name():
@@ -121,6 +149,16 @@ def test_an_activity_outside_its_package_keeps_its_full_name():
     assert focused_app(dump) == ForegroundApp(
         "com.example.app", "org.lib.ShareActivity"
     )
+
+
+@pytest.mark.parametrize(
+    "package, activity",
+    [("example.home", ""), ("", ".HomeActivity"), (None, ".HomeActivity"), ("example.home", None)],
+    ids=["empty-activity", "empty-package", "no-package", "no-activity"],
+)
+def test_a_foreground_app_needs_a_package_and_an_activity_name(package, activity):
+    with pytest.raises(ValueError, match="No app is named"):
+        ForegroundApp(package, activity)
 
 
 def test_a_library_failure_without_a_focused_activity_is_raised():

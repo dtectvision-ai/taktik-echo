@@ -51,12 +51,12 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from replay_models import (  # noqa: E402 — the bench's own tools, one copy of each
+from replay_models import (
     BudgetExceeded,
     SpendCapture,
     append_jsonl,
@@ -67,11 +67,12 @@ from replay_models import (  # noqa: E402 — the bench's own tools, one copy of
     service_on,
     unwrap,
 )
-from taktik.core.ai.credential import KEY_ENV, AICredential  # noqa: E402
-from taktik.core.ai.factory import build_ai_service  # noqa: E402
-from taktik.core.ai.openrouter_policy import PROVIDER_ANTHROPIC, PROVIDER_OPENROUTER  # noqa: E402
-from taktik.core.ai.providers.anthropic import AnthropicTransport  # noqa: E402
-from taktik.core.database.ai_benchmark import AIBenchmark  # noqa: E402
+
+from taktik.core.ai.credential import KEY_ENV, AICredential
+from taktik.core.ai.factory import build_ai_service
+from taktik.core.ai.openrouter_policy import PROVIDER_ANTHROPIC, PROVIDER_OPENROUTER
+from taktik.core.ai.providers.anthropic import AnthropicTransport
+from taktik.core.database.ai_benchmark import AIBenchmark
 
 APP_DATA = Path(os.environ.get("APPDATA", "")) / "taktik-desktop"
 LIVE_DB = APP_DATA / "taktik-data.db"
@@ -87,11 +88,11 @@ class Arm:
     key: str
     label: str
     provider: str
-    model: Optional[str]  # None: the policy's production model for the task
-    reasoning: Optional[str] = None  # adaptive thinking at this effort; None: thinking off
+    model: str | None  # None: the policy's production model for the task
+    reasoning: str | None = None  # adaptive thinking at this effort; None: thinking off
 
 
-ARMS: Dict[str, Arm] = {arm.key: arm for arm in (
+ARMS: dict[str, Arm] = {arm.key: arm for arm in (
     Arm("A0", "production (OpenRouter)", PROVIDER_OPENROUTER, None),
     Arm("A1", "Haiku 5.5", PROVIDER_ANTHROPIC, "claude-haiku-5-5"),
     Arm("A2", "Haiku 5.5, reasoning medium", PROVIDER_ANTHROPIC, "claude-haiku-5-5", "medium"),
@@ -110,21 +111,21 @@ class TokenRecorder:
         self.inner = inner
         self.provider = inner.provider
         self.label = inner.label
-        self.last: Dict[str, Any] = {}
+        self.last: dict[str, Any] = {}
 
-    def complete(self, call: Any) -> Dict[str, Any]:
+    def complete(self, call: Any) -> dict[str, Any]:
         answer = self.inner.complete(call)
         self.last = {"tokens": answer.get("tokens"), "usage": answer.get("usage"), "model": answer.get("model")}
         return answer
 
 
-def credentials() -> Dict[str, AICredential]:
+def credentials() -> dict[str, AICredential]:
     return {provider: AICredential(provider=provider, api_key=os.environ.get(KEY_ENV[provider], "").strip())
             for provider in (PROVIDER_OPENROUTER, PROVIDER_ANTHROPIC)}
 
 
-def service_for(arm: Arm, keys: Dict[str, AICredential], spend: SpendCapture,
-                taxonomy: Optional[Dict[str, list]]) -> Any:
+def service_for(arm: Arm, keys: dict[str, AICredential], spend: SpendCapture,
+                taxonomy: dict[str, list] | None) -> Any:
     """An AIService answering as `arm`: its provider, its model on every task, its reasoning."""
     credential = keys[arm.provider]
     if arm.model is None:
@@ -141,7 +142,7 @@ def service_for(arm: Arm, keys: Dict[str, AICredential], spend: SpendCapture,
 # ------------------------------------------------------------------------------- the samples
 
 
-def account_ids(conn: sqlite3.Connection, username: str) -> Optional[sqlite3.Row]:
+def account_ids(conn: sqlite3.Connection, username: str) -> sqlite3.Row | None:
     """The account row: `legacy_account_id` is the id the interactions and comments carry."""
     return conn.execute(
         "SELECT id, legacy_account_id, username FROM accounts WHERE lower(username) = lower(?) LIMIT 1",
@@ -149,7 +150,7 @@ def account_ids(conn: sqlite3.Connection, username: str) -> Optional[sqlite3.Row
     ).fetchone()
 
 
-def sample_profiles(conn: sqlite3.Connection, legacy_id: int, count: int, seed: int) -> List[Dict[str, Any]]:
+def sample_profiles(conn: sqlite3.Connection, legacy_id: int, count: int, seed: int) -> list[dict[str, Any]]:
     """`count` profiles this account visited, picked at random among its 300 latest visits that
     have a classification and the screenshot it was made from."""
     visits = conn.execute(
@@ -160,7 +161,7 @@ def sample_profiles(conn: sqlite3.Connection, legacy_id: int, count: int, seed: 
     ).fetchall()
     usernames = [row["target_username"] for row in visits]
     random.Random(seed).shuffle(usernames)
-    picked: List[Dict[str, Any]] = []
+    picked: list[dict[str, Any]] = []
     for username in usernames:
         shot = SCREENSHOTS / f"ai_{username}.jpg"
         if not shot.exists():
@@ -190,9 +191,9 @@ def sample_profiles(conn: sqlite3.Connection, legacy_id: int, count: int, seed: 
     return picked
 
 
-def post_shots() -> Dict[str, List[tuple]]:
+def post_shots() -> dict[str, list[tuple]]:
     """Every post screenshot on disk, by author: (written at, path)."""
-    shots: Dict[str, List[tuple]] = defaultdict(list)
+    shots: dict[str, list[tuple]] = defaultdict(list)
     for path in SCREENSHOTS.glob("post_*.jpg"):
         match = re.match(r"post_(.+)_\d+\.jpg$", path.name)
         if match:
@@ -200,11 +201,12 @@ def post_shots() -> Dict[str, List[tuple]]:
     return shots
 
 
-def shot_before(shots: Dict[str, List[tuple]], author: str, posted_at: str) -> Optional[Path]:
+def shot_before(shots: dict[str, list[tuple]], author: str, posted_at: str) -> Path | None:
     """The screenshot the app wrote for this post: the author's latest one before the comment."""
-    moment = dt.datetime.fromisoformat(posted_at.replace("Z", "+00:00"))
+    # Python 3.10 reads no "Z" suffix and has no datetime.UTC.
+    moment = dt.datetime.fromisoformat(posted_at.replace("Z", "+00:00"))  # noqa: FURB162
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=dt.timezone.utc)
+        moment = moment.replace(tzinfo=dt.timezone.utc)  # noqa: UP017
     stamp = moment.timestamp()
     near = [(stamp - written, path) for written, path in shots.get(author.lower(), [])
             if -60 < stamp - written < POST_SHOT_MAX_AGE_S]
@@ -212,7 +214,7 @@ def shot_before(shots: Dict[str, List[tuple]], author: str, posted_at: str) -> O
 
 
 def sample_posts(conn: sqlite3.Connection, legacy_id: int, count: int, seed: int,
-                 shots: Dict[str, List[tuple]]) -> List[Dict[str, Any]]:
+                 shots: dict[str, list[tuple]]) -> list[dict[str, Any]]:
     """`count` posts this account commented on with AI, each with its screenshot.
 
     Only comments written from a stored description: until September many went out with none
@@ -229,7 +231,7 @@ def sample_posts(conn: sqlite3.Connection, legacy_id: int, count: int, seed: int
     ).fetchall()
     rows = list(rows)
     random.Random(seed).shuffle(rows)
-    picked: List[Dict[str, Any]] = []
+    picked: list[dict[str, Any]] = []
     for row in rows:
         shot = shot_before(shots, row["author"] or "", row["posted_at"])
         if shot:
@@ -239,7 +241,7 @@ def sample_posts(conn: sqlite3.Connection, legacy_id: int, count: int, seed: int
     return picked
 
 
-def recent_comments_before(conn: sqlite3.Connection, legacy_id: int, posted_at: str) -> List[str]:
+def recent_comments_before(conn: sqlite3.Connection, legacy_id: int, posted_at: str) -> list[str]:
     """What the account had published just before: the anti-tic guard's input, as it stood then
     (production reads the latest 12, `PostedCommentsRepository.recent_texts`)."""
     rows = conn.execute(
@@ -267,13 +269,13 @@ def paid(spend: SpendCapture, budget: float, what: str) -> None:
         raise BudgetExceeded(f"budget reached before {what}")
 
 
-def measured(service: Any, spend: SpendCapture, before: float, started: float) -> Dict[str, Any]:
+def measured(service: Any, spend: SpendCapture, before: float, started: float) -> dict[str, Any]:
     recorder: TokenRecorder = service.transport
     return {"usd": round(spend.total_usd - before, 6), "seconds": round(time.time() - started, 2),
             "tokens": recorder.last.get("tokens"), "served_model": recorder.last.get("model")}
 
 
-def classify(service: Any, case: Dict[str, Any]) -> Dict[str, Any]:
+def classify(service: Any, case: dict[str, Any]) -> dict[str, Any]:
     row = case["row"]
     try:
         answer = service.classify_profile_niche(
@@ -285,7 +287,7 @@ def classify(service: Any, case: Dict[str, Any]) -> Dict[str, Any]:
     return answer
 
 
-def describe(service: Any, case: Dict[str, Any]) -> Dict[str, Any]:
+def describe(service: Any, case: dict[str, Any]) -> dict[str, Any]:
     row = case["row"]
     try:
         return service.analyze_post(str(case["shot"]), username=row["author"], response_language="fr",
@@ -294,8 +296,8 @@ def describe(service: Any, case: Dict[str, Any]) -> Dict[str, Any]:
         return {"success": False, "error": str(exc)}
 
 
-def write_comment(service: Any, case: Dict[str, Any], description: str, persona: Optional[Dict[str, Any]],
-                  recent: List[str], gender: str) -> Dict[str, Any]:
+def write_comment(service: Any, case: dict[str, Any], description: str, persona: dict[str, Any] | None,
+                  recent: list[str], gender: str) -> dict[str, Any]:
     row = case["row"]
     try:
         return service.generate_smart_comment(
@@ -325,8 +327,8 @@ Answer with JSON only:
 {"descriptions": {"D1": {"faithful": 2, "errors": []}, ...}, "comments": {"C1": {"relevance": 3, "invented": false, "language_ok": true, "spelling": 0, "publishable": true, "why": "<8 words>"}, ...}}"""
 
 
-def judge_post(judge: Any, case: Dict[str, Any], persona: Optional[Dict[str, Any]],
-               descriptions: Dict[str, str], comments: Dict[str, str]) -> Dict[str, Any]:
+def judge_post(judge: Any, case: dict[str, Any], persona: dict[str, Any] | None,
+               descriptions: dict[str, str], comments: dict[str, str]) -> dict[str, Any]:
     """One call per post: the judge sees the image and every candidate under a neutral label."""
     row = case["row"]
     image = base64.b64encode(case["shot"].read_bytes()).decode("ascii")
@@ -356,12 +358,12 @@ def judge_post(judge: Any, case: Dict[str, Any], persona: Optional[Dict[str, Any
 # ------------------------------------------------------------------------------- the tasks
 
 
-def run_profiles(account: str, cases: List[Dict[str, Any]], arms: List[Arm], services: Dict[str, Any],
-                 spend: SpendCapture, budget: float, sink: Path, run_id: Optional[int]) -> None:
+def run_profiles(account: str, cases: list[dict[str, Any]], arms: list[Arm], services: dict[str, Any],
+                 spend: SpendCapture, budget: float, sink: Path, run_id: int | None) -> None:
     for case in cases:
         username = case["row"]["username"]
         baseline = json.loads(case["row"]["ai_classification"] or "{}")
-        answers: Dict[str, Dict[str, Any]] = {}
+        answers: dict[str, dict[str, Any]] = {}
         for arm in [REFERENCE] + arms:
             paid(spend, budget, f"profile @{username} on {arm.key}")
             before, started = spend.total_usd, time.time()
@@ -382,18 +384,18 @@ def run_profiles(account: str, cases: List[Dict[str, Any]], arms: List[Arm], ser
             print(f"  profile {account} @{username} {arm.key} · ${spend.total_usd:.4f}", flush=True)
 
 
-def run_posts(account: str, legacy_id: int, cases: List[Dict[str, Any]], conn: sqlite3.Connection,
-              arms: List[Arm], writer_arms: List[Arm], services: Dict[str, Any], judge: Any,
-              persona: Optional[Dict[str, Any]], spend: SpendCapture, budget: float, sink: Path,
-              run_id: Optional[int]) -> None:
+def run_posts(account: str, legacy_id: int, cases: list[dict[str, Any]], conn: sqlite3.Connection,
+              arms: list[Arm], writer_arms: list[Arm], services: dict[str, Any], judge: Any,
+              persona: dict[str, Any] | None, spend: SpendCapture, budget: float, sink: Path,
+              run_id: int | None) -> None:
     for case in cases:
         row = case["row"]
         recent = recent_comments_before(conn, legacy_id, row["posted_at"])
         gender = target_gender(conn, row["author"] or "")
         # What actually went out, graded with the rest under the same blind labels.
-        descriptions: Dict[str, str] = {"stored": row["post_description"] or ""}
-        comments: Dict[str, str] = {"stored": row["comment_text"] or ""}
-        records: Dict[str, Dict[str, Any]] = {}
+        descriptions: dict[str, str] = {"stored": row["post_description"] or ""}
+        comments: dict[str, str] = {"stored": row["comment_text"] or ""}
+        records: dict[str, dict[str, Any]] = {}
         for arm in arms:
             paid(spend, budget, f"post {row['id']} description on {arm.key}")
             before, started = spend.total_usd, time.time()
@@ -464,8 +466,8 @@ def main() -> int:
     parser.add_argument("--run", action="store_true", help="actually call the models")
     args = parser.parse_args()
 
-    def arms_of(spec: str) -> List[Arm]:
-        arms: List[Arm] = []
+    def arms_of(spec: str) -> list[Arm]:
+        arms: list[Arm] = []
         for key in (part.strip() for part in spec.split(",")):
             if not key:
                 continue

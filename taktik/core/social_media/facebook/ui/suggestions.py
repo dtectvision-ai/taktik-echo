@@ -1,6 +1,11 @@
 """Recommendation headers prove feed movement without becoming authored posts."""
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .constants import PACKAGE
 from .feed_modules import evidence, named, native
@@ -38,11 +43,13 @@ def profile_surfaces(grid, viewport, overlays):
                 if node.tag != "hierarchy"
             )
             or not uncovered_part(picture, viewport, overlays)
+            or rect is None
             or rect[2] - rect[0] < (viewport[2] - viewport[0]) * 0.45
             or rect[3] - rect[1] < (viewport[2] - viewport[0]) * 0.3
+            or (visible_rect := intersection(rect, viewport)) is None
         ):
             continue
-        result.append(Control(text_of(picture), intersection(rect, viewport)))
+        result.append(Control(text_of(picture), visible_rect))
     if len({surface.label for surface in result}) != len(result):
         return ()
     return tuple(result)
@@ -61,14 +68,14 @@ def header(row, grid):
     if len(titles) != 1 or len(options) != 1 or len(hides) != 1:
         return None
     title, option, hide = titles[0], options[0], hides[0]
-    t, o, h = bounds(title), bounds(option), bounds(hide)
+    t, o, h = required_bounds(title), required_bounds(option), required_bounds(hide)
     if (
         option.get("clickable") != "true"
         or hide.get("clickable") != "true"
         or not t[0] < o[0] < h[0]
         or not o[1] <= t[1] <= o[3]
         or not o[1] <= h[1] < h[3] <= o[3]
-        or max(t[3], o[3]) > bounds(grid)[1]
+        or max(t[3], o[3]) > required_bounds(grid)[1]
     ):
         return None
     return title, option, hide
@@ -88,7 +95,8 @@ def tray_header(row, grids, viewport):
         or grid.get("scrollable") != "true"
         or not exposed(grid)
         or not len(grid)
-        or bounds(grid)[2] - bounds(grid)[0] < (viewport[2] - viewport[0]) * 0.9
+        or required_bounds(grid)[2] - required_bounds(grid)[0]
+        < (viewport[2] - viewport[0]) * 0.9
         or any(
             text_of(node).startswith("More options for ")
             and text_of(node) != "More options for this post"

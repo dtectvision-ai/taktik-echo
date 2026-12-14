@@ -4,11 +4,10 @@ from contextlib import contextmanager, nullcontext, suppress
 from datetime import datetime, timezone
 
 from taktik.core.compat.selectors.platforms import register_platform
-from taktik.core.shared.browsing import PlatformError, PostObservation
-from taktik.core.shared.native_browser_steps import capture_frames, launch
+from taktik.core.shared.browsing import ActionResult, PlatformError, PostObservation
+from taktik.core.shared.native_app_browser import NativeAppBrowser
 from taktik.core.shared.phone_interaction import Result, Status
-from taktik.core.shared.platform_browser import PlatformBrowser
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.social_media.instagram.services.browsing.framing import HomeScroll
 from taktik.core.social_media.instagram.ui.posts import (
     FOLLOWING_LABEL,
@@ -17,13 +16,14 @@ from taktik.core.social_media.instagram.ui.posts import (
     MENU_ROWS_DONE,
     NOT_FOLLOWING_LABELS,
     PACKAGE,
-    menu_choice,
     read_post,
     read_scrolled_post_time,
-    resource,
     same_content,
 )
 from taktik.core.social_media.instagram.ui.selectors.domains import CATALOGUES
+from taktik.core.social_media.instagram.ui.selectors.shell.navigation import (
+    NAVIGATION_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
     POST_SELECTORS,
 )
@@ -39,7 +39,7 @@ UTC = timezone.utc
 
 class HomeWorkflow:
     def enter(self, app, target):
-        app.go_tab("feed_tab")
+        app.go_tab("home_tab")
         app.scroll.land_on_post_header()
         try:
             app._view()
@@ -52,7 +52,7 @@ class HomeWorkflow:
 
 class ReelsWorkflow:
     def enter(self, app, target):
-        app.go_tab("clips_tab")
+        app.go_tab("reels_tab")
 
     def advance(self, app):
         app.phone.gesture(
@@ -73,29 +73,30 @@ class GridWorkflow:
 
     def open_next(self, app):
         for _ in range(4):
-            root = app.snapshot()
-            tiles = self._tiles(app, root)
-            image = app.phone.read("screenshot") if tiles else None
-            for index, tile in enumerate(tiles):
-                rect = bounds(tile)
-                if index < self.cursor:
-                    continue
-                digest = hashlib.sha256(
-                    image.crop(rect).resize((32, 32)).tobytes()
-                ).hexdigest()
-                if digest in self.seen:
-                    continue
-                if len(self.seen) >= 1000:
-                    self.seen.clear()
-                self.seen.add(digest)
-                self.cursor = index + 1
-                app.tap(tile)
-                app.sleep(1)
+            tiles = self._tiles(app, app.snapshot())
+            if tiles and self._open_unseen_tile(app, tiles):
                 return
             self._scroll_grid(app)
             app.sleep(0.6)
             self.cursor = 0
         raise PlatformError("No new post thumbnail could be opened from the grid.")
+
+    def _open_unseen_tile(self, app, tiles):
+        image = app.phone.read("screenshot")
+        for index, tile in enumerate(tiles[self.cursor :], start=self.cursor):
+            digest = hashlib.sha256(
+                image.crop(required_bounds(tile)).resize((32, 32)).tobytes()
+            ).hexdigest()
+            if digest in self.seen:
+                continue
+            if len(self.seen) >= 1000:
+                self.seen.clear()
+            self.seen.add(digest)
+            self.cursor = index + 1
+            app.tap(tile)
+            app.sleep(1)
+            return True
+        return False
 
     def _scroll_grid(self, app):
         app.phone.gesture(
@@ -146,7 +147,7 @@ class SearchWorkflow(GridWorkflow):
                 "Search requires a query; set session.start_target when starting in search."
             )
         app.go_tab("search_tab")
-        app.tap_control([resource("action_bar_search_edit_text")])
+        app.tap_control(NAVIGATION_SELECTORS.search_screen_bar)
         app.phone.enter_text(
             f"{PACKAGE}:id/action_bar_search_edit_text", target, submit="enter"
         ).require()
@@ -164,8 +165,11 @@ class ProfileWorkflow(GridWorkflow):
         self.open_next(app)
 
 
-class Instagram(PlatformBrowser):
+class Instagram(NativeAppBrowser):
     name = "instagram"
+    display_name = "Instagram"
+    error_type = PlatformError
+    package = PACKAGE
     unavailable_workflows = "Unavailable Instagram workflow."
     selector_platforms = ("instagram",)
 
@@ -174,11 +178,8 @@ class Instagram(PlatformBrowser):
         register_platform(cls.name, lambda: CATALOGUES)
 
     def __init__(self, phone, enabled_workflows, *, scroll=None):
-        super().__init__(phone)
+        super().__init__(phone, enabled_workflows)
         self.scroll = scroll if scroll is not None else HomeScroll(phone)
-        self.enabled = self.checked_workflows(enabled_workflows)
-        self.sleep = lambda seconds: phone.wait(seconds, purpose="readiness")
-        self.width, self.height = phone.read("size")
         self.workflows = {
             "home": HomeWorkflow(),
             "reels": ReelsWorkflow(),
@@ -187,15 +188,7 @@ class Instagram(PlatformBrowser):
             "profile": ProfileWorkflow(),
         }
         self.workflow = "home"
-        self.expanded = False
         self.auto_advanced = False
-        self.caption_open = False
-
-    def start_current_account(self):
-        self.phone.command("launch", PACKAGE).require()
-        self.sleep(1)
-        self.go_tab("profile_tab")
-        return self._active_username()
 
     @classmethod
     def _workflows_available(cls, enabled):
@@ -208,36 +201,10 @@ class Instagram(PlatformBrowser):
             "open_url", (PACKAGE, f"https://www.instagram.com/{username}/")
         ).require()
         for _ in range(10):
-            if self._active_username().casefold() == username.casefold():
+            if self._profile_handle().casefold() == username.casefold():
                 return
             self.sleep(0.3)
         raise PlatformError("Cannot verify the requested Instagram profile.")
-
-    def snapshot(self):
-        try:
-            from taktik.core.shared.device.snapshot import ScreenSnapshot
-
-            root = ScreenSnapshot(self.phone.read("hierarchy")).root
-            # Android 16 can report the launcher as resumed while Instagram is visibly active.
-            visible_app = [
-                n for n in root.iter() if n.get("package") == PACKAGE and bounds(n)
-            ]
-            if not any(
-                (bounds(n)[2] - bounds(n)[0]) * (bounds(n)[3] - bounds(n)[1])
-                >= self.width * self.height * 0.5
-                for n in visible_app
-            ):
-                raise PlatformError("Instagram is not the foreground app.")
-            return root
-        except PlatformError:
-            raise
-        except Exception as error:
-            raise PlatformError(
-                f"Cannot read Instagram's screen ({type(error).__name__})."
-            ) from error
-
-    def tap(self, node):
-        self.phone.tap(bounds(node)).require()
 
     def tap_control(self, selectors, within=None):
         choices = nodes(self.snapshot(), selectors, within)
@@ -251,7 +218,9 @@ class Instagram(PlatformBrowser):
         previous_bounds = None
         for _ in range(10):
             choices = nodes(
-                self.snapshot(), [resource(name)], (0, 0, self.width, self.height)
+                self.snapshot(),
+                getattr(NAVIGATION_SELECTORS, name),
+                (0, 0, self.width, self.height),
             )
             if len(choices) == 1:
                 if any(n.get("selected") == "true" for n in choices[0].iter()):
@@ -271,7 +240,7 @@ class Instagram(PlatformBrowser):
                 self.sleep(0.4)
         raise PlatformError(f"Cannot open the Instagram {name} navigation tab.")
 
-    def _active_username(self):
+    def _profile_handle(self):
         for _ in range(10):
             names = nodes(
                 self.snapshot(),
@@ -287,19 +256,19 @@ class Instagram(PlatformBrowser):
             "Cannot read the active Instagram username from the profile."
         )
 
-    def start(self, username, workflow, target=""):
-        launch(self, PACKAGE)
+    def start(self, account, workflow, target=""):
+        self.launch()
         self.go_tab("profile_tab")
-        if self._active_username().casefold() != username.casefold():
+        if self._profile_handle().casefold() != account.casefold():
             raise PlatformError(
                 "The active Instagram username does not match the configured account mapping."
             )
         self.transition(workflow, target)
 
-    def transition(self, workflow, target):
+    def transition(self, workflow, target=""):
         if workflow not in self.enabled:
             raise PlatformError("The requested workflow is disabled.")
-        self._close_caption()
+        self.close_caption()
         try:
             self.workflows[workflow].enter(self, target)
         except PlatformError:
@@ -324,7 +293,7 @@ class Instagram(PlatformBrowser):
             return "ad"
         return "reel" if nodes(root, FEED_SELECTORS.reel_indicators) else "post"
 
-    def observe(self, frame_count, interval, previous=None):
+    def observe(self, frame_count=1, interval=1.0, previous=None):
         try:
             view = self._view()
             if previous and not same_content(view, previous, self.expanded):
@@ -332,7 +301,7 @@ class Instagram(PlatformBrowser):
                     "The post changed while gathering additional observations."
                 )
             frames = list(previous.frames) if previous else []
-            frames += capture_frames(self.phone, view.crop, frame_count, interval)
+            frames += self.capture_frames(view.crop, frame_count, interval)
             after = self._view()
             baseline = PostObservation(
                 view.username, view.caption, view.identity, self.workflow
@@ -406,9 +375,6 @@ class Instagram(PlatformBrowser):
             "The observed post is no longer on screen; action discarded."
         )
 
-    def _unsupported_action_error(self, action):
-        return PlatformError("Unsupported consumption action.")
-
     def read_more(self, observation):
         view = self._current(observation)
         if view.reel:
@@ -447,13 +413,7 @@ class Instagram(PlatformBrowser):
             raise PlatformError("No unambiguous menu control for the observed post.")
         self.tap(controls[0])
         self.sleep(0.4)
-        sheets = nodes(
-            self.snapshot(),
-            [
-                resource("layout_container_bottom_sheet"),
-                resource("bottom_sheet_container"),
-            ],
-        )
+        sheets = nodes(self.snapshot(), POST_SELECTORS.menu_sheet)
         if not sheets:
             raise PlatformError("The post menu did not open.")
         return sheets[-1]
@@ -502,7 +462,7 @@ class Instagram(PlatformBrowser):
         submitted = False
         try:
             sheet = self._open_post_menu(view)
-            choices = nodes(sheet, [menu_choice(label) for label in labels])
+            choices = nodes(sheet, [POST_SELECTORS.menu_row(label) for label in labels])
             choices = [
                 n
                 for n in choices
@@ -519,9 +479,7 @@ class Instagram(PlatformBrowser):
             self.tap(choices[0])
             self.sleep(0.5)
             if name == "unfollow":
-                confirm = nodes(
-                    self.snapshot(), POST_SELECTORS.unfollow_confirmation
-                )
+                confirm = nodes(self.snapshot(), POST_SELECTORS.unfollow_confirmation)
                 if len(confirm) == 1:
                     self.tap(confirm[0])
             if name == "not_interested":
@@ -552,17 +510,21 @@ class Instagram(PlatformBrowser):
             ) from error
 
     def act(self, action, observation):
+        self._perform(action, observation)
+        return ActionResult()
+
+    def _perform(self, action, observation):
         self._require_action(action)
         if action in ("skip", "watch"):
             return
         expanded = self.caption_open
-        self._close_caption()
+        self.close_caption()
         view = self._current(observation, expanded=expanded)
         if action in ("like", "save"):
             options = (
-                [resource("row_feed_button_like"), resource("like_button")]
+                POST_SELECTORS.like_toggle
                 if action == "like"
-                else [resource("row_feed_button_save"), resource("save_button")]
+                else POST_SELECTORS.save_toggle
             )
             choices = nodes(view.root, options, view.crop)
             if action == "like" and not choices and not view.reel:
@@ -591,14 +553,7 @@ class Instagram(PlatformBrowser):
                     "No unambiguous like control for the observed post."
                 )
         if action == "follow":
-            follow = nodes(
-                view.root,
-                [
-                    resource("inline_follow_button"),
-                    resource("row_feed_profile_header_follow_button"),
-                ],
-                view.crop,
-            )
+            follow = nodes(view.root, POST_SELECTORS.author_follow_button, view.crop)
             if len(follow) == 1:
                 if text_of(follow[0]).strip().lower() in ("following", "requested"):
                     return
@@ -698,7 +653,7 @@ class Instagram(PlatformBrowser):
             with self.phone.cleanup(), outcome:
                 self.phone.command("back").require()
                 self.sleep(0.5)
-                self._current(observation, expanded=True)
+                self.observed_view(observation)
 
     def _profile_following_control(self, observation):
         """The profile's Following control, or None when the author is not followed."""
@@ -722,7 +677,7 @@ class Instagram(PlatformBrowser):
     def _unfollow_on_profile(self, following):
         self.tap(following)
         self.sleep(0.5)
-        self.tap_control([resource("follow_sheet_unfollow_row")])
+        self.tap_control(PROFILE_SELECTORS.following_sheet_unfollow_row)
         self.sleep(0.5)
         for _ in range(3):
             buttons = nodes(self.snapshot(), PROFILE_SELECTORS.follow_button_anchors)
@@ -736,7 +691,7 @@ class Instagram(PlatformBrowser):
 
     def _close_save_sheet(self):
         for attempt in range(3):
-            if not nodes(self.snapshot(), [resource("layout_container_bottom_sheet")]):
+            if not nodes(self.snapshot(), POST_SELECTORS.bottom_sheet):
                 return
             if attempt == 0:
                 try:
@@ -752,7 +707,7 @@ class Instagram(PlatformBrowser):
 
     def advance(self):
         self.expanded = False
-        self._close_caption()
+        self.close_caption()
         if self.auto_advanced:
             self.auto_advanced = False
             return
@@ -765,17 +720,17 @@ class Instagram(PlatformBrowser):
                 f"Could not advance the workflow ({type(error).__name__})."
             ) from error
 
-    def _share_buttons(self, view, observation):
+    def reveal_share_buttons(self, view, observation):
         """The observed post's Share control, revealing its button row when the frame hides it."""
         selectors = POST_SELECTORS.share_button_selectors
         choices = nodes(view.root, selectors, view.crop)
         if not choices and not view.reel:
             view = self._show_post_buttons(view)
-            self._current(observation, expanded=True)
+            self.observed_view(observation)
             choices = nodes(view.root, selectors, view.crop)
         return choices
 
-    def _close_caption(self):
+    def close_caption(self):
         if self.caption_open:
             try:
                 self.phone.command("back").require()

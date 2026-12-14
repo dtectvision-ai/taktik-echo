@@ -26,9 +26,13 @@ class PostOptions:
     feedback_label: str | None
 
 
+FeedbackKind = Literal["posts", "reposts"]
+FEEDBACK_KINDS: tuple[FeedbackKind, ...] = ("posts", "reposts")
+
+
 @dataclass(frozen=True)
 class FeedbackPreference:
-    kind: Literal["posts", "reposts"]
+    kind: FeedbackKind
     account: str
 
 
@@ -84,9 +88,9 @@ def read_notices(scope, viewport, overlays):
         if action == "not_interested":
             if len(texts) > 2:
                 fewer = texts[2].get("text", "")
-                kinds = [
+                kinds: list[FeedbackKind] = [
                     kind
-                    for kind in ("posts", "reposts")
+                    for kind in FEEDBACK_KINDS
                     if fewer.startswith(f"Show fewer {kind} from ")
                 ]
                 if len(kinds) != 1:

@@ -56,10 +56,8 @@ def test_the_runtime_code_passes_the_audit():
     assert blocking == []
 
 
-def test_a_reader_selector_outside_the_debt_list_is_flagged():
-    reader = CORE / "taktik/core/social_media/tiktok/ui/posts.py"
-    listed_value = audit.READER_DEBT["taktik/core/social_media/tiktok/ui/posts.py"]["selector-string"][0]
-    listed = audit.Finding(reader, 1, "selector-string", listed_value)
-    new = audit.Finding(reader, 1, "selector-string", listed_value + " and @unlisted")
-    assert audit.is_allowlisted(listed)
-    assert not audit.is_allowlisted(new)
+@pytest.mark.parametrize("platform", ["instagram", "tiktok"])
+def test_a_selector_in_a_verified_browsing_reader_is_flagged(platform):
+    reader = CORE / f"taktik/core/social_media/{platform}/ui/posts.py"
+    selector = audit.Finding(reader, 1, "selector-string", '//*[@resource-id="')
+    assert not audit.is_allowlisted(selector)

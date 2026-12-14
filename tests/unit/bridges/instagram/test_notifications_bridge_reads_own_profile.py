@@ -92,7 +92,7 @@ class _Phone:
         return 1080, 2220
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def __call__(self, **selector):
         return _Selection([node for node in self._nodes()

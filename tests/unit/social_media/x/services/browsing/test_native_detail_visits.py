@@ -5,13 +5,13 @@ from types import SimpleNamespace
 
 import pytest
 from lxml import etree
-from unit.shared.phone_interaction.focused_activity import FOCUS_QUERY
 from unit.social_media.x.services.browsing.test_inspection_visits import (
     InspectionReplay,
 )
 from unit.social_media.x.ui.drawer.test_tip_startup import RawStartup
 from unit.social_media.x.ui.test_main_detail import document
 
+from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
 from taktik.core.shared.phone_interaction import InteractionError, Phone, Status
 from taktik.core.shared.phone_interaction._device import TaktikDevice
 from taktik.core.social_media.x.services.browsing.browser import XBrowser
@@ -279,7 +279,7 @@ class BadgeReplay(RawStartup):
         self._process = object()
 
     def shell(self, command, *, timeout):
-        if command == FOCUS_QUERY:
+        if command == WINDOW_DISPLAYS_COMMAND:
             return super().shell(command)
         if command == ["dumpsys", "accessibility"]:
             return SimpleNamespace(exit_code=0, output="")

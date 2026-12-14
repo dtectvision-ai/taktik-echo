@@ -16,7 +16,9 @@ def comments_close_present(window, viewport, size):
         if text_of(node) != "Close" or node.get("class") != "android.widget.Button":
             continue
         header = node.getparent()
-        rect = bounds(header) if header is not None else None
+        if header is None:
+            continue
+        rect = bounds(header)
         if (
             rect is not None
             and header.get("class") == "android.view.ViewGroup"
@@ -51,20 +53,21 @@ def comments(window, viewport, overlays):
             and text_of(n)
             and n not in authors
         ]
-        if len(authors) != 1 or len(bodies) != 1 or not bounds(group):
+        group_rect = bounds(group)
+        if len(authors) != 1 or len(bodies) != 1 or not group_rect:
             continue
         body = bodies[0]
         if (
             not visible(authors[0], viewport, overlays)
             or not visible(body, viewport, overlays)
-            or bounds(group)[3] >= viewport[3]
+            or group_rect[3] >= viewport[3]
         ):
             continue
         result.append(
             Post(
                 name,
                 text_of(body),
-                bounds(group),
+                group_rect,
                 spans=spans(group, viewport, overlays),
                 caption_complete=None,
                 observable=True,
@@ -120,11 +123,11 @@ def profile_actions(window, viewport, overlays):
     header, biography, action_row = cells[:3]
     if not any(text_of(n).startswith("Profile picture") for n in header.iter("node")):
         return ()
-    rects = [bounds(n) for n in (header, biography, action_row)]
+    rects = [
+        rect for n in (header, biography, action_row) if (rect := bounds(n)) is not None
+    ]
     tolerance = bounds_tolerance(rect_size(viewport))
-    if any(r is None for r in rects) or any(
-        abs(a[3] - b[1]) > tolerance for a, b in pairwise(rects)
-    ):
+    if len(rects) != 3 or any(abs(a[3] - b[1]) > tolerance for a, b in pairwise(rects)):
         return ()
     candidates = controls(action_row, viewport, overlays)
     allowed = {

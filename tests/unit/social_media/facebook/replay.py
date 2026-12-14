@@ -5,8 +5,9 @@ from types import SimpleNamespace
 
 from lxml import etree
 from PIL import Image
-from unit.shared.phone_interaction.focused_activity import FOCUS_QUERY, focused_dump
+from unit.shared.phone_interaction.focused_activity import focused_dump
 
+from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
 from taktik.core.shared.phone_interaction import Phone
 from taktik.core.shared.phone_interaction._device import TaktikDevice
 
@@ -53,7 +54,7 @@ class Replay:
         self.now += seconds
 
     def shell(self, args, **kwargs):
-        if args == FOCUS_QUERY:
+        if args == WINDOW_DISPLAYS_COMMAND:
             output = focused_dump(self.foreground())
         elif args[:2] == ["am", "get-current-user"]:
             output = "0"

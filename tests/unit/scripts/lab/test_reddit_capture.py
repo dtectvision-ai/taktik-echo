@@ -7,6 +7,7 @@ import pytest
 from unit.paths import CORE
 from unit.social_media.reddit.replay import CAPTURED_SIZE, MANIFEST, Replay, xml
 
+from scripts.lab.pinned_capture import SessionOutcome
 from taktik.core.shared.phone_interaction import InteractionCancelled, Result, Status
 from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
 
@@ -71,12 +72,14 @@ def test_cleanup_failure_does_not_mask_interruption(tmp_path):
         Status.UNCERTAIN, detail="fixture restore failed"
     )
     output = tmp_path / "capture"
+    outcome = SessionOutcome()
     with (
         pytest.raises(InteractionCancelled) as caught,
-        session(replay, output, tmp_path / "account"),
+        session(replay, output, tmp_path / "account", outcome=outcome),
     ):
         raise InteractionCancelled("fixture interrupt")
     assert caught.value.cleanup_result.status == Status.UNCERTAIN
+    assert outcome.cleanup is caught.value.cleanup_result
     assert record(output)["cleanup"]["status"] == "uncertain"
 
 
@@ -84,7 +87,7 @@ def test_a_snapshot_stores_the_screen_and_records_its_build_and_size(tmp_path):
     replay = Replay()
     output = tmp_path / "capture"
     with session(replay, output, tmp_path / "account") as capture:
-        assert capture.snapshot("home") == xml("home")
+        assert capture.snapshot("home") == "000-home"
     assert (output / "000-home.xml").read_text(encoding="utf-8") == xml("home")
     assert (output / "000-home.png").is_file()
     assert record(output)["steps"] == [
@@ -117,7 +120,19 @@ def test_the_record_names_the_revision_and_hashes_the_reddit_sources(tmp_path):
         "scripts/lab/reddit_capture.py",
         "scripts/eval/reddit_validation.py",
         "scripts/eval/device_run.py",
+        "scripts/eval/reddit_soak.py",
+        "scripts/eval/reddit_steps.py",
+        "scripts/eval/reddit_coverage.py",
     } <= set(captured["source_sha256"])
+
+
+def test_the_outcome_holds_the_recorded_revision_and_the_typed_cleanup(tmp_path):
+    output = tmp_path / "capture"
+    outcome = SessionOutcome()
+    with session(Replay(), output, tmp_path / "account", outcome=outcome):
+        pass
+    assert outcome.revision == record(output)["revision"]
+    assert outcome.cleanup.status == Status.SUCCESS
 
 
 def test_the_record_hashes_all_shared_code(tmp_path):
@@ -141,14 +156,17 @@ def test_a_wrong_build_is_refused_before_the_session_is_handed_over(tmp_path):
     replay = Replay()
     replay.version_name = "2026.48.3"
     output = tmp_path / "capture"
+    outcome = SessionOutcome()
     entered = []
     with (
         pytest.raises(reddit_error(), match="requires 2026.48.2"),
-        session(replay, output, tmp_path / "account"),
+        session(replay, output, tmp_path / "account", outcome=outcome),
     ):
         entered.append(True)
     assert not entered
     assert record(output)["cleanup"]["status"] == "success"
+    assert outcome.revision == record(output)["revision"]
+    assert outcome.cleanup.status == Status.SUCCESS
     assert not list(output.glob("*.xml"))
 
 
@@ -169,13 +187,21 @@ def test_a_build_change_mid_capture_refuses_the_snapshot_and_stores_nothing(tmp_
 def test_an_account_held_elsewhere_is_refused_by_platform_name(tmp_path):
     lock = tmp_path / "account"
     connected = []
+    outcome = SessionOutcome()
     with (
         exclusive(lock, "other owner"),
         pytest.raises(RuntimeError, match="^Reddit validation account is already"),
-        session(Replay(), tmp_path / "capture", lock, connect=connected.append),
+        session(
+            Replay(),
+            tmp_path / "capture",
+            lock,
+            connect=connected.append,
+            outcome=outcome,
+        ),
     ):
         pass
     assert not connected
+    assert outcome == SessionOutcome()
 
 
 @pytest.mark.parametrize("label", ["../home", "home screen", "", "home.xml"])

@@ -58,5 +58,17 @@ class VideoCreatorSelectors:
         *resource_ids("ej6"),
     ])
 
+    @property
+    def named_author_username(self) -> List[str]:
+        """`author_username` with a name written: the avatar's description may hold a handle."""
+        return [selector + '[@text!=""]' for selector in self.author_username]
+
+    @property
+    def described_creator_avatar(self) -> List[str]:
+        return [
+            selector + '[@content-desc!=""]'
+            for selector in self.creator_profile_image_resource_id_selectors
+        ]
+
 
 VIDEO_CREATOR_SELECTORS = VideoCreatorSelectors()

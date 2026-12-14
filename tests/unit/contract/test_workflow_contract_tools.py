@@ -248,7 +248,7 @@ def test_the_action_session_prints_its_declared_lines(monkeypatch, capsys, no_te
     class Manager:
         def __init__(self, device_id):
             self.device = SimpleNamespace(xpath=lambda expr, *a, **k: SimpleNamespace(exists=True),
-                                          app_current=lambda: {"package": "com.instagram.android"})
+                                          app_current=lambda: {"package": "com.instagram.android", "activity": ".MainActivity"})
 
         def connect(self, verify_atx=False):
             return connected["ok"]
@@ -299,7 +299,7 @@ def test_the_debug_tooling_prints_its_declared_lines(monkeypatch, lines, tmp_pat
     from bridges.instagram.automation import desktop_bridge as desktop
 
     connected = {"ok": True}
-    foreground = {"package": "com.instagram.android"}
+    foreground = {"package": "com.instagram.android", "activity": ".MainActivity"}
 
     class Manager:
         def __init__(self, device_id):

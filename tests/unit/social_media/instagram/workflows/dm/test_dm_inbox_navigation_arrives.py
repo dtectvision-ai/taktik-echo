@@ -192,7 +192,7 @@ class _Phone:
         return SCREENS[self.screen]
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, 2220

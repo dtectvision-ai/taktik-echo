@@ -120,7 +120,7 @@ def _diagnose_missing_anchor(device, log: LogFn) -> None:
         log(
             "error",
             "Threads UI did not appear after restart — "
-            f"foreground package={current.get('package')!r} activity={current.get('activity')!r}",
+            f"foreground package={current.package!r} activity={current.activity!r}",
         )
     except Exception as exc:  # noqa: BLE001
         log("error", f"Threads UI did not appear after restart (foreground app read failed: {exc})")

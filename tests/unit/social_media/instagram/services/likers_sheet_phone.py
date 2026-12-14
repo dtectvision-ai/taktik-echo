@@ -45,7 +45,7 @@ class LikersSheetPhone:
         return C57S_W, C57S_H
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def swipe_points(self, points, _duration):
         (_x0, start_y), (_x1, end_y) = points[0], points[-1]

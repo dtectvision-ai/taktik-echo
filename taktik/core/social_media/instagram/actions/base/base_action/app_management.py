@@ -28,7 +28,7 @@ class AppManagementMixin:
     
     def _debug_current_screen(self, description: str = "") -> None:
         try:
-            activity = current_app(self.device).get('activity', 'Unknown')
+            activity = current_app(self.device).activity
             
             self.logger.debug(f"🔍 Debug screen {description}")
             self.logger.debug(f"📱 Activity: {activity}")

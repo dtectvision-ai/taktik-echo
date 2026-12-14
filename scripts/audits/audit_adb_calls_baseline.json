@@ -17,6 +17,5 @@
   "taktik/core/social_media/tiktok/services/runtime/app_control.py": 3,
   "taktik/core/social_media/tiktok/services/runtime/package_resolver.py": 1,
   "taktik/core/social_media/tiktok/ui/detectors/keyboard.py": 1,
-  "taktik/core/social_media/tiktok/workflows/account/signup_workflow.py": 1,
-  "taktik/core/social_media/youtube/workflows/account/account_workflow.py": 3
+  "taktik/core/social_media/tiktok/workflows/account/signup_workflow.py": 1
 }

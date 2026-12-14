@@ -86,7 +86,7 @@ def test_capture_records_the_foreground_app_read(tmp_path):
         seconds=60,
         connect=lambda _: replay.phone,
     ) as capture:
-        capture.phone.read("app")
+        capture.phone.foreground_app()
     reads = json.loads((output / "result.json").read_text())["reads"]
     assert {"kind": "app", "value": FACEBOOK} in reads
 

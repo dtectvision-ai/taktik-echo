@@ -37,7 +37,7 @@ class _Phone:
         return FEED
 
     def app_current(self):
-        return {"package": PACKAGE}
+        return {"package": PACKAGE, "activity": ".MainActivity"}
 
     def screenshot(self, *_a, **_k):
         return Image.new("RGB", (108, 222))

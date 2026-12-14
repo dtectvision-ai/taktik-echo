@@ -21,7 +21,7 @@ A browser class that registers catalogues without naming them, or names them wit
 A named platform that nobody registered fails the connection with an error that names it.
 A browser with catalogues refuses a phone whose connection did not match them, so a session never runs on the baseline selectors of an app version that moved on.
 A consumer that opens the Phone itself for `Instagram` or `TikTok` therefore calls `register_selector_catalogues()` on that class, then passes its `selector_platforms` to `Phone.connect`.
-An action outside `PLATFORM_ACTIONS` is refused before the screen is read.
+An action outside `PLATFORM_ACTIONS` is refused before the screen is read, with `Status.UNSUPPORTED` and the refusal message as its `detail` on every platform.
 An action runs only while the post on screen has the content of the observation it was decided on; otherwise that one action is discarded and browsing continues.
 By default the post on screen is a fresh observation, and it matches when its platform and content key are those of the decided observation.
 The same comparison refuses a further frame of `observe(previous=...)` once the screen shows another post.
@@ -29,6 +29,9 @@ X and Facebook use that default, and X also accepts the content key a post had b
 A browser on the default refusals names its `display_name` and `error_type`, and the class is refused at definition when either is missing.
 Instagram, TikTok, X and Facebook use this base, and Instagram and TikTok compare their own screen reads instead.
 Instagram and TikTok still accept an empty workflow set, which is how the logged-in account is read.
+Instagram and TikTok build on `taktik.core.shared.native_app_browser.NativeAppBrowser`, which drives the Android app named by its `package`.
+It owns launching the app, the screen read that requires the app to cover at least half the screen, taps, frame capture, and `start_current_account` through each browser's `go_tab` and `_profile_handle`.
+A shared base such as `NativeAppBrowser` is declared with `abstract=True`, which skips the definition checks above for it while every browser built on it is still checked.
 
 `taktik.core.shared.phone_interaction.Phone` owns a single device session and uses the existing Taktik device, gesture, and keyboard helpers.
 Mutations return a result that must be checked, and uncertain execution must not be blindly retried.
@@ -39,6 +42,8 @@ Explicit controlled requests and prepared paths must also meet a conservative mi
 This is a host policy rather than a queried Android touch-slop value; smaller requests fail without enlargement or tap-sized injection.
 Path-validation failures retain their specific reason, while uncertain execution still prevents automatic retry.
 Gesture execution alone does not establish movement of the application's content.
+`Phone.foreground_app()` names the app that owns the focused activity.
+`read_in_front(phone, package)` reads the hierarchy and size between two such reads, so a platform screen read proves its app stayed in front for the whole read.
 Pass deadlines and cancellation to the same Phone object and close it before releasing its device lock.
 The device lock retains the established cross-process path under the system temporary directory.
 Current text entry requires Taktik Keyboard and preserves its bounded typing and restoration behavior.
@@ -62,8 +67,8 @@ The X extension builds on that shared implementation in `feature/x-platform`.
 Consumers pin a tested complete commit hash; branch names describe the development line.
 The [X operational guide](x-operations.md) records supported device/runtime versions, session ownership, recovery rules, and the reproducible compatibility and distribution checks.
 
-Reddit is in progress under `taktik/core/social_media/reddit`, following [the Reddit plan](reddit-plan.md).
-Its pinned build, version guard, capture session and fixtures are in place, and its one workflow is read-only Home browsing; the [Reddit operational guide](reddit-operations.md) states what is supported.
+Reddit lives under `taktik/core/social_media/reddit`, following [the Reddit plan](reddit-plan.md).
+Its workflows are Home, Search and Subreddit browsing on one pinned build, with inspection and engagement of the selected post, and its release gates are a one-hour mixed soak with a coverage evaluator; the [Reddit operational guide](reddit-operations.md) states what is supported and its known limits.
 
 ## X extension
 

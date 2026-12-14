@@ -27,6 +27,7 @@ from bridges.tools.lab.action_test.artifacts import (
 from bridges.tools.lab.action_test.action_bundle import attach_device_id, open_bot_base
 from bridges.tools.lab.action_test.language import LabLanguage
 from bridges.tools.lab.action_test.tracing import SelectorTracer, TracedSelector
+from taktik.core.shared.device.app_inspection import ForegroundApp
 
 
 _BOT_ROOT = Path(__file__).resolve().parents[4]
@@ -404,7 +405,7 @@ def _resolve_artifact_context(
     action_id: str,
     run_id: str,
     mode: str,
-    current_app: dict | None,
+    current_app: ForegroundApp | None,
 ):
     """Build the artifact context, reusing session-invariant device/app context.
 
@@ -605,9 +606,7 @@ def _detect_screen(bundle) -> str:
 
     current_app = bundle_foreground_app(bundle)
     if current_app:
-        package = current_app.get("package") or "unknown_package"
-        activity = current_app.get("activity") or "unknown_activity"
-        return f"android.{package}:{activity}"
+        return f"android.{current_app.package}:{current_app.activity}"
 
     return "unknown"
 

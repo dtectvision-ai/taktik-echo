@@ -103,7 +103,7 @@ class BaseDeviceFacade:
                 health_info['errors'].append(f"Device info access failed: {e}")
             
             try:
-                health_info['current_app'] = current_app(self._device).get('package', 'unknown')
+                health_info['current_app'] = current_app(self._device).package
             except Exception as e:
                 health_info['errors'].append(f"Current app access failed: {e}")
             

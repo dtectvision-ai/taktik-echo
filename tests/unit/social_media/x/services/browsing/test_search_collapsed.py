@@ -30,6 +30,9 @@ def document(stage):
 def app_at_expanded_results():
     before = read_screen(document("expanded-before"), SIZE)
     phone = Mock(spec=Phone)
+    phone.foreground_app.return_value = ForegroundApp(
+        PACKAGE, "com.twitter.app.main.MainActivity"
+    )
     app = X(phone)
     app.timeline, app.query, app.result_tab = "search", "astronomy", "top"
     app.verified_account, app._expected = "@fixture_owner", "@fixture_owner"
@@ -54,7 +57,6 @@ def test_captured_collapse_requires_measured_movement_before_context_is_retained
     assert result[2] is True
     app._select(after, next(i for i, p in enumerate(after.posts) if p.observable))
     app.phone.read.side_effect = lambda what: {
-        "app": ForegroundApp(PACKAGE, "com.twitter.app.main.MainActivity"),
         "size": SIZE,
         "hierarchy": document("collapsed-after"),
     }[what]
@@ -101,12 +103,7 @@ def unsettled_document():
 def replay_reads(app, documents):
     remaining = iter(documents)
     app.phone.read.side_effect = lambda what: (
-        next(remaining)
-        if what == "hierarchy"
-        else {
-            "app": ForegroundApp(PACKAGE, "com.twitter.app.main.MainActivity"),
-            "size": SIZE,
-        }[what]
+        next(remaining) if what == "hierarchy" else {"size": SIZE}[what]
     )
 
 
@@ -226,9 +223,6 @@ def test_captured_clipped_video_reaches_a_verified_successor():
 
     def read(what):
         return {
-            "app": ForegroundApp(
-                "com.twitter.android", "com.twitter.app.main.MainActivity"
-            ),
             "size": SIZE,
             "hierarchy": documents[current],
         }[what]
@@ -240,6 +234,9 @@ def test_captured_clipped_video_reaches_a_verified_successor():
         return Result(Status.SUCCESS)
 
     phone.read.side_effect = read
+    phone.foreground_app.return_value = ForegroundApp(
+        PACKAGE, "com.twitter.app.main.MainActivity"
+    )
     phone.gesture.side_effect = gesture
     app = X(phone)
     app.timeline, app.result_tab = "search", "top"

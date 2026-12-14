@@ -61,7 +61,7 @@ def lab_lifecycle(monkeypatch):
 
 
 def _bundle(device=None, device_id=SERIAL):
-    device = device if device is not None else SimpleNamespace(app_current=lambda: {"package": "com.instagram.android"})
+    device = device if device is not None else SimpleNamespace(app_current=lambda: {"package": "com.instagram.android", "activity": ".MainActivity"})
     return SimpleNamespace(device=device, device_id=device_id)
 
 

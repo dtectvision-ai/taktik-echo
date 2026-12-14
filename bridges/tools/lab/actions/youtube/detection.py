@@ -13,7 +13,7 @@ from taktik.core.shared.device.app_inspection import current_app
 def is_youtube_open(d, p, _S):
     try:
         app = current_app(d)
-        pkg = app.get("package", "")
+        pkg = app.package
         is_yt = pkg == "com.google.android.youtube"
         log("info", f"Current app: {pkg} -> YouTube open: {is_yt}")
         return is_yt
@@ -26,7 +26,7 @@ def is_youtube_open(d, p, _S):
 def get_current_screen(d, p, _S):
     try:
         app = current_app(d)
-        log("info", f"Package: {app.get('package')} | Activity: {app.get('activity')}")
+        log("info", f"Package: {app.package} | Activity: {app.activity}")
         return True
     except Exception as exc:
         log("error", f"Could not get current app: {exc}")

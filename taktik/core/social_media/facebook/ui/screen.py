@@ -9,7 +9,12 @@ from taktik.core.shared.phone_interaction import (
     TextField,
     resolve_field,
 )
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
@@ -125,16 +130,17 @@ def _window_viewport(window, size):
     if status_bar:
         top = max(top, status_bar[3])
     content_tops = [
-        bounds(n)[1]
+        content_rect[1]
         for n in window.xpath('.//*[@resource-id="android:id/content"]')
-        if bounds(n)
+        if (content_rect := bounds(n))
     ]
     if content_tops:
         top = max(top, min(content_tops))
     navigation_tops = [
-        bounds(n)[1]
+        navigation_rect[1]
         for n in window.iter("node")
-        if n.get("resource-id") == "android:id/navigationBarBackground" and bounds(n)
+        if n.get("resource-id") == "android:id/navigationBarBackground"
+        and (navigation_rect := bounds(n))
     ]
     if navigation_tops:
         bottom = min(bottom, *navigation_tops)
@@ -335,9 +341,10 @@ def _try_comments(facts):
     ):
         return None
     composer_tops = [
-        bounds(n)[1]
+        composer_rect[1]
         for n in facts.window.iter("node")
-        if n.get("class") == "android.widget.AutoCompleteTextView" and bounds(n)
+        if n.get("class") == "android.widget.AutoCompleteTextView"
+        and (composer_rect := bounds(n))
     ]
     viewport = facts.viewport
     if composer_tops:
@@ -440,7 +447,7 @@ def _try_search_results(facts):
     )
     viewport = (
         facts.viewport[0],
-        max(bounds(n)[3] for n in categories),
+        max(required_bounds(n)[3] for n in categories),
         facts.viewport[2],
         facts.viewport[3],
     )
@@ -477,7 +484,8 @@ def _try_search_entry(facts):
 
 def _below_headers(facts):
     bottom = min(
-        (bounds(n)[1] for n in facts.tabs if bounds(n)), default=facts.viewport[3]
+        (tab_rect[1] for n in facts.tabs if (tab_rect := bounds(n))),
+        default=facts.viewport[3],
     )
     headers = [
         c.bounds[3]
@@ -645,11 +653,11 @@ def _read_kind(facts):
 
 def _scroll_regions(window, size):
     return tuple(
-        bounds(n)
+        region
         for n in window.iter("node")
         if n.get("scrollable") == "true"
-        and bounds(n)
-        and bounds(n)[3] - bounds(n)[1] > size[0] * 0.7
+        and (region := bounds(n))
+        and region[3] - region[1] > size[0] * 0.7
     )
 
 

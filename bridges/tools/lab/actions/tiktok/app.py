@@ -39,7 +39,7 @@ def launch(a, p):
     for _ in range(16):
         time.sleep(0.6)
         try:
-            if current_app(a.device).get("package") in TIKTOK_PACKAGES:
+            if current_app(a.device).package in TIKTOK_PACKAGES:
                 return True
         except Exception:
             pass

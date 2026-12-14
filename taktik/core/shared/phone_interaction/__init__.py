@@ -7,6 +7,7 @@ from taktik.core.shared.device.app_inspection import ForegroundApp
 
 from ._apps import AppInfo
 from ._fields import TextField, resolve_field
+from ._in_front import NotInFront, read_in_front
 from ._session import (
     ExecutionAborted,
     InteractionCancelled,
@@ -23,10 +24,12 @@ __all__ = [
     "ForegroundApp",
     "InteractionCancelled",
     "InteractionError",
+    "NotInFront",
     "Phone",
     "Result",
     "SessionExpired",
     "Status",
     "TextField",
+    "read_in_front",
     "resolve_field",
 ]

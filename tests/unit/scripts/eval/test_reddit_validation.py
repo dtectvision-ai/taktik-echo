@@ -3,14 +3,39 @@
 import json
 import re
 import time
+from itertools import pairwise
 
 import pytest
 from unit.scripts.lab.test_controller_reservations import controller
+from unit.social_media.reddit import engagement as engaged
 from unit.social_media.reddit.home import ACCOUNT, home_replay
-from unit.social_media.reddit.replay import LAUNCHER, MANIFEST, Replay, xml
+from unit.social_media.reddit.inspection import COMMUNITY as INSPECTED_COMMUNITY
+from unit.social_media.reddit.inspection import (
+    SEARCH_DETAIL_ORDER,
+    TEXT_QUERY,
+    chained,
+    community_replay,
+    media_label,
+    title_label,
+)
+from unit.social_media.reddit.replay import (
+    LAUNCHER,
+    MANIFEST,
+    Replay,
+    route_keyboard,
+    xml,
+)
+from unit.social_media.reddit.search import (
+    COMMUNITY,
+    EMPTY_QUERY,
+    QUERY,
+    search_replay,
+)
 
 from scripts.eval import reddit_validation
 from scripts.eval.reddit_validation import (
+    Targets,
+    Workflow,
     locks_released,
     select_keyboard,
     validate,
@@ -174,6 +199,8 @@ def test_a_wrong_build_refuses_the_session_and_the_log_names_it(tmp_path):
     assert record["status"] == "failed" and record["steps"] == []
     assert "requires 2026.48.2" in record["failure"]
     assert record["cleanup"] and record["locks_released"]
+    assert record["cleanup_result"] == {"status": "success", "detail": ""}
+    assert len(record["revision"]) == 40
     assert not (replay.stops or replay.launches)
 
 
@@ -228,7 +255,9 @@ def test_a_workflow_that_enters_text_selects_the_keyboard_first(tmp_path, monkey
         select_keyboard(run)
         run.step("type", lambda: {"selected": bool(selected)})
 
-    monkeypatch.setitem(reddit_validation.WORKFLOWS, "typing", typing)
+    monkeypatch.setitem(
+        reddit_validation.WORKFLOWS, "typing", Workflow(typing, needs_account=False)
+    )
     record, _ = run(replay, tmp_path, workflow="typing")
     assert [step["step"] for step in record["steps"]] == ["keyboard", "type"]
     assert record["steps"][1]["selected"] and record["status"] == "passed"
@@ -318,3 +347,399 @@ def test_a_start_on_another_account_fails_the_run_and_nothing_more_runs(tmp_path
     assert outcomes(record) == {"start": "failed"}
     assert replay.taps == ["You"]
     assert record["cleanup"] and record["locks_released"]
+
+
+SUBREDDIT_SEARCH = [
+    "keyboard",
+    "start",
+    "advance-1",
+    "advance-2",
+    "search",
+    "search-advance-1",
+    "search-advance-2",
+    "leave",
+    "recover",
+    "empty-search",
+    "home",
+]
+
+
+def subreddit_search_run(tmp_path, monkeypatch, replay=None, *, empty=EMPTY_QUERY):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or search_replay(),
+        tmp_path,
+        workflow="subreddit-search",
+        config=config,
+        advances=2,
+        targets=Targets(COMMUNITY, QUERY, empty),
+    )
+
+
+def test_the_subreddit_search_run_browses_a_community_then_searches(
+    tmp_path, monkeypatch
+):
+    replay = search_replay()
+    record, _ = subreddit_search_run(tmp_path, monkeypatch, replay)
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(SUBREDDIT_SEARCH, "passed")
+    assert replay.taps.count(f"r/{COMMUNITY}") == 1
+    assert replay.taps.count("Send") == 3
+    # The Home key of the leave step, then the one of the session's cleanup.
+    assert replay.keys == ["home", "home"]
+
+
+def test_the_subreddit_search_run_logs_each_post_and_the_empty_search(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    community = [steps[name]["post"] for name in ("start", "advance-1", "advance-2")]
+    search = [
+        steps[name]["post"]
+        for name in ("search", "search-advance-1", "search-advance-2")
+    ]
+    assert len(set(community)) == 3 and len(set(search)) == 3
+    assert steps["recover"]["post"] in search
+    assert (
+        steps["empty-search"]["observe"] == steps["empty-search"]["advance"] == "empty"
+    )
+    assert steps["leave"]["foreground"] == LAUNCHER
+
+
+def test_the_subreddit_search_log_names_no_account_target_or_post_text(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
+    assert QUERY not in log and "dofobegabifidu" not in log
+
+
+def test_a_search_that_shows_posts_where_none_were_expected_fails_the_run(
+    tmp_path, monkeypatch
+):
+    record, _ = subreddit_search_run(tmp_path, monkeypatch, empty=QUERY)
+
+    assert outcomes(record)["empty-search"] == "failed"
+    assert "should have found nothing" in record["failure"]
+    assert "home" not in outcomes(record)
+
+
+INSPECTION = [
+    "keyboard",
+    "start",
+    "read-more",
+    "thread",
+    "profile",
+    "copy-link",
+    "search",
+    "search-read-more",
+    "home",
+    "media",
+    "video",
+]
+
+
+def inspection_replay():
+    """The community of the inspection scenarios, the results of `TEXT_QUERY`, and Home on the
+    album post, followed by the video post."""
+    replay = community_replay()
+    replay.transitions["search-typed", "Send"] |= {TEXT_QUERY: "search-text"}
+    replay.transitions["search-text", title_label("search-text")] = "detail-from-search"
+    replay.transitions["search-text", "Back"] = "feed-bars"
+    chained(replay, SEARCH_DETAIL_ORDER, "search-text")
+    replay.transitions["profile", "Home"] = "home-album"
+    replay.transitions["home-album", "Search Reddit"] = "search-entry"
+    replay.transitions["home-album", media_label("home-album")] = "viewer-album"
+    replay.transitions["viewer-album", "Back"] = "home-album"
+    replay.after_swipe["home-album"] = "home-video"
+    replay.transitions["home-video", media_label("home-video")] = "viewer-video"
+    replay.transitions["viewer-video", "Back"] = "home-video-back"
+    return replay
+
+
+def inspection_run(tmp_path, monkeypatch, replay=None, *, advances=2):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or inspection_replay(),
+        tmp_path,
+        workflow="inspection",
+        config=config,
+        advances=advances,
+        targets=Targets(INSPECTED_COMMUNITY, TEXT_QUERY, EMPTY_QUERY),
+    )
+
+
+def test_the_inspection_run_visits_and_comes_back_from_every_inspection(
+    tmp_path, monkeypatch
+):
+    record, _ = inspection_run(tmp_path, monkeypatch)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(INSPECTION, "passed")
+    assert steps["read-more"]["complete"] and steps["read-more"]["retained"]
+    # The run's thread budgets reach the collapsed comments further down the captured thread.
+    assert steps["thread"]["entries"] == {"collapsed": 2, "comment": 17}
+    assert steps["profile"]["author_matched"]
+    assert steps["copy-link"] == {
+        **steps["copy-link"],
+        "link": "share",
+        "retained": True,
+    }
+    result = steps["search-read-more"]
+    assert (result["complete"], result["retained"], result["refused"]) == (
+        True,
+        True,
+        None,
+    )
+    media = steps["media"]
+    assert (media["viewer_media"], media["frames"], media["partial"]) == (
+        "image",
+        1,
+        True,
+    )
+    video = steps["video"]
+    assert (
+        video["encountered"],
+        video["advances"],
+        video["viewer_media"],
+        video["frames"],
+    ) == (True, 1, "video", 3)
+    assert video["post"] != media["post"]
+    assert (tmp_path / "run" / "media-frame-1.jpg").is_file()
+    assert (tmp_path / "run" / "video-frame-3.jpg").is_file()
+
+
+def test_a_video_not_found_within_the_advances_is_not_encountered(
+    tmp_path, monkeypatch
+):
+    record, _ = inspection_run(tmp_path, monkeypatch, advances=0)
+
+    assert record["status"] == "passed", record
+    assert record["steps"][-1] == {
+        **record["steps"][-1],
+        "step": "video",
+        "encountered": False,
+        "advances": 0,
+    }
+
+
+def test_each_visited_screen_is_snapshotted_before_the_visit_leaves(
+    tmp_path, monkeypatch
+):
+    inspection_run(tmp_path, monkeypatch)
+
+    names = {path.stem for path in (tmp_path / "run").glob("*.xml")}
+    for step in (
+        "read-more",
+        "thread",
+        "profile",
+        "copy-link",
+        "search-read-more",
+        "media",
+        "video",
+    ):
+        assert any(f"{step}-visit" in name for name in names), step
+
+
+def test_a_visit_that_comes_back_to_another_post_fails_the_run(tmp_path, monkeypatch):
+    replay = inspection_replay()
+    replay.transitions["viewer-album", "Back"] = "home-video"
+
+    record, _ = inspection_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record)["media"] == "failed"
+    assert "came back to other_post" in record["failure"]
+
+
+def test_the_inspection_log_names_no_account_author_or_post_text(tmp_path, monkeypatch):
+    record, _ = inspection_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
+    assert "Gadodag" not in log and "Bobid" not in log
+    assert TEXT_QUERY not in log
+
+
+ENGAGEMENT = [
+    "keyboard",
+    "start",
+    "vote",
+    "save",
+    "join",
+    "search",
+    "search-save",
+    "home",
+    "not-interested",
+]
+# The menus each long press or Post menu shows over a save round trip, which reads the state,
+# saves, reads it, saves again, unsaves and reads it again: Save, Save then Unsave, Unsave,
+# Unsave, Unsave then Save, Save.
+SAVE_MENUS = ["menu", "menu", "saved", "saved", "saved", "saved", "menu", "menu"]
+# The same round trip from a saved post.
+SAVED_FIRST_MENUS = ["saved", "saved", "menu", "menu", "menu", "menu", "saved", "saved"]
+COMMUNITY_MENUS = {
+    "menu": "engage-community-menu",
+    "saved": "engage-community-saved-menu",
+}
+
+
+def engagement_replay(save_menus=SAVE_MENUS, *, joined=False):
+    """The community of the engagement scenarios, the results of `TEXT_QUERY` with the menus of
+    its first result's detail, and Home on the post that Show fewer hides. The menus of both saves
+    follow `save_menus`, and with `joined` the account starts as a member of the community."""
+    community_menus = [COMMUNITY_MENUS[name] for name in save_menus]
+    replay = engaged.community_replay(menus=community_menus)
+    if joined:
+        member = "engage-community-joined"
+        replay.transitions["search-typed", f"r/{engaged.COMMUNITY}"] = member
+        engaged.with_menus(replay, member, community_menus)
+    replay.variants["search-typed"] = xml("search-typed").replace(
+        f"r/{COMMUNITY}", f"r/{engaged.COMMUNITY}"
+    )
+    search = engaged.search_save_replay()
+    replay.transitions["search-typed", "Send"] = {TEXT_QUERY: "search-text"}
+    replay.transitions |= {
+        key: value
+        for key, value in search.transitions.items()
+        if key[0].startswith(("search-text", "detail-from-search", "post-menu"))
+        or key[0] == "engage-detail-saved-menu"
+    }
+    replay.transitions["detail-from-search", "Post menu"] = [
+        "post-menu" if name == "menu" else "engage-detail-saved-menu"
+        for name in save_menus
+    ]
+    replay.returns |= search.returns
+    replay.transitions["search-text", "Back"] = "feed-bars"
+    home = engaged.home_replay()
+    replay.transitions |= {
+        key: value for key, value in home.transitions.items() if "engage-home" in key[0]
+    }
+    replay.long_presses |= home.long_presses
+    # The community's sheet and dialog return to the community the run joins in.
+    replay.returns |= {
+        key: value for key, value in home.returns.items() if "engage-home" in key
+    }
+    replay.variants |= home.variants
+    replay.transitions["profile", "Home"] = "engage-home"
+    replay.transitions["engage-home", "Search Reddit"] = "search-entry"
+    return replay
+
+
+def engagement_run(tmp_path, monkeypatch, replay=None):
+    route_keyboard(monkeypatch)
+    config = LocalConfig(SERIAL, (tmp_path / "account.lock",), (), ACCOUNT)
+    return run(
+        replay or engagement_replay(),
+        tmp_path,
+        workflow="engagement",
+        config=config,
+        targets=Targets(engaged.COMMUNITY, TEXT_QUERY, EMPTY_QUERY),
+    )
+
+
+def test_the_engagement_run_restores_every_round_trip(tmp_path, monkeypatch):
+    replay = engagement_replay()
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    assert outcomes(record) == dict.fromkeys(ENGAGEMENT, "passed")
+    assert steps["vote"]["states"] == [
+        "none",
+        "up",
+        "down",
+        "none",
+        "down",
+        "up",
+        "none",
+    ]
+    assert steps["vote"]["no_op"] == "none"
+    assert steps["save"]["states"] == [False, True, False]
+    assert steps["join"]["states"] == [False, True, False]
+    assert steps["search-save"]["states"] == [False, True, False]
+    hidden = steps["not-interested"]
+    assert hidden["hidden"] == hidden["restored"] != hidden["successor"]
+    assert set(replay.votes.values()) == {"none"}
+
+
+def test_round_trips_that_start_from_what_the_account_had_end_on_it(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay(SAVED_FIRST_MENUS, joined=True)
+    replay.votes[engaged.description("engage-community")] = "down"
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    steps = {step["step"]: step for step in record["steps"]}
+
+    assert record["status"] == "passed", record
+    votes = steps["vote"]["states"]
+    assert votes[0] == votes[-1] == "down"
+    assert len(set(pairwise(votes))) == 6
+    assert steps["save"]["states"] == [True, False, True]
+    assert steps["join"]["states"] == [True, False, True]
+    assert steps["search-save"]["states"] == [True, False, True]
+
+
+def test_a_round_trip_that_does_not_restore_its_state_fails_the_run(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay([*SAVE_MENUS[:-1], "saved"])
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record)["save"] == "failed"
+    assert "The save state was not restored." in record["failure"]
+
+
+def test_a_refusal_after_a_change_fails_the_run_instead_of_passing_the_post(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay()
+    replay.variants["engage-home-hidden"] = xml("engage-home-hidden").replace(
+        'resource-id="hidden_post_undo_button"', 'resource-id=""'
+    )
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+    hidden = {step["step"]: step for step in record["steps"]}["not-interested"]
+
+    assert hidden["status"] == "failed"
+    assert "refused after it may have changed the account" in record["failure"]
+    assert replay.taps.count(engaged.SHOW_FEWER) == 1
+
+
+def test_an_uncertain_engagement_fails_the_run_and_nothing_more_runs(
+    tmp_path, monkeypatch
+):
+    replay = engagement_replay()
+    replay.votes_ignored = True
+
+    record, _ = engagement_run(tmp_path, monkeypatch, replay)
+
+    assert outcomes(record) == {
+        "keyboard": "passed",
+        "start": "passed",
+        "vote": "failed",
+    }
+    assert "do not repeat" in record["failure"]
+
+
+def test_the_engagement_log_names_no_account_community_author_or_post_text(
+    tmp_path, monkeypatch
+):
+    record, _ = engagement_run(tmp_path, monkeypatch)
+    log = json.dumps(record)
+
+    assert "fixture_account" not in log and "fixture_sub" not in log
+    assert "fixture_author" not in log
+    assert TEXT_QUERY not in log

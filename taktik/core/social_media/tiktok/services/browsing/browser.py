@@ -7,10 +7,9 @@ from taktik.core.shared.browsing import (
     PlatformError,
     PostObservation,
 )
-from taktik.core.shared.native_browser_steps import capture_frames, launch
+from taktik.core.shared.native_app_browser import NativeAppBrowser
 from taktik.core.shared.phone_interaction import Result, Status
-from taktik.core.shared.platform_browser import PlatformBrowser
-from taktik.core.shared.ui.geometry import bounds, nodes, text_of
+from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
 from taktik.core.social_media.tiktok.services.browsing import short_links
 from taktik.core.social_media.tiktok.ui.posts import (
     FOLLOW_LABELS,
@@ -19,7 +18,6 @@ from taktik.core.social_media.tiktok.ui.posts import (
     SURVEY_APPROVAL,
     SURVEY_HEADINGS,
     SURVEY_OTHER_ANSWERS,
-    SURVEY_PANELS,
     SURVEY_REASONS,
     SURVEY_SUBMIT,
     caption_prefix,
@@ -30,14 +28,17 @@ from taktik.core.social_media.tiktok.ui.posts import (
     read_photo_caption,
     read_post,
     same_post,
-    survey_button,
     unlabeled_for_you_card_bounds,
 )
 from taktik.core.social_media.tiktok.ui.selectors.domains import CATALOGUES
+from taktik.core.social_media.tiktok.ui.selectors.shell.popups import POPUP_SELECTORS
 
 
-class TikTok(PlatformBrowser):
+class TikTok(NativeAppBrowser):
     name = "tiktok"
+    display_name = "TikTok"
+    error_type = PlatformError
+    package = PACKAGE
     unavailable_workflows = "Unavailable TikTok workflow."
     share_sheet_resource_ids = (":id/fxs",)
     selector_platforms = ("tiktok",)
@@ -47,19 +48,8 @@ class TikTok(PlatformBrowser):
         register_platform(cls.name, lambda: CATALOGUES)
 
     def __init__(self, phone, enabled_workflows):
-        super().__init__(phone)
-        self.sleep = lambda seconds: phone.wait(seconds, purpose="readiness")
-        self.width, self.height = phone.read("size")
-        self.enabled = self.checked_workflows(enabled_workflows)
+        super().__init__(phone, enabled_workflows)
         self.workflow = "for_you"
-        self.expanded = False
-        self.caption_open = False
-
-    def start_current_account(self):
-        self.phone.command("launch", PACKAGE).require()
-        self.sleep(1)
-        self.go_tab("profile_tab")
-        return self._profile_handle()
 
     @classmethod
     def _workflows_available(cls, enabled):
@@ -82,30 +72,6 @@ class TikTok(PlatformBrowser):
             self.phone.command("back").require()
             self.sleep(0.4)
         raise PlatformError("Cannot reach the TikTok navigation tab.")
-
-    def snapshot(self):
-        from taktik.core.shared.device.snapshot import ScreenSnapshot
-
-        try:
-            root = ScreenSnapshot(self.phone.read("hierarchy")).root
-            if not any(
-                n.get("package") == PACKAGE
-                and bounds(n)
-                and (bounds(n)[2] - bounds(n)[0]) * (bounds(n)[3] - bounds(n)[1])
-                >= self.width * self.height * 0.5
-                for n in root.iter()
-            ):
-                raise PlatformError("TikTok is not the foreground app.")
-            return root
-        except PlatformError:
-            raise
-        except Exception as error:
-            raise PlatformError(
-                f"Cannot read TikTok's screen ({type(error).__name__})."
-            ) from error
-
-    def tap(self, node):
-        self.phone.tap(bounds(node)).require()
 
     def _one(self, root, selectors):
         choices = nodes(root, selectors, (0, 0, self.width, self.height))
@@ -146,10 +112,6 @@ class TikTok(PlatformBrowser):
         return self._read(self.snapshot())
 
     def viewing_screen(self):
-        from taktik.core.social_media.tiktok.ui.selectors.shell.popups import (
-            POPUP_SELECTORS,
-        )
-
         root = self.snapshot()
         if nodes(root, POPUP_SELECTORS.suggestion_page_indicator):
             return "suggestion", {}
@@ -191,9 +153,6 @@ class TikTok(PlatformBrowser):
     def _post_changed_error(self):
         return PlatformError("The TikTok post changed before the action.")
 
-    def _unsupported_action_error(self, action):
-        return PlatformError("Unsupported TikTok action.")
-
     def _current(self, observation, *, expanded=False):
         view = super()._current(observation, expanded=expanded)
         if view.media_type == "photo" and view.slide_index is None:
@@ -228,11 +187,11 @@ class TikTok(PlatformBrowser):
             raise PlatformError("Cannot verify the TikTok profile handle.")
         return handle
 
-    def start(self, username, workflow, target=""):
+    def start(self, account, workflow, target=""):
         try:
-            launch(self, PACKAGE)
+            self.launch()
             self.go_tab("profile_tab")
-            if self._profile_handle().casefold() != username.casefold():
+            if self._profile_handle().casefold() != account.casefold():
                 raise PlatformError(
                     "The active TikTok handle does not match the configured account mapping."
                 )
@@ -251,7 +210,7 @@ class TikTok(PlatformBrowser):
 
         if workflow not in self.enabled:
             raise PlatformError("The requested workflow is disabled.")
-        self._close_caption()
+        self.close_caption()
         try:
             if workflow == "for_you":
                 self.go_tab("home_tab")
@@ -366,8 +325,8 @@ class TikTok(PlatformBrowser):
         self._view()
 
     def _open_author(self, observation):
-        self._close_caption()
-        view = self._current(observation, expanded=True)
+        self.close_caption()
+        view = self.observed_view(observation)
         # Tap the name text, never the avatar with its overlapping Follow button.
         creator, *_ = catalogs()
         excluded = [
@@ -392,7 +351,8 @@ class TikTok(PlatformBrowser):
 
     def _survey(self, root):
         panels = []
-        for panel in nodes(root, [SURVEY_PANELS], (0, 0, self.width, self.height)):
+        area = (0, 0, self.width, self.height)
+        for panel in nodes(root, POPUP_SELECTORS.survey_panels, area):
             for child in panel:
                 if text_of(child) in SURVEY_HEADINGS:
                     panels.append((SURVEY_HEADINGS[text_of(child)], panel))
@@ -403,7 +363,7 @@ class TikTok(PlatformBrowser):
     def _survey_buttons(self, panel, label):
         if panel is None:
             return []
-        return nodes(panel, [survey_button(label)], bounds(panel))
+        return nodes(panel, [POPUP_SELECTORS.survey_answer(label)], bounds(panel))
 
     def _survey_click(self, panel, label, ready):
         buttons = self._survey_buttons(panel, label)
@@ -436,7 +396,8 @@ class TikTok(PlatformBrowser):
                 buttons = self._survey_buttons(panel, label)
                 if len(buttons) != 1:
                     raise PlatformError("Unrecognized TikTok survey reasons.")
-                reasons.append((bounds(buttons[0])[1], bounds(buttons[0])[0], label))
+                left, top, *_ = required_bounds(buttons[0])
+                reasons.append((top, left, label))
             if not self._survey_buttons(panel, SURVEY_SUBMIT):
                 root = self._survey_click(
                     panel,
@@ -452,7 +413,7 @@ class TikTok(PlatformBrowser):
             )
         return root
 
-    def observe(self, frame_count, interval, previous=None):
+    def observe(self, frame_count=1, interval=1.0, previous=None):
         try:
             root = self._answer_survey(self.snapshot())
             if excluded_content(root, self.width, self.height):
@@ -481,7 +442,7 @@ class TikTok(PlatformBrowser):
                 self.photo_position = view
             frames = list(previous.frames) if previous else []
             count = 1 if view.media_type == "photo" else min(frame_count, 6)
-            frames += capture_frames(self.phone, view.crop, count, interval)
+            frames += self.capture_frames(view.crop, count, interval)
             after = self._view()
             if after.identity != view.identity or after.slide_index != view.slide_index:
                 raise PlatformError("The TikTok post changed during frame capture.")
@@ -522,7 +483,7 @@ class TikTok(PlatformBrowser):
         _, _, media, *_ = catalogs()
         caption = self._one(view.root, media.video_description)
         # TikTok's ellipsis is at the end of the last line; the centre can be a hashtag.
-        left, top, right, bottom = bounds(caption)
+        left, top, right, bottom = required_bounds(caption)
         try:
             self.caption_reference = observation
             self.phone.tap(
@@ -541,7 +502,7 @@ class TikTok(PlatformBrowser):
             raise PlatformError(
                 f"Could not expand TikTok caption ({type(error).__name__})."
             ) from error
-        after = self._current(observation, expanded=True)
+        after = self.observed_view(observation)
         if after.caption == view.caption:
             self.caption_open = False
             self.caption_reference = None
@@ -550,8 +511,8 @@ class TikTok(PlatformBrowser):
         self.caption_open = True
 
     def inspect(self, observation):
-        self._close_caption()
-        view = self._current(observation, expanded=True)
+        self.close_caption()
+        view = self.observed_view(observation)
         if view.media_type != "photo" or view.slide_index is None:
             raise PlatformError("Cannot verify a TikTok photo slide counter.")
         if view.slide_index >= view.slide_count:
@@ -573,20 +534,21 @@ class TikTok(PlatformBrowser):
             region = (left, top, right, bottom)
         self.phone.gesture("horizontal", "left", region).require()
         self.sleep(0.5)
-        after = self._current(observation, expanded=True)
+        after = self.observed_view(observation)
         if (
             after.slide_count != view.slide_count
             or after.slide_index != view.slide_index + 1
         ):
             raise PlatformError("TikTok did not advance exactly one photo slide.")
 
-    resolve_copied_link = staticmethod(short_links.resolve_copied_link)
+    def resolve_copied_link(self, value):
+        return short_links.resolve_copied_link(value)
 
-    def _share_buttons(self, view, observation):
+    def reveal_share_buttons(self, view, observation):
         _, engagement, *_ = catalogs()
         return nodes(view.root, engagement.share_button, view.crop)
 
-    def _close_caption(self):
+    def close_caption(self):
         if self.caption_open:
             _, _, media, *_ = catalogs()
             try:
@@ -608,7 +570,7 @@ class TikTok(PlatformBrowser):
 
     def advance(self):
         try:
-            self._close_caption()
+            self.close_caption()
             self.photo_position = None
             root = self.snapshot()
             _, _, media, *_ = catalogs()
@@ -646,13 +608,13 @@ class TikTok(PlatformBrowser):
             if action == "like"
             else engagement.favorite_button
         )
-        view = self._current(observation, expanded=True)
+        view = self.observed_view(observation)
         button = self._one(view.root, selectors)
         if engaged(button, action):
             return
         self.tap(button)
         for _ in range(3):
-            current = self._current(observation, expanded=True)
+            current = self.observed_view(observation)
             if engaged(self._one(current.root, selectors), action):
                 return
             self.sleep(0.4)
@@ -700,7 +662,7 @@ class TikTok(PlatformBrowser):
                     self.phone.command("back").require()
                     self.sleep(0.5)
                     try:
-                        self._current(observation, expanded=True)
+                        self.observed_view(observation)
                         break
                     except PlatformError:
                         if attempt == 2:
@@ -708,7 +670,7 @@ class TikTok(PlatformBrowser):
 
     def _not_interested(self, observation):
         _, engagement, _, share, _ = catalogs()
-        view = self._current(observation, expanded=True)
+        view = self.observed_view(observation)
         self.tap(self._one(view.root, engagement.share_button))
         sheet_open = True
         try:
@@ -718,7 +680,7 @@ class TikTok(PlatformBrowser):
             if not choices:
                 self.phone.command("back").require()
                 self.sleep(0.4)
-                view = self._current(observation, expanded=True)
+                view = self.observed_view(observation)
                 left, top, right, bottom = view.crop
                 self.phone.tap(
                     (
@@ -768,7 +730,7 @@ class TikTok(PlatformBrowser):
             self._current(observation)
             if action in ("skip", "watch"):
                 return ActionResult()
-            self._close_caption()
+            self.close_caption()
             if action in ("like", "save"):
                 self._toggle(action, observation)
             elif action in ("follow", "unfollow"):

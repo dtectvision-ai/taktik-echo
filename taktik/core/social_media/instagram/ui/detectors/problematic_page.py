@@ -11,7 +11,11 @@ from taktik.core.shared.diagnostics.ui_dump_files import dump_ui_hierarchy, capt
 from taktik.core.shared.diagnostics import run_halt
 from taktik.core.shared.device.app_inspection import foreground_activity
 from taktik.core.shared.device.facade import as_device_facade
-from taktik.core.shared.device.permissions import pause_to_read_prompt, prompt_question
+from taktik.core.shared.device.permissions import (
+    close_play_update_prompt,
+    pause_to_read_prompt,
+    prompt_question,
+)
 from taktik.core.shared.device.snapshot import SnapshotUnavailable
 from taktik.core.shared.ui.selectors.system.permission_prompt import PERMISSION_PROMPT_SELECTORS
 from taktik.core.social_media.instagram.ui.selectors import POPUP_SELECTORS, PROBLEMATIC_PAGE_SELECTORS
@@ -413,6 +417,7 @@ class ProblematicPageDetector:
             'terminate_button': self._close_via_terminate,
             'ok_button': self._close_via_ok,
             'answer_permission_prompt': self._close_via_permission_answer,
+            'close_play_update': lambda: close_play_update_prompt(self.device, wait_s=0.0),
             'ad_consent_flow': self._close_via_ad_consent,
         }
 

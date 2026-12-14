@@ -7,13 +7,14 @@ import pytest
 from loguru import logger
 from lxml import etree
 from unit.paths import CORE
-from unit.shared.phone_interaction.focused_activity import FOCUS_QUERY, focused_dump
+from unit.shared.phone_interaction.focused_activity import focused_dump
 from unit.social_media.instagram.home_feed_capture import (
     HOME_FEED_WINDOW,
     home_feed_xml,
 )
 
 from taktik.core.compat.selectors import platforms
+from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
 from taktik.core.shared.device.manager import DeviceManager
 from taktik.core.shared.input import taktik_keyboard as keyboard
 from taktik.core.shared.input.taktik_keyboard import (
@@ -121,7 +122,7 @@ class Device:
 
     def _shell(self, args, **kwargs):
         answer = ""
-        if args == FOCUS_QUERY:
+        if args == WINDOW_DISPLAYS_COMMAND:
             answer = focused_dump(self.foreground())
         elif args[:3] == ["settings", "get", "secure"]:
             answer = self.ime
@@ -168,7 +169,7 @@ class Device:
         return [
             " ".join(call.args[0][:2])
             for call in self.shell.call_args_list
-            if call.args[0] != FOCUS_QUERY
+            if call.args[0] != WINDOW_DISPLAYS_COMMAND
         ]
 
 

@@ -1,17 +1,17 @@
 """The `dumpsys window displays` answer a fake phone gives for the app in front.
 
-`Phone.read("app")` names the app that owns display 0's focused activity, so a fake phone answers
-`FOCUS_QUERY` with `focused_dump(package)`. A fake that answered nothing would only test the
-`app_current` fallback, a path production takes only when Android names no focused activity.
+`Phone.foreground_app()` names the app that owns display 0's focused activity, so a fake phone
+answers `WINDOW_DISPLAYS_COMMAND` with `focused_dump(package)`. A fake that answered nothing
+would only test the `app_current` fallback, a path production takes only when Android names
+no focused activity.
 """
 
 from types import SimpleNamespace
 
 import pytest
+from unit.shared.device.window_displays import DISPLAY_0, HEADER
 
-FOCUS_QUERY = ["dumpsys", "window", "displays"]
-HEADER = "WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"
-DISPLAY_0 = "  Display: mDisplayId=0 (organized)\n"
+from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
 
 
 def focused_dump(package, activity=".MainActivity"):
@@ -28,7 +28,7 @@ class FocusedShell:
     """A fake phone's shell that runs only the focus query, focused on `foreground()`."""
 
     def shell(self, args, **kwargs):
-        if args != FOCUS_QUERY:
+        if args != WINDOW_DISPLAYS_COMMAND:
             # TaktikDevice turns any Exception from the device into the InteractionError
             # many tests expect, so only a BaseException like pytest's failure stays loud.
             pytest.fail(f"Unexpected Android command: {args}")

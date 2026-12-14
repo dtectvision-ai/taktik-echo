@@ -66,7 +66,7 @@ def analyze_current_screen(device) -> int:
 def detect_problematic_pages(device) -> int:
     """Detect and handle problematic pages for the foreground app."""
     try:
-        package = current_app(device).get("package", "")
+        package = current_app(device).package
         send_log("info", f"Current app: {package}")
     except Exception as exc:  # noqa: BLE001
         send_log("warning", f"Could not detect current app: {exc}")

@@ -2,7 +2,12 @@
 
 import re
 
-from taktik.core.shared.ui.geometry import bounds, screen_length, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    required_bounds,
+    screen_length,
+    text_of,
+)
 
 from .lengths import rect_size
 from .models import NavigationModule, Span
@@ -24,7 +29,7 @@ def named(row, label, class_name):
 
 def evidence(nodes, viewport, overlays):
     return tuple(
-        Span(text_of(node), bounds(node), visible(node, viewport, overlays))
+        Span(text_of(node), required_bounds(node), visible(node, viewport, overlays))
         for node in nodes
     )
 
@@ -80,8 +85,8 @@ def body_feedback(row, viewport, overlays):
             )
         ):
             return ()
-    title_rect, close_rect = bounds(title), bounds(close)
-    left, right = map(bounds, actions)
+    title_rect, close_rect = required_bounds(title), required_bounds(close)
+    left, right = map(required_bounds, actions)
     if (
         title_rect[2] > close_rect[0]
         or not close_rect[1] <= title_rect[1] < title_rect[3] <= close_rect[3]
@@ -107,7 +112,7 @@ def post_body(row, viewport, overlays):
     if len(media) != 1 or len(shares) != 1:
         return None
     surface = media[0]
-    if bounds(shares[0])[1] < bounds(surface)[3]:
+    if required_bounds(shares[0])[1] < required_bounds(surface)[3]:
         return None
     caption_gap = screen_length(rect_size(viewport), CAPTION_MEDIA_GAP)
     captions = [
@@ -118,7 +123,7 @@ def post_body(row, viewport, overlays):
         and node.get("text") == node.get("content-desc")
         and text_of(node)
         and native(node)
-        and 0 <= bounds(surface)[1] - bounds(node)[3] <= caption_gap
+        and 0 <= required_bounds(surface)[1] - required_bounds(node)[3] <= caption_gap
         and not any(text_of(child) == text_of(node) for child in node.iterdescendants())
         and not any(
             parent.get("class") == "android.widget.Button"
@@ -128,15 +133,15 @@ def post_body(row, viewport, overlays):
     if len(captions) != 1:
         return None
     caption = captions[0]
-    if bounds(caption)[3] != bounds(surface)[1]:
+    if required_bounds(caption)[3] != required_bounds(surface)[1]:
         translations = named(row, "See translation", "android.widget.Button")
         if (
             text_of(surface) != "Reel"
             or len(translations) != 1
-            or not bounds(caption)[3]
-            <= bounds(translations[0])[1]
-            < bounds(translations[0])[3]
-            <= bounds(surface)[1]
+            or not required_bounds(caption)[3]
+            <= required_bounds(translations[0])[1]
+            < required_bounds(translations[0])[3]
+            <= required_bounds(surface)[1]
         ):
             return None
     owners = [
@@ -173,7 +178,7 @@ def plus_title_present(node, viewport, overlays):
         return True
     if not uncovered_part(node, viewport, overlays):
         return False
-    left, top, right, bottom = bounds(node)
+    left, top, right, bottom = required_bounds(node)
     # Partial native identification supplies navigation context, not readable text.
     return (
         viewport[0] <= left < right <= viewport[2]
@@ -195,11 +200,11 @@ def recommendation(row, viewport, overlays):
     option, hide = options[0], hides[0]
     if (
         option.get("clickable") != "true"
-        or bounds(option)[2] > bounds(hide)[0]
-        or not bounds(option)[1]
-        <= bounds(hide)[1]
-        < bounds(hide)[3]
-        <= bounds(option)[3]
+        or required_bounds(option)[2] > required_bounds(hide)[0]
+        or not required_bounds(option)[1]
+        <= required_bounds(hide)[1]
+        < required_bounds(hide)[3]
+        <= required_bounds(option)[3]
     ):
         return None
     promotion = verified_badge_promotion(row, option, hide, viewport, overlays)
@@ -210,11 +215,11 @@ def recommendation(row, viewport, overlays):
         title = titles[0]
         if (
             visible(title, viewport, overlays)
-            and bounds(title)[2] <= bounds(option)[0]
-            and bounds(option)[1]
-            <= bounds(title)[1]
-            < bounds(title)[3]
-            <= bounds(option)[3]
+            and required_bounds(title)[2] <= required_bounds(option)[0]
+            and required_bounds(option)[1]
+            <= required_bounds(title)[1]
+            < required_bounds(title)[3]
+            <= required_bounds(option)[3]
         ):
             return NavigationModule(
                 ("meta_ai_header", text_of(title)),
@@ -235,8 +240,8 @@ def recommendation(row, viewport, overlays):
     title_gap = screen_length(rect_size(viewport), PLUS_TITLE_GAP)
     if (
         reel.get("clickable") != "true"
-        or bounds(reel)[1] < bounds(option)[3]
-        or not 0 <= bounds(title)[1] - bounds(reel)[3] <= title_gap
+        or required_bounds(reel)[1] < required_bounds(option)[3]
+        or not 0 <= required_bounds(title)[1] - required_bounds(reel)[3] <= title_gap
     ):
         return None
     return NavigationModule(
@@ -297,12 +302,12 @@ def verified_badge_promotion(row, option, hide, viewport, overlays):
         or offer.get("clickable") != "true"
         or not native(offer)
         or not text_of(offer).startswith("Try for ")
-        or not bounds(header)[3]
-        <= bounds(title)[1]
-        < bounds(title)[3]
-        <= bounds(description)[1]
-        < bounds(description)[3]
-        <= bounds(offer)[1]
+        or not required_bounds(header)[3]
+        <= required_bounds(title)[1]
+        < required_bounds(title)[3]
+        <= required_bounds(description)[1]
+        < required_bounds(description)[3]
+        <= required_bounds(offer)[1]
     ):
         return None
     return NavigationModule(

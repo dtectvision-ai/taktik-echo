@@ -65,7 +65,7 @@ class ScenePhone:
         return self.scenes[0][0]
 
     def app_current(self):
-        return {"package": PKG}
+        return {"package": PKG, "activity": ".MainActivity"}
 
     def window_size(self):
         return 1080, PIXEL_6A_HEIGHT

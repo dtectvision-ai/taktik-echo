@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
+
 HEADER = "WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"
 DISPLAY_0 = "  Display: mDisplayId=0 (organized)\n"
 ANDROID_13 = (
@@ -83,7 +85,7 @@ class WindowDisplaysPhone:
         self.app_current_calls = 0
 
     def shell(self, args, timeout=60):
-        assert args == ["dumpsys", "window", "displays"]
+        assert args == WINDOW_DISPLAYS_COMMAND
         if self.dump is None:
             raise OSError("adb transport closed")
         return SimpleNamespace(output=self.dump, exit_code=self.exit_code)

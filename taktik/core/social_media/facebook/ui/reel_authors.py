@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from taktik.core.shared.ui.geometry import bounds, text_of
+from taktik.core.shared.ui.geometry import required_bounds, text_of
 
 from .constants import PACKAGE
 from .nodes import exposed
@@ -43,7 +43,7 @@ def _profile_owner(node, name):
     ]
     if len(avatars) != 1 or not _native_button(avatars[0]):
         return False
-    profile, avatar = bounds(node), bounds(avatars[0])
+    profile, avatar = required_bounds(node), required_bounds(avatars[0])
     return profile[0] >= avatar[2] and max(profile[1], avatar[1]) < min(
         profile[3], avatar[3]
     )

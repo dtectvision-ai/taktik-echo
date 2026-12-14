@@ -2,7 +2,12 @@
 
 import re
 
-from taktik.core.shared.ui.geometry import bounds, intersection, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    required_bounds,
+    text_of,
+)
 
 from .captions import (
     inline_collapse_target,
@@ -123,10 +128,10 @@ def clipped_interest_prompt(scope, title_rect, close_rect, action_slots):
     if (
         scroller is None
         or scroller.get("class") != "androidx.recyclerview.widget.RecyclerView"
-        or bounds(scope)[3] != bounds(scroller)[3]
+        or required_bounds(scope)[3] != required_bounds(scroller)[3]
     ):
         return False
-    bottom = bounds(scroller)[3]
+    bottom = required_bounds(scroller)[3]
     if not action_slots:
         return title_rect[3] == close_rect[3] == bottom
     for slot in action_slots:
@@ -139,7 +144,7 @@ def clipped_interest_prompt(scope, title_rect, close_rect, action_slots):
             for node in (slot, slot[0])
         ):
             return False
-    left, right = map(bounds, action_slots)
+    left, right = map(required_bounds, action_slots)
     return (
         left[1] >= max(title_rect[3], close_rect[3])
         and left[1::2] == right[1::2]
@@ -190,8 +195,8 @@ def wrapped_interest_prompt(scope):
         for node in scope.iter("node")
     ):
         return False
-    title_rect = bounds(title)
-    close_rect = bounds(buttons[0])
+    title_rect = required_bounds(title)
+    close_rect = required_bounds(buttons[0])
     header_matches = (
         all(
             intersection(bounds(node), bounds(scope)) == bounds(node)
@@ -204,7 +209,7 @@ def wrapped_interest_prompt(scope):
         return False
     if len(buttons) == 1:
         return clipped_interest_prompt(scope, title_rect, close_rect, action_slots)
-    interested_rect, uninterested_rect = map(bounds, buttons[1:])
+    interested_rect, uninterested_rect = map(required_bounds, buttons[1:])
     return (
         interested_rect[1] >= max(title_rect[3], close_rect[3])
         and interested_rect[1::2] == uninterested_rect[1::2]
@@ -282,7 +287,9 @@ def feed_posts(window, viewport, overlays):
         detail_parts = [
             n
             for n in header
-            if not text_of(n) and bounds(n) and bounds(n)[1] > bounds(options)[3]
+            if not text_of(n)
+            and (part_rect := bounds(n))
+            and part_rect[1] > required_bounds(options)[3]
         ]
         if detail_parts:
             card = header
@@ -296,7 +303,7 @@ def feed_posts(window, viewport, overlays):
             and n.get("clickable") == "true"
         ]
         author = (
-            Control(match[1], bounds(names[0]))
+            Control(match[1], required_bounds(names[0]))
             if len(names) == 1 and visible(names[0], viewport, overlays)
             else None
         )
@@ -310,7 +317,7 @@ def feed_posts(window, viewport, overlays):
                 Post(
                     None,
                     None,
-                    bounds(card),
+                    required_bounds(card),
                     context={
                         "shared_post": None,
                         "shared_post_unavailable": str(error),
@@ -344,7 +351,9 @@ def feed_posts(window, viewport, overlays):
                     continue
                 label = text_of(node)
                 if photo_sphere(node):
-                    media.append(Media("image", bounds(node), description="360 photo"))
+                    media.append(
+                        Media("image", required_bounds(node), description="360 photo")
+                    )
                 if (
                     (
                         node.get("class") == "android.view.ViewGroup"
@@ -382,7 +391,7 @@ def feed_posts(window, viewport, overlays):
                     media.append(
                         Media(
                             "image",
-                            bounds(node),
+                            required_bounds(node),
                             description=label,
                             visible=uncovered_part(node, viewport, overlays),
                             index=int(member[1]) - 1,
@@ -390,7 +399,7 @@ def feed_posts(window, viewport, overlays):
                         )
                     )
                     if uncovered_part(node, viewport, overlays):
-                        media_anchors.append(Span(label, bounds(node), False))
+                        media_anchors.append(Span(label, required_bounds(node), False))
                 if (
                     label in {"Reel", "Play video", "Photo"}
                     and node.get("class")
@@ -405,12 +414,14 @@ def feed_posts(window, viewport, overlays):
                             else "video"
                             if label == "Play video"
                             else "image",
-                            bounds(node),
+                            required_bounds(node),
                             visible=uncovered_part(node, viewport, overlays),
                         )
                     )
                     if uncovered_part(node, viewport, overlays):
-                        media_anchors.append(Span(media[-1].kind, bounds(node), False))
+                        media_anchors.append(
+                            Span(media[-1].kind, required_bounds(node), False)
+                        )
                 if label.startswith("More options for "):
                     shared.append(label)
         members = [m for m in media if m.index is not None]
@@ -428,8 +439,8 @@ def feed_posts(window, viewport, overlays):
             n
             for n in body
             if visible(n, viewport, overlays)
-            and bounds(n)[1] > viewport[1]
-            and bounds(n)[3] < viewport[3]
+            and required_bounds(n)[1] > viewport[1]
+            and required_bounds(n)[3] < viewport[3]
         ]
         caption = "\n".join(text_of(n) for n in readable) if readable else None
         more = [c for c in targets if c.label in {"more", "See more"}]
@@ -449,21 +460,21 @@ def feed_posts(window, viewport, overlays):
             if "Shared with: " in text_of(n)
         ]
         header_evidence = tuple(
-            Span(text_of(n), bounds(n), visible(n, viewport, overlays))
+            Span(text_of(n), evidence_rect, visible(n, viewport, overlays))
             for n in header.iter("node")
             if ("Shared with: " in text_of(n) or text_of(n) == match[1])
-            and bounds(n)
+            and (evidence_rect := bounds(n))
             and exposed(n)
         )
         navigation_spans = (
             tuple(
-                Span(text_of(n), bounds(n), visible(n, viewport, overlays))
+                Span(text_of(n), required_bounds(n), visible(n, viewport, overlays))
                 for n in header.iter("node")
                 if ("Shared with: " in text_of(n) or text_of(n) == match[1])
                 and uncovered_part(n, viewport, overlays)
             )
             + tuple(
-                Span(text_of(n), bounds(n), visible(n, viewport, overlays))
+                Span(text_of(n), required_bounds(n), visible(n, viewport, overlays))
                 for n in body
                 if uncovered_part(n, viewport, overlays)
             )
@@ -473,10 +484,16 @@ def feed_posts(window, viewport, overlays):
             s.text for s in header_evidence if "Shared with: " in s.text
         )
         shared_identity = ()
+        shared_attribution = {}
         if embedded is not None:
             _, destination, metadata = attribution(header)
             shared_identity = (text_of(destination), *embedded.identity)
             metadata_key += (("shared", *shared_identity),)
+            shared_attribution = {
+                "destination_display_name": text_of(destination),
+                "destination_url": None,
+                "metadata": text_of(metadata),
+            }
         navigation_key = (
             match[1],
             metadata_key,
@@ -515,12 +532,7 @@ def feed_posts(window, viewport, overlays):
             else None,
             "reaction": reaction_state(targets),
         }
-        if embedded is not None:
-            context.update(
-                destination_display_name=text_of(destination),
-                destination_url=None,
-                metadata=text_of(metadata),
-            )
+        context.update(shared_attribution)
         observable = (
             author is not None
             and not shared
@@ -531,7 +543,7 @@ def feed_posts(window, viewport, overlays):
             Post(
                 match[1] if author else None,
                 caption,
-                bounds(card),
+                required_bounds(card),
                 author,
                 targets,
                 tuple(media),
@@ -590,9 +602,11 @@ def reel_posts(window, viewport, overlays):
         if not authors:
             pending = clipped_reel_author(card, targets, viewport, overlays)
             occluded = occluded_reel_author(card, viewport, overlays)
-        if len(authors) != 1 and pending is None and occluded is None:
+        if len(authors) > 1:
             continue
         author, creator = authors[0] if authors else (None, pending or occluded)
+        if creator is None:
+            continue
         media_visible = layout.media_visible
         description = layout.caption
         caption_targets = [
@@ -664,6 +678,7 @@ def search_reels(window, viewport, overlays):
             continue
         evidence = spans(node, viewport, overlays)
         pictures = [n for n in node.iter("node") if text_of(n) == "Video" and bounds(n)]
+        picture_rect = bounds(pictures[0]) if len(pictures) == 1 else None
         captions = [
             s
             for s in evidence
@@ -671,23 +686,22 @@ def search_reels(window, viewport, overlays):
             and s.text not in {match["author"], "Video", match["likes"]}
             and s.text.strip().removeprefix("Meta Verified account").strip()
             != match["age"]
-            and s.bounds[1]
-            >= (bounds(pictures[0])[3] if len(pictures) == 1 else viewport[3])
+            and s.bounds[1] >= (picture_rect[3] if picture_rect else viewport[3])
         ]
-        if len(pictures) != 1 or len(captions) != 1:
+        if picture_rect is None or len(captions) != 1:
             continue
         caption = captions[0]
-        target = Control("Open Reel", bounds(node))
+        target = Control("Open Reel", required_bounds(node))
         result.append(
             Post(
                 match["author"],
                 caption.text if caption.visible else None,
-                bounds(node),
+                required_bounds(node),
                 controls=(target,) if visible(node, viewport, overlays) else (),
                 media=(
                     Media(
                         "reel",
-                        bounds(pictures[0]),
+                        picture_rect,
                         visible=uncovered_part(pictures[0], viewport, overlays),
                     ),
                 ),
@@ -695,7 +709,7 @@ def search_reels(window, viewport, overlays):
                 caption_complete=False if "…" in caption.text else None,
                 observable=caption.visible and visible(pictures[0], viewport, overlays),
                 kind="reel_result",
-                scroll_surface=Control(text_of(node), bounds(node)),
+                scroll_surface=Control(text_of(node), required_bounds(node)),
                 context={"advertising": [], "reaction": None, "source": "search_reels"},
             )
         )

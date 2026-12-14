@@ -127,7 +127,7 @@ def test_app_launch_takes_the_serial_from_the_connected_device(no_sleep, adb_lis
 def test_app_launch_refuses_when_the_phone_is_unknown(no_sleep, adb_lists_another_phone_first):
     register_actions()
     bundle = ActionBundle()
-    bundle.device = types.SimpleNamespace(app_current=lambda: {"package": "x"})
+    bundle.device = types.SimpleNamespace(app_current=lambda: {"package": "x", "activity": ".MainActivity"})
 
     result = ACTION_REGISTRY["app.launch"](bundle, {})
 

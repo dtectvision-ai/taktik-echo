@@ -33,6 +33,13 @@ INSTAGRAM_PATH = (
     r"(?:/[A-Za-z0-9_.]+)?/(?P<kind>p|reel|reels|tv)/(?P<id>[A-Za-z0-9_-]+)/?"
 )
 TIKTOK_PATH = r"/@[A-Za-z0-9_.-]+/(?:video|photo)/(?P<id>\d+)/?"
+REDDIT_HOSTS = {"reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com"}
+REDDIT_COMMUNITY = r"/r/(?P<community>[A-Za-z0-9_]{2,21})"
+# A post's comments page, with or without the title slug Reddit appends; a comment's own link
+# carries one more segment and is refused.
+REDDIT_POST_PATH = REDDIT_COMMUNITY + r"/comments/(?P<id>[a-z0-9]{1,13})(?:/[^/]+)?/?"
+# A share link names its post only through a redirect, so it carries no native ID here.
+REDDIT_SHARE_PATH = REDDIT_COMMUNITY + r"/s/(?P<token>[A-Za-z0-9]{1,32})/?"
 LINK = r"https://[^\s<>\"']+"
 
 
@@ -164,9 +171,22 @@ def _facebook_url(parsed):
     return urlunsplit(("https", "www.facebook.com", path + ("/" if path.startswith("/share/") else ""), urlencode(query), "")), native_id
 
 
+def _reddit_url(parsed):
+    _require_public_https(parsed, REDDIT_HOSTS)
+    post = re.fullmatch(REDDIT_POST_PATH, parsed.path)
+    if post:
+        url = f"https://www.reddit.com/r/{post['community']}/comments/{post['id']}/"
+        return url, post["id"]
+    share = re.fullmatch(REDDIT_SHARE_PATH, parsed.path)
+    if share:
+        return f"https://www.reddit.com/r/{share['community']}/s/{share['token']}", None
+    raise ValueError("Expected a direct Reddit post URL or share link.")
+
+
 RULES = {
     "x": _x_url,
     "facebook": _facebook_url,
     "instagram": _instagram_url,
     "tiktok": _tiktok_url,
+    "reddit": _reddit_url,
 }

@@ -34,7 +34,10 @@ def refused(status):
 
 
 def test_the_clipboard_text_is_read_stripped():
-    assert clipboard(app_whose_clipboard_read(" https://example.com/p/1 \n")) == "https://example.com/p/1"
+    assert (
+        clipboard(app_whose_clipboard_read(" https://example.com/p/1 \n"))
+        == "https://example.com/p/1"
+    )
 
 
 def test_a_device_that_denies_the_clipboard_reads_as_empty():
@@ -83,7 +86,7 @@ class SharingApp:
         self.backs_left -= 1
         return SimpleNamespace(require=lambda: None)
 
-    def _current(self, observation, *, expanded):
+    def observed_view(self, observation):
         return None
 
 

@@ -15,7 +15,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from taktik.core.shared.phone_interaction import Phone, Status
+from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
 from taktik.core.shared.phone_interaction.pinned_build import PinnedBuildGuard
 
@@ -35,6 +35,21 @@ class PinnedApp:
     sources: tuple[str, ...]
 
 
+@dataclass
+class SessionOutcome:
+    """What a capture session hands back to its caller, also when it refused the build.
+
+    Both stay None when the session ended before it connected.
+    """
+
+    revision: str | None = None
+    cleanup: Result | None = None
+
+
+def cleanup_record(cleanup):
+    return {"status": str(cleanup.status), "detail": cleanup.detail}
+
+
 class Capture:
     def __init__(self, phone, output, app):
         self.phone = phone
@@ -52,8 +67,8 @@ class Capture:
             "cleanup": None,
             "source_sha256": source_hashes(app.sources + SHARED_SOURCES),
         }
-        self._read = phone.read
-        phone.read = self.read
+        self._read, self._foreground_app = phone.read, phone.foreground_app
+        phone.read, phone.foreground_app = self.read, self.foreground_app
 
     def read(self, what):
         value = self._read(what)
@@ -62,13 +77,19 @@ class Capture:
             name = f"read-{len(self.record['reads']):05}-{what}.xml"
             (self.output / name).write_text(value, encoding="utf-8")
             entry["file"] = name
-        elif what == "app":
-            entry["value"] = asdict(value)
         elif what == "size":
             entry["value"] = value
+        self._record_read(entry)
+        return value
+
+    def foreground_app(self):
+        value = self._foreground_app()
+        self._record_read({"kind": "app", "value": asdict(value)})
+        return value
+
+    def _record_read(self, entry):
         self.record["reads"].append(entry)
         self.save()
-        return value
 
     def save(self):
         (self.output / "result.json").write_text(
@@ -99,7 +120,7 @@ class Capture:
             }
         )
         self.save()
-        return xml
+        return stem
 
 
 def source_hashes(sources):
@@ -124,8 +145,10 @@ def capture_session(
     seconds,
     cancelled=lambda: False,
     connect=Phone.connect,
+    outcome=None,
 ):
     """Keep locks until checked cleanup, including on cancellation and refusal."""
+    outcome = SessionOutcome() if outcome is None else outcome
     if not math.isfinite(seconds) or seconds <= 0 or not account_locks:
         raise ValueError(
             "A capture requires a deadline and existing account coordination."
@@ -142,6 +165,7 @@ def capture_session(
         failure = None
         try:
             capture = Capture(phone, output, app)
+            outcome.revision = capture.record["revision"]
             phone.configure(
                 deadline=time.monotonic() + seconds,
                 cancelled=cancelled,
@@ -156,11 +180,9 @@ def capture_session(
             raise
         finally:
             cleanup = phone.close()
+            outcome.cleanup = cleanup
             if capture:
-                capture.record["cleanup"] = {
-                    "status": str(cleanup.status),
-                    "detail": cleanup.detail,
-                }
+                capture.record["cleanup"] = cleanup_record(cleanup)
                 capture.save()
             if cleanup.status != Status.SUCCESS:
                 if failure is None:

@@ -58,7 +58,7 @@ class _Phone:
         return self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
 
     def app_current(self):
-        return {"package": "com.instagram.android"}
+        return {"package": "com.instagram.android", "activity": ".MainActivity"}
 
     def click(self, x, y):
         self.taps.append((x, y))
