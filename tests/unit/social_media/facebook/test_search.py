@@ -97,6 +97,59 @@ def test_search_unicode_replacement_category_and_multiple_observations(search):
     assert replay.restored
 
 
+def redisplay_results_query(replay, monkeypatch, displayed):
+    original = replay.dump_hierarchy
+
+    def hierarchy():
+        value = original()
+        if replay.screen not in {"search-all", "search-reels"}:
+            return value
+        root = etree.fromstring(value.encode())
+        root.xpath('.//*[@class="android.widget.EditText"]')[0].set(
+            "text", displayed(replay.query)
+        )
+        return etree.tostring(root, encoding="unicode")
+
+    monkeypatch.setattr(replay, "dump_hierarchy", hierarchy)
+
+
+@pytest.mark.parametrize("displayed", [str.lower, str.upper])
+def test_search_accepts_results_that_redisplay_the_query_in_another_case(
+    search, monkeypatch, displayed
+):
+    replay, browser = search
+    redisplay_results_query(replay, monkeypatch, displayed)
+    query = "Singapore Étoiles"
+    browser.start(ACCOUNT, "search", query, search_tab="reels")
+    source = browser.observe()
+    for _ in range(3):
+        browser.advance()
+    successor = browser.observe()
+    assert successor.identity != source.identity
+    assert source.post_context["search_query"] == query
+    assert successor.post_context["search_query"] == query
+    assert replay.submissions == [query]
+    replay.phone.close().require()
+    assert replay.restored
+
+
+@pytest.mark.parametrize(
+    "displayed",
+    [lambda q: q.lower()[:-1], lambda q: q + "s", lambda q: q.replace(" ", "  ")],
+    ids=["missing-character", "extra-character", "extra-space"],
+)
+def test_search_refuses_results_whose_query_differs_beyond_case(
+    search, monkeypatch, displayed
+):
+    replay, browser = search
+    redisplay_results_query(replay, monkeypatch, displayed)
+    with pytest.raises(InteractionError, match="submitted search query"):
+        browser.start(ACCOUNT, "search", "Singapore Étoiles", search_tab="reels")
+    assert not browser.browsing_valid
+    replay.phone.close().require()
+    assert replay.restored
+
+
 def test_unavailable_posts_category_is_not_substituted_with_all(search):
     replay, browser = search
     with pytest.raises(InteractionError, match="Posts"):
