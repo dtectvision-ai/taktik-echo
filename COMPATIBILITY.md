@@ -1,9 +1,11 @@
 # App compatibility
 
-<!-- GENERATED - do not edit. Sources: taktik/core/compat/data/app_builds.json and
-     taktik/core/compat/data/overrides/<app>.yaml. Regenerate: python scripts/audits/audit_compatibility_file.py --write -->
+<!-- GENERATED - do not edit. Sources: taktik/core/compat/data/app_builds.json,
+     taktik/core/compat/data/overrides/<app>.yaml and taktik/core/compat/data/pinned_apps.json.
+     Regenerate: python scripts/audits/audit_compatibility_file.py --write -->
 
-The Instagram and TikTok versions TAKTIK supports. Install the **original, unmodified** APK
+The Instagram and TikTok versions TAKTIK supports, then the apps it browses on one pinned build
+and the phones their reading is tested on. Install the **original, unmodified** APK
 of a listed version; the download column opens a search for that exact version on
 [APKMirror](https://www.apkmirror.com), a public mirror of the original packages.
 
@@ -64,3 +66,15 @@ Validated builds, with the runs that prove them and their known limits (notes):
 
 - `47.0.3`, validated on 2026-09-30: 1 Lab run on Pixel 6a (arm64-v8a, versionCode 2024700030, fr). Notes: One Lab run of 2026-09-29 on the Pixel 6a, TikTok in French. Except the new followers: the Activity page of 47.0.3 opens but is not recognised (one failure, six tests blocked), to be taken up after 1.9.9. No run is green in the strict sense of lab:exit (made on the validated commit): the maintainer's decision validates, with this evidence and these limits. versionCode and ABI: those of the APK pulled from this phone on 2026-09-26; the report did not record them yet.
 - `43.1.4`, validated on 2026-09-30: 2 Lab runs on Pixel 3a (arm64-v8a, versionCode 2024301040, fr). Notes: Selector reference. Two Lab runs of 2026-09-30 on the Pixel 3a, TikTok in French: the first without a failure, the second with four failures, three due to the content served (a LIVE without a share button, a video without comments, a suggestion expected under a fixed name) and one to the sound harvest. In both, the sound harvest followed an account by mistake (a tap on the avatar landing on Follow), fixed since in the core. No run is green in the strict sense of lab:exit (made on the validated commit): the maintainer's decision validates, with this evidence and these limits. versionCode and ABI: those of the APK pulled from this phone on 2026-09-26; the report did not record them yet.
+
+## Facebook (`com.facebook.katana`)
+
+Pinned build: `587.0.0.39.55` (versionCode `707414324`), in English.
+The bot refuses any other build of this app; it never installs, updates or downgrades it.
+
+Phones the screen reading is tested on:
+
+| Phone | Android | Screen | Navigation | Evidence |
+|---|---|---|---|---|
+| Pixel 4a | 13 | 1080 × 2340 | gesture | Live runs on the phone and 443 screen fixtures. |
+| Galaxy A06 | 16 (One UI) | 720 × 1600 | three-button | 53 captured screens read offline in tests; no live run yet. |

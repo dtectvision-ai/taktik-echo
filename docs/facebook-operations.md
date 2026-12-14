@@ -20,9 +20,10 @@ It reads current-user installation and both version fields through the existing 
 A refused build invalidates the browser for the rest of that Phone session.
 Other platforms do not acquire a new version guard.
 
-Initial native evidence comes from English Facebook on a Pixel 4a, Android 13, at 1080 × 2340.
+Native evidence comes from English Facebook on a Pixel 4a, Android 13, at 1080 × 2340 with gesture navigation.
+A Galaxy A06 on Android 16 (One UI), at 720 × 1600 with three-button navigation, is read offline from 53 captured screens; it has no live run yet.
 Unicode content and display names are preserved.
-Other devices, interface languages, and builds have no support claim.
+Other devices, interface languages, and builds have no support claim; [COMPATIBILITY.md](../COMPATIBILITY.md) lists the pinned build and both phones.
 The build pin does not disable updates, install an APK, or downgrade the app.
 
 An unavailable detail caption invalidates browsing and receives no reading or source-return credit.
@@ -313,14 +314,43 @@ Unknown target geometry or an insufficient free touch area makes expansion unava
 Successful expansion still requires the same source and native expansion evidence; accessibility text alone does not establish visible completeness.
 
 Home return and startup tolerate a temporarily absent Facebook window only through bounded read-only readiness checks.
-The reader excludes a native status-bar background from the app content viewport only when its direct-window ancestry, standard Android ID, leaf View class, noninteractive state, and top-edge geometry match the captured layout.
-Other overlays and malformed status-bar variants remain unsupported; recognizing the background supplies no loaded-post or account evidence.
+The reader excludes the system bars from the app content viewport; [Reading across phones](#reading-across-phones) says how it finds them.
+A status-bar background inside Facebook's window counts only when its direct-window ancestry, standard Android ID, leaf View class, noninteractive state, and top-edge geometry match the captured layout.
+Other overlays and malformed status-bar variants remain unsupported; recognizing a bar supplies no loaded-post or account evidence.
 Every check verifies foreground, and navigation still requires settled Home and canonical account evidence.
 Ambiguous windows and absent windows during ordinary source observation remain refusals.
 When an external overlay makes one otherwise matching stationary post unobservable, observation performs at most eight read-only checks for clearance.
 It requires unchanged source identity, bounds, and browsing context on every check and a fresh observable match before returning.
 Persistent obstruction, ambiguity, source loss, foreground loss, and obscuring clipboard receipts remain refusals.
 Clipboard receipts are excluded from this waiting path so Copy link cannot hide changed receipt evidence.
+
+## Reading across phones
+
+The reader takes its layout from signals that hold on both tested phones and on both account layouts they show, never from a per-device table.
+Heights are measured as shares of the screen width, so density and screen size need no adjustment.
+
+The status and navigation bars are System UI windows that are full width, anchored to the top or bottom edge, and shorter than a quarter of the width.
+On Android 16 Facebook draws edge to edge, so those windows are the only evidence of the bars; on the Pixel an in-window bar background can also say where the status bar ends.
+The window viewport is inset by both bars, scroll regions lose the parts the bars cover, and bar windows are never overlays.
+Any other window over the viewport, such as a keyboard or a heads-up notification, is still an overlay.
+The notification shade is the one full-display System UI window holding a full-display notification panel, whichever bars stay drawn beside it.
+The blank startup shell needs a status bar from either source, and its only other windows may be bars.
+
+Facebook's top bar is the full-width strip, shorter than a quarter of the width, that holds a control, lies outside the page's lists, and starts at the top of its page or of the viewport.
+Home and Reels read their content between its bottom and the top of the tab row.
+Its wrapper class and its buttons differ between accounts: one has Menu and "Search Facebook", another no Menu and "Search".
+Search starts from the top-bar control, above the content viewport, labelled "Search" or starting with "Search ".
+The account menu is the header drawer on one account and the page under a selected Menu tab on another.
+Any other clickable layer, or a second page beside the top bar, is refused.
+
+The engagement bar is a Comment button, labelled "Comment" or "Comment, …", beside the Share button.
+Comments open through the comment count: inside the Comment button on one layout, in a counts row above a plain "Comment" button on another.
+A plain "Comment" button opens the composer with the keyboard and is never the comments entry.
+A comment is the clickable author button named like its avatar and the one passive text button, anywhere in the avatar's row, side by side or nested in a bubble.
+A profile's name lies above its action row, the first top cell whose controls are all profile actions, with or without a biography between.
+
+A Facebook window whose content extends past the window's own bounds is still sliding and reads as `window_moving`; Home return waits for it, and Profile Settings must read the same twice before its first scroll.
+A window made only of text-handle views belongs to the focused field: the reader and the text-field resolver ignore it, and taps on the field avoid it.
 
 ## Captures and validation
 

@@ -420,3 +420,27 @@ def test_the_registry_is_written_as_the_promotion_writes_it():
     only the lines of the build it promotes."""
     text = supported_versions.BUILDS_PATH.read_text(encoding="utf-8")
     assert text == supported_versions.render_builds_json(json.loads(text))
+
+
+def test_facebook_lists_the_build_its_guard_accepts_and_both_tested_phones():
+    from taktik.core.social_media.facebook.ui import constants
+
+    (facebook,) = supported_versions.load_pinned_apps()
+    assert (facebook["package"], facebook["version_name"], facebook["version_code"]) == (
+        constants.PACKAGE,
+        constants.VERSION_NAME,
+        constants.VERSION_CODE,
+    )
+    text = render_compatibility_markdown(load_supported_versions())
+    section = text[text.index("## Facebook"):]
+    assert f"`{constants.VERSION_NAME}`" in section
+    assert "| Pixel 4a | 13 | 1080 × 2340 |" in section
+    assert "| Galaxy A06 | 16 (One UI) | 720 × 1600 |" in section
+
+
+def test_a_pinned_app_without_phones_is_refused(tmp_path):
+    path = tmp_path / "pinned_apps.json"
+    (facebook,) = supported_versions.load_pinned_apps()
+    path.write_text(json.dumps({"apps": [{**facebook, "phones": []}]}), encoding="utf-8")
+    with pytest.raises(CompatibilitySourceError):
+        supported_versions.load_pinned_apps(path)
