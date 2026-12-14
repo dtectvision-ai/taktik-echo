@@ -32,6 +32,18 @@ def known(kind):
     return table
 
 
+def per_tree(node, build):
+    """`build(root)` for the tree holding `node`, built once per reading; None outside a reading,
+    where building it for one question would cost more than asking the tree."""
+    if _READING.get() is None:
+        return None
+    table = known(build)
+    root = node.getroottree().getroot()
+    if root not in table:
+        table[root] = build(root)
+    return table[root]
+
+
 def fold_down(node, step, top):
     """`step(parent_value, element)` folded from the root down to `node`, `top` standing for the
     root's missing parent. Every value on the way is kept under `step`, so a chain is walked once

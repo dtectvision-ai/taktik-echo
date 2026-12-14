@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING
 from lxml import etree
 
 from taktik.core.shared.phone_interaction import TextField
-from taktik.core.shared.ui.geometry import bounds, screen_length
+from taktik.core.shared.ui.geometry import UNBOUNDED, bounds, screen_length
+from taktik.core.shared.ui.tree_facts import fold_down, per_tree, remembered
 
 if TYPE_CHECKING:
     from .engagement import PostOptions, RemovalNotice
@@ -313,7 +314,29 @@ def _one(items, description):
 
 
 def _desc(root, label):
-    return root.xpath(".//*[@content-desc=$label]", label=label)
+    """The elements under `root` described as `label`, in document order."""
+    index = per_tree(root, _description_index) if isinstance(label, str) else None
+    if index is None:
+        return root.xpath(".//*[@content-desc=$label]", label=label)
+    position, last, described = index
+    low, high = position[root], last[root]
+    return [node for node in described.get(label, ()) if low < position[node] <= high]
+
+
+def _description_index(root):
+    """Each node's document position, the position of its last descendant, and the elements of
+    each content description in document order: what `_desc` asks, answered for the whole tree."""
+    order = list(root.iter())
+    position = {node: index for index, node in enumerate(order)}
+    last = {}
+    for node in reversed(order):
+        last[node] = last[node[-1]] if len(node) else position[node]
+    described = {}
+    for node in order:
+        label = node.get("content-desc") if isinstance(node.tag, str) else None
+        if label is not None:
+            described.setdefault(label, []).append(node)
+    return position, last, described
 
 
 def _action_icons(root, label):
@@ -339,17 +362,36 @@ def _intersect(a, b):
     return result if result[0] < result[2] and result[1] < result[3] else None
 
 
+def _chain_step(state, element):
+    """Whether `element` and its ancestors are all enabled and shown, the box shared by those of
+    them with bounds, and whether one of those bounds is invalid."""
+    accessible, clip, invalid = state
+    accessible = (
+        accessible
+        and element.get("enabled") != "false"
+        and element.get("visible-to-user") != "false"
+    )
+    if element.get("bounds"):
+        rect = bounds(element)
+        if rect is None or rect[0] >= rect[2] or rect[1] >= rect[3]:
+            invalid = True
+        else:
+            clip = (
+                max(clip[0], rect[0]),
+                max(clip[1], rect[1]),
+                min(clip[2], rect[2]),
+                min(clip[3], rect[3]),
+            )
+    return accessible, clip, invalid
+
+
 def _visibility(node, viewport, overlaps=()):
     rect = _rect(node)
-    visible = _intersect(rect, viewport)
-    accessible = True
-    for ancestor in (node, *node.iterancestors()):
-        accessible &= (
-            ancestor.get("enabled") != "false"
-            and ancestor.get("visible-to-user") != "false"
-        )
-        if ancestor.get("bounds"):
-            visible = _intersect(visible, _rect(ancestor))
+    accessible, clip, invalid = fold_down(node, _chain_step, (True, UNBOUNDED, False))
+    if invalid:
+        raise _Unsupported("Missing or invalid node bounds.")
+    # Clipping by each ancestor in turn is clipping by the box they share.
+    visible = _intersect(_intersect(rect, viewport), clip)
     return Visibility(
         rect,
         visible if accessible else None,
@@ -4152,7 +4194,8 @@ def read_screen(xml, size):
         root = etree.fromstring(xml.encode() if isinstance(xml, str) else xml, parser)
         if root.tag != "hierarchy" or root.getroottree().docinfo.doctype:
             raise _Unsupported("Expected a hierarchy without a document type.")
-        return _sized(_read(root, (0, 0, width, height)), size)
+        with remembered():
+            return _sized(_read(root, (0, 0, width, height)), size)
     except _SearchResultsLoading as exc:
         return Screen(
             "unsupported",

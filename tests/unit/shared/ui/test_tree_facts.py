@@ -2,7 +2,7 @@
 
 from lxml import etree
 
-from taktik.core.shared.ui.tree_facts import fold_down, remembered
+from taktik.core.shared.ui.tree_facts import fold_down, per_tree, remembered
 
 
 def _tree():
@@ -67,3 +67,18 @@ def test_a_reading_forgets_its_facts_when_it_ends():
 
     with remembered():
         assert fold_down(c, _path, "") == "/hierarchy/a/renamed/c"
+
+
+def test_a_tree_index_is_built_once_per_reading_and_never_outside_one():
+    root, c, d = _tree()
+    built = []
+
+    def index(tree_root):
+        built.append(tree_root)
+        return len(list(tree_root.iter()))
+
+    assert per_tree(root, index) is None
+    with remembered():
+        assert per_tree(c, index) == 5
+        assert per_tree(d, index) == 5
+    assert built == [root]
