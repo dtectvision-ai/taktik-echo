@@ -413,3 +413,26 @@ def test_bubble_comments_read_author_and_body(name, first):
 def test_a_bubble_without_a_text_body_is_not_a_comment():
     names = [c.author_display_name for c in screen("reel-comments").posts]
     assert "Claire Bigelow" not in names
+
+
+def test_short_profile_header_names_its_owner_despite_a_post_by_them_below():
+    profile = screen("author-profile-page")
+    assert profile.kind == "profile"
+    assert profile.display_name == "Context Corner"
+    assert [c.label for c in profile.profile_actions] == ["Add friend", "Message"]
+
+
+def test_profile_with_a_biography_keeps_its_actions():
+    profile = screen("reel-author-profile")
+    assert profile.display_name == "Parker Lane"
+    assert [c.label for c in profile.profile_actions] == ["Follow", "Message"]
+
+
+def test_without_a_known_action_row_a_post_by_the_owner_keeps_the_name_ambiguous():
+    root = etree.fromstring(xml("galaxy-a06/author-profile-page").encode())
+    for node in root.xpath('.//*[@content-desc="Add friend" or @text="Add friend"]'):
+        node.set("content-desc", "Unknown")
+        node.set("text", "Unknown")
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert read.kind == "profile"
+    assert read.display_name is None and read.profile_actions == ()
