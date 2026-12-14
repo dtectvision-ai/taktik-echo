@@ -248,10 +248,9 @@ class _VirtualClock:
     """Waits of the main thread that pass at once: `time.sleep` moves the clock forward instead of
     blocking, and `time.time`, `time.monotonic` and `time.perf_counter` read the real clock plus
     every wait skipped so far. A loop that sleeps until a deadline ends after the same number of
-    tries as on a phone, without the wall-clock time; a test against a fake screen waited out every
-    settle delay and every timeout of a miss. While a thread the test started is alive, the main
-    thread sleeps for real too: it is waiting for that thread, whose work takes real time. Another
-    thread always sleeps for real and reads the same clock. Code that bound the functions at import
+    tries as on a phone, without the wall-clock time. While a thread the test started is alive, the
+    main thread sleeps for real too: it is waiting for that thread, whose work takes real time.
+    Another thread always sleeps for real and reads the same clock. Code that bound the functions at import
     (pytest, logging, threading) keeps the real ones."""
 
     def __init__(self):
@@ -405,7 +404,7 @@ def _no_operator_settings_file(monkeypatch, _settings_files_of_this_run):
     there would turn every "no key" test green or red depending on the machine), and no key typed
     in one test serves the next. Each test gets a path of its own in one folder of the run, which
     the writer creates: a numbered folder per test (`tmp_path_factory.mktemp`) lists every earlier
-    one first, and made setup grow with the square of the test count."""
+    one first, so setup would grow with the square of the test count."""
     from taktik.cli.hosts import ai_key
     from taktik.core.shared.config import user_config
 
@@ -448,14 +447,16 @@ _AI_HOOKED_ATTRIBUTES = (
 
 @pytest.fixture(autouse=True)
 def _telemetry_sink_never_outlives_its_test():
-    """The step telemetry has one sink per process (`telemetry.configure_telemetry_sink`): the Lab
-    session left its own, which prints, and the Instagram DM snapshots of a later test of the same
-    process printed its selector misses. The sink is put back after each test."""
-    from taktik.core.shared.telemetry import sink
+    """The step telemetry has one sink per process (`telemetry.configure_telemetry_sink`): a sink
+    a test configures would serve every later test of the process. It is put back after each test."""
+    from taktik.core.shared import telemetry
 
-    before = sink._sink
+    before = telemetry.current_telemetry_sink()
     yield
-    sink._sink = before
+    if before is None:
+        telemetry.clear_telemetry_sink()
+    else:
+        telemetry.configure_telemetry_sink(before)
 
 
 @pytest.fixture(autouse=True)

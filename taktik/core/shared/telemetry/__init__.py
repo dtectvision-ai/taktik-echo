@@ -15,6 +15,7 @@ from taktik.core.shared.telemetry.sink import (
     StepMetric,
     emit_step,
     configure_telemetry_sink,
+    current_telemetry_sink,
     clear_telemetry_sink,
     is_telemetry_active,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "StepMetric",
     "emit_step",
     "configure_telemetry_sink",
+    "current_telemetry_sink",
     "clear_telemetry_sink",
     "is_telemetry_active",
 ]

@@ -48,6 +48,11 @@ def clear_telemetry_sink() -> None:
     _sink = None
 
 
+def current_telemetry_sink() -> Optional[Callable[[StepMetric], None]]:
+    """The sink wired now, or None: what a caller that swaps it puts back."""
+    return _sink
+
+
 def is_telemetry_active() -> bool:
     """Whether a sink is currently wired (lets hot paths skip building payloads)."""
     return _sink is not None
