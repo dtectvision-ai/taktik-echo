@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from lxml import etree
 
 from taktik.core.shared.phone_interaction import TextField
-from taktik.core.shared.ui.geometry import UNBOUNDED, bounds, screen_length
+from taktik.core.shared.ui.geometry import bounds, screen_length
 from taktik.core.shared.ui.tree_facts import fold_down, once_per_dump, per_tree, remembered
 
 if TYPE_CHECKING:
@@ -377,20 +377,26 @@ def _chain_step(state, element):
             invalid = True
         else:
             clip = (
-                max(clip[0], rect[0]),
-                max(clip[1], rect[1]),
-                min(clip[2], rect[2]),
-                min(clip[3], rect[3]),
+                rect
+                if clip is None
+                else (
+                    max(clip[0], rect[0]),
+                    max(clip[1], rect[1]),
+                    min(clip[2], rect[2]),
+                    min(clip[3], rect[3]),
+                )
             )
     return accessible, clip, invalid
 
 
 def _visibility(node, viewport, overlaps=()):
     rect = _rect(node)
-    accessible, clip, invalid = fold_down(node, _chain_step, (True, UNBOUNDED, False))
+    accessible, clip, invalid = fold_down(node, _chain_step, (True, None, False))
     if invalid:
         raise _Unsupported("Missing or invalid node bounds.")
-    visible = _intersect(_intersect(rect, viewport), clip)
+    visible = _intersect(rect, viewport)
+    if clip is not None:
+        visible = _intersect(visible, clip)
     return Visibility(
         rect,
         visible if accessible else None,

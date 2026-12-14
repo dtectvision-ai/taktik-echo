@@ -375,7 +375,7 @@ def read_tree() -> tuple[dict[str, str], dict[str, bytes]]:
 LISTS = (("HAND_WRITTEN", HAND_WRITTEN), ("MINIMAL_TREES", MINIMAL_TREES), ("DUMP_EXCERPTS", DUMP_EXCERPTS))
 
 
-def fixture_problems(fixtures: dict[str, bytes]) -> dict[str, str]:
+def fixture_problems(fixtures: Mapping[str, bytes]) -> dict[str, str]:
     """Each .xml that is not a real dump, with why."""
     problems = {}
     for path, content in fixtures.items():
@@ -486,7 +486,7 @@ def inventory() -> int:
     return 0
 
 
-def first_real_dump(fixtures: dict[str, bytes]) -> bytes:
+def first_real_dump(fixtures: Mapping[str, bytes]) -> bytes:
     problems = fixture_problems(fixtures)
     return next(content for path, content in sorted(fixtures.items()) if path not in problems)
 

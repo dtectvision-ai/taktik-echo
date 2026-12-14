@@ -13,7 +13,7 @@ from copy import copy, deepcopy
 from dataclasses import fields, is_dataclass
 from functools import lru_cache, wraps
 
-_READING = ContextVar("tree_facts", default=None)
+_READING: ContextVar[dict | None] = ContextVar("tree_facts", default=None)
 
 #: Dumps whose readings are kept: a wait polls one screen a few times, and a flow returns to the
 #: screens it just left.
@@ -55,7 +55,7 @@ def once_per_dump(read):
 
 
 def _frozen_dataclass(kind):
-    return is_dataclass(kind) and kind.__dataclass_params__.frozen
+    return is_dataclass(kind) and getattr(kind, "__dataclass_params__").frozen
 
 
 def _immutable_parts(value, found):
