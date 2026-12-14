@@ -3053,6 +3053,62 @@
       "synthetic_variant": false,
       "anonymized": true,
       "evidence": "Persona Home advance through a shared post whose outer card top stays clipped at the feed's top edge while its author reaches that edge; frame 0 shows the selected post and frames 1 to 5 follow each recorded gesture, the last one the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-0.xml": {
+      "sha256": "4e71b4e7fdf1afa57e51f70a9b6afd69b932a2b5ca9903f586e4afa674b7105c",
+      "source_sha256": "acf6b77206da4535c04c2c5f42fdd3a6d02524ee4da0ddd5173389b76516cecf",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-1.xml": {
+      "sha256": "00c0f5f4548013651d03b7fdb4e64f098ff83a5c6f0b2d548ecd392d3082f953",
+      "source_sha256": "96a3dff19b68a05553a2ee8059312181b1b959d40b02db4357cbec8a1de3486b",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-2.xml": {
+      "sha256": "82e848d8954a472fe7c16761fb97ff6bd47ecc335a82095fb99c108c98a3ee6c",
+      "source_sha256": "6211f3e55035e50483daf25fb9138441e1d8d70257c42f442c0010cb22f86e3c",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-3.xml": {
+      "sha256": "5620641a57ee378330c708a7a2a7f7b552b256a7c4df853bfd6e29817f6746a1",
+      "source_sha256": "a256f613abc289d5a2a22edb8a53fbdf1e2bfec0f4ef9db640eb1f6b4324d058",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-4.xml": {
+      "sha256": "039216ca172e053ddcea744ea8c161bac877b2857c15c0e559de97d6fb0af9f1",
+      "source_sha256": "921fb75001630ccb133e4636d75ca8d09410ac9a1501b0c5c2fbf30e240df22a",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-tall-5.xml": {
+      "sha256": "1dbf724575f668a3481f44d623dc1b52064b96da3e43441d22b2c8bf22f6742f",
+      "source_sha256": "08ea599e43a6e381e1a5016f2c691f1bbdbfbf9943de37627e0366b602bcca05",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home advance through a tall shared post with a full-width embedded preview; frame 0 shows the selected post with its outer author still unclipped and frames 1 to 5 follow each gesture while the card top stays at the feed's top edge, the outer name row is clipped and then recycled out of the hierarchy, leaving the profile picture, metadata and post menu; the last frame is the move the browser refused. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-headless-0.xml": {
+      "sha256": "b04cdb67b5071f03f25f2eee9ae9216bbf4e7ef029b2bf375e9e5de8ede4c4ba",
+      "source_sha256": "7abea1aedefcb34ba4c7be9da43ed4af7e0adb2fdbc26e891848faf665cef5f4",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home start that landed on a tall shared post whose outer header sits under the Home toolbar; frame 0 is the start screen and frame 1 follows the first framing gesture, after which the outer header and commentary have left the hierarchy and only the embedded post, preview, Buy bar and action bar remain above the next post; the browser refused that move. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "home-shared-headless-1.xml": {
+      "sha256": "d9d7b00f2b045969471d6a9120d3f17978cc5cd71ea1fe7563d0c866ccc1cf8e",
+      "source_sha256": "5a630adcb8c9888271703c6056f5d1d58e1f9f6e85c93227e23357888023ea21",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Home start that landed on a tall shared post whose outer header sits under the Home toolbar; frame 0 is the start screen and frame 1 follows the first framing gesture, after which the outer header and commentary have left the hierarchy and only the embedded post, preview, Buy bar and action bar remain above the next post; the browser refused that move. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
     }
   }
 }
