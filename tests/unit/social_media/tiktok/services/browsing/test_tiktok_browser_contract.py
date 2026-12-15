@@ -12,7 +12,7 @@ from unit.paths import CORE
 from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
-from taktik.core.shared.browsing import ActionResult, PlatformError
+from taktik.core.shared.browsing import ActionResult, FeedEmpty, PlatformError
 from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.tiktok.services.browsing.browser import TikTok
@@ -155,3 +155,18 @@ def test_evidence_capture_finds_the_observed_posts_one_share_control(browser):
     observation = browser.observe(0, 1.0)
     view = browser.observed_view(observation)
     assert len(browser.reveal_share_buttons(view, observation)) == 1
+
+
+def test_a_search_tiktok_answers_with_no_results_reads_as_an_empty_feed():
+    """TikTok shows no results for a phrase it associates with its guidelines."""
+    screen = CapturedScreenPhone(
+        {"empty": capture("tt4703_en_search_no_results")},
+        "empty",
+        size=(1080, 2340),
+        package="com.zhiliaoapp.musically",
+        selector_platforms=("tiktok",),
+    )
+    browser = TikTok(screen.phone, {"search"})
+    browser.workflow = "search"
+    with pytest.raises(FeedEmpty):
+        browser.observe(0, 1.0)
