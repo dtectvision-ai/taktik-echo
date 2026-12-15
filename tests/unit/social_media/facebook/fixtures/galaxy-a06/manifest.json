@@ -291,6 +291,12 @@
       "synthetic_variant": false,
       "anonymized": true
     },
+    "home-status-spacer.xml": {
+      "sha256": "f6ae9b7febdba61780e7347a784033a75350bbc9cf1ff7f402801411cee5a96c",
+      "source_sha256": "14b12b88ab731bb42253b634ace09aba5e7517ef0952a2b0d418d36a6e635a4f",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
     "account-verification-0.xml": {
       "sha256": "f7d5ab5d321ea0af4e5977d51bcaea470d11201be179c1959494c266e9ef3317",
       "source_sha256": "df452e15c100be760ba7d3c9c4f25cf542bc47d9690cfb136461de98ea6d7df6",

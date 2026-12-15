@@ -194,6 +194,22 @@ def test_a_second_unknown_page_beside_the_menu_page_is_refused():
     assert read.kind == "unsupported"
 
 
+def test_home_with_a_status_spacer_in_its_content_frame_reads_as_home():
+    home = screen("home-status-spacer")
+    assert home.kind == "home"
+    assert home.viewport == TOP_BAR_TO_TABS
+    assert not home.overlays
+
+
+def test_a_status_spacer_that_reaches_into_the_content_is_a_second_page():
+    root = etree.fromstring(xml("galaxy-a06/home-status-spacer").encode())
+    spacer = root.xpath('.//*[@resource-id="android:id/content"]')[0][0]
+    assert spacer.get("bounds") == "[0,0][720,43]"
+    spacer.set("bounds", "[0,0][720,300]")
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert read.kind == "unsupported"
+
+
 def test_a_clickable_layer_below_the_top_bar_is_still_refused():
     root = etree.fromstring(xml("galaxy-a06/home-top").encode())
     bar = root.xpath('.//*[@class="android.widget.FrameLayout" and @clickable="true"]')[

@@ -203,6 +203,18 @@ def _is_nested_layer(node, viewport, size, top_bar):
     )
 
 
+def _pages(content, viewport, top_bar):
+    """The content frame's pages: a view under a system bar, such as an edge-to-edge app's status
+    spacer, is chrome and not a page."""
+    return [
+        page
+        for page in content
+        if bounds(page) != top_bar
+        and (rect := bounds(page))
+        and intersection(rect, viewport)
+    ]
+
+
 def _require_single_native_layer(window, viewport, size, follow_sheet, top_bar):
     content = [n for n in window if bounds(n) and intersection(bounds(n), viewport)]
     if len(content) != 1 or (
@@ -221,7 +233,7 @@ def _require_single_native_layer(window, viewport, size, follow_sheet, top_bar):
             raise _Refusal("unrecognized nested layer")
         if (
             node.get("resource-id") == "android:id/content"
-            and sum(bounds(page) != top_bar for page in node) != 1
+            and len(_pages(node, viewport, top_bar)) != 1
         ):
             raise _Refusal("unrecognized native content layers")
 
