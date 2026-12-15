@@ -4,6 +4,7 @@ from taktik.core.compat.selectors.platforms import register_platform
 from taktik.core.shared.browsing import (
     PLATFORM_WORKFLOWS,
     ActionResult,
+    FeedEmpty,
     PlatformError,
     PostObservation,
 )
@@ -228,7 +229,9 @@ class TikTok(NativeAppBrowser):
                     SEARCH_SELECTORS.video_result_cell
                     + SEARCH_SELECTORS.video_result_container
                 )
-                self._open_result(selectors)
+                if not self._open_result(selectors, empty=SEARCH_SELECTORS.no_results):
+                    self.workflow = workflow
+                    return
                 for _ in range(6):
                     root = self.snapshot()
                     if not nodes(root, selectors):
@@ -299,13 +302,17 @@ class TikTok(NativeAppBrowser):
             ),
         ).require()
 
-    def _open_result(self, selectors):
+    def _open_result(self, selectors, empty=()):
+        """Open the first result, or answer False when the empty selectors match."""
         for _ in range(8):
-            results = nodes(self.snapshot(), selectors, (0, 0, self.width, self.height))
+            root = self.snapshot()
+            results = nodes(root, selectors, (0, 0, self.width, self.height))
             if results:
                 self.tap(results[0])
                 self._prime_photo()
-                return
+                return True
+            if empty and nodes(root, empty):
+                return False
             self.sleep(0.5)
         raise PlatformError("No TikTok search result could be opened.")
 
@@ -416,6 +423,8 @@ class TikTok(NativeAppBrowser):
     def observe(self, frame_count=1, interval=1.0, previous=None):
         try:
             root = self._answer_survey(self.snapshot())
+            if self.workflow == "search" and self._search_is_empty(root):
+                raise FeedEmpty("TikTok found no results for this search.")
             if excluded_content(root, self.width, self.height):
                 if previous:
                     raise PlatformError("The TikTok post changed during inspection.")
@@ -469,12 +478,20 @@ class TikTok(NativeAppBrowser):
                 if previous and caption == previous.caption and caption != view.caption
                 else view.caption_type,
             )
-        except PlatformError:
+        except (PlatformError, FeedEmpty):
             raise
         except Exception as error:
             raise PlatformError(
                 f"TikTok capture failed ({type(error).__name__})."
             ) from error
+
+    @staticmethod
+    def _search_is_empty(root):
+        from taktik.core.social_media.tiktok.ui.selectors.surfaces.search import (
+            SEARCH_SELECTORS,
+        )
+
+        return bool(nodes(root, SEARCH_SELECTORS.no_results))
 
     def read_more(self, observation):
         view = self._current(observation)
