@@ -426,7 +426,9 @@ def test_page_unfollow_uses_explicit_native_action_and_profile_return(running):
         "read_error",
     ],
 )
-def test_unfollow_reconciles_rejected_back_only_with_restored_profile(running, outcome):
+def test_unfollow_reconciles_rejected_back_only_with_a_verified_relationship(
+    running, outcome
+):
     from lxml import etree
 
     replay, browser, source = running
@@ -474,7 +476,9 @@ def test_unfollow_reconciles_rejected_back_only_with_restored_profile(running, o
     replay.transitions["follow-settings", "Unfollow"] = unfollow
     replay.returns["creator-profile"] = "reels"
     replay.press = press
-    if outcome == "restored":
+    # uiautomator's False to Back is a delivered key, so a return to the source
+    # post takes the verified path back through the author's profile.
+    if outcome in ("restored", "source_changed"):
         browser.unfollow(source)
         assert browser.following_state(browser.observe()) is False
         assert browser.observe().identity == source.identity

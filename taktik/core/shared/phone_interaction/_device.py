@@ -37,6 +37,10 @@ def _uncertain(name, error):
     )
 
 
+class Rejected(RuntimeError):
+    """uiautomator answered False: the operation caused no window update."""
+
+
 class TaktikDevice(ReadsByKind):
     def __init__(self, device, serial, selector_platforms=()):
         self._raw, self.serial = device, serial
@@ -81,7 +85,7 @@ class TaktikDevice(ReadsByKind):
         try:
             value = function(*args, **kwargs)
             if value is False:
-                raise RuntimeError("Device rejected the operation.")
+                raise Rejected("Device rejected the operation.")
             return value
         except Exception as error:
             raise _uncertain(method, error) from error
@@ -127,7 +131,7 @@ class TaktikDevice(ReadsByKind):
         if name == "home":
             return self._press_home()
         if name == "back":
-            return self._facade().press_back()
+            return self._press_back()
         if name == "enter":
             return self._call("press", name)
         if name == "launch":
@@ -149,6 +153,16 @@ class TaktikDevice(ReadsByKind):
                 ]
             )
         raise NotImplementedError(f"Unknown Android command: {name}")
+
+    def _press_back(self):
+        try:
+            self._facade().press_back()
+        except ExecutionAborted as aborted:
+            # uiautomator answers False when Back changes no window content within a
+            # second, as when it only hides the keyboard over a search page. The key
+            # still went in, and every caller reads the screen to see where it led.
+            if not isinstance(aborted.error.__cause__, Rejected):
+                raise
 
     def _press_home(self):
         """Leave the launcher in front: press Home until consecutive reads keep finding it there.
