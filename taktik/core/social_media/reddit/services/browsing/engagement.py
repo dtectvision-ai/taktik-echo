@@ -92,9 +92,10 @@ def selected(app):
     return screen, item
 
 
-def on_screen(app, key):
+def on_screen(app, key, *, screen=None):
     """The screen and the post of `key` while the feed shows it, else None."""
-    screen = app._snapshot()
+    if screen is None:
+        screen = app._snapshot()
     if not app.feed.shows(screen):
         return None
     item = next((i for i in screen.posts_within() if i.key == key), None)
@@ -153,9 +154,13 @@ def steady_vote(app, screen, item):
 
 
 def voted(app, key, wanted):
-    """The vote verified once the feed shows the post again with `wanted`. A rating toast Reddit
-    shows right after a vote covers the feed for a few seconds, so rereads wait it out."""
-    found = on_screen(app, key)
+    """Close only the share suggestion. A rating prompt must clear before we can verify the
+    vote on the same post. If it persists, leave the vote uncertain for recovery."""
+    screen = app._snapshot()
+    if screen.kind == "share_nudge":
+        app._back()
+        screen = app._left(screen)
+    found = on_screen(app, key, screen=screen)
     if found is None or not vote_shown(*found):
         return False
     return steady_vote(app, *found) == wanted
