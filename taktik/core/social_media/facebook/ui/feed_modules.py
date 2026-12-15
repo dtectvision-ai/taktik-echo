@@ -226,6 +226,13 @@ def recommendation(row, viewport, overlays):
                 ("meta_ai_header", text_of(title)),
                 evidence((title, option, hide), viewport, overlays),
             )
+    threads = threads_promotion(row, option, viewport, overlays)
+    if threads is not None:
+        return NavigationModule(
+            ("threads_promotion", text_of(threads)),
+            evidence((threads, option, hide), viewport, overlays),
+            text_anchors=(text_of(threads),),
+        )
     reels = named(row, "Reel", "android.widget.Button")
     titles = [
         node
@@ -250,6 +257,31 @@ def recommendation(row, viewport, overlays):
         evidence((title, option, hide), viewport, overlays),
         text_anchors=(text_of(title),),
     )
+
+
+def threads_promotion(row, option, viewport, overlays):
+    """The title of Facebook's Threads promotion, addressed to the account by its first name and
+    on the header line left of the post options."""
+    titles = [
+        node
+        for node in row.iter("node")
+        if node.get("class") == "android.view.ViewGroup"
+        and re.fullmatch(r".+, discover new threads", text_of(node))
+        and native(node)
+        and plus_title_present(node, viewport, overlays)
+    ]
+    if len(titles) != 1:
+        return None
+    title = titles[0]
+    if not (
+        required_bounds(title)[2] <= required_bounds(option)[0]
+        and required_bounds(option)[1]
+        <= required_bounds(title)[1]
+        < required_bounds(title)[3]
+        <= required_bounds(option)[3]
+    ):
+        return None
+    return title
 
 
 def verified_badge_promotion(row, option, hide, viewport, overlays):

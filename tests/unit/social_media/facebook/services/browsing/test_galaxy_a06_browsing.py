@@ -16,6 +16,7 @@ from unit.social_media.facebook.ui.test_galaxy_a06_screens import (
 from taktik.core.shared.input import taktik_keyboard as keyboard
 from taktik.core.social_media.facebook.services.browsing import FacebookBrowser
 from taktik.core.social_media.facebook.services.browsing.engagement import settled_menu
+from taktik.core.social_media.facebook.services.browsing.navigation import motion
 from taktik.core.social_media.facebook.ui.screen import read_screen
 
 
@@ -274,3 +275,25 @@ def test_startup_launches_a_fresh_facebook_so_home_opens_at_its_head(a06):
         ("start", "com.facebook.katana"),
     ]
     assert a06.taps[0] == "Profile, tab 4 of 6"
+
+
+THREADS = [f"feed-threads-promotion-{i}" for i in range(3)]
+
+
+def test_threads_promotion_is_a_known_module_that_proves_movement():
+    reads = [screen(name) for name in THREADS]
+    for read in reads:
+        assert [m.key for m in read.navigation_modules] == [
+            ("threads_promotion", "Fixture, discover new threads")
+        ]
+    # The last read has no post with an author: only the promotion shows the feed moved.
+    assert not any(p.author_display_name for p in reads[2].posts)
+    assert [motion(a, b) for a, b in pairwise(reads)] == [-23.0, -25.0]
+
+
+def test_a_discover_threads_title_off_the_options_line_is_no_module():
+    root = etree.fromstring(xml("galaxy-a06/" + THREADS[0]).encode())
+    title = root.xpath('.//*[@content-desc="Fixture, discover new threads"]')[0]
+    title.set("bounds", "[66,1400][396,1436]")
+    read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
+    assert not read.navigation_modules

@@ -297,6 +297,24 @@
       "synthetic_variant": false,
       "anonymized": true
     },
+    "feed-threads-promotion-0.xml": {
+      "sha256": "735eb2130fc0163c907c5abbbd8865869802dabc6c620b9469df240fea935b78",
+      "source_sha256": "8cb11251d64b7a4a69ad3955e2fece9e12771a53b84c29ac1829204427219acf",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-threads-promotion-1.xml": {
+      "sha256": "b4f5f4ad4a928653288083ec529a8d2780078603db23c24d3207da9141260e1f",
+      "source_sha256": "3e440afa5de6fdf6d0974dde123ba0a290b53128d186bcf815ac29f1a6927a8e",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-threads-promotion-2.xml": {
+      "sha256": "90bb765d55c4e2d9c5de657f74191ae682ffc677deb9ab3dfad5839d83018928",
+      "source_sha256": "aaf0fb50fb6d519a15b744f05ad8aece46a15a37a88150ee84c9a4eaca8ae643",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
     "home-reopened-midfeed.xml": {
       "sha256": "cd2ce200aadb040accbb02feaafe88048de3a978af1cbaec797b9fa7c1a84e69",
       "source_sha256": "658c898cb69f95a74b183efa9d602c8a5f6ae5bd5d9f34401b633d0bec405b55",
