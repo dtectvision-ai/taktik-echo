@@ -107,6 +107,11 @@ class SearchSelectors:
         '//*[contains(@resource-id, ":id/zpl")]',
     ])
 
+    # TikTok's empty results, also shown for a phrase it associates with its guidelines.
+    no_results: List[str] = field(default_factory=lambda: [
+        '//*[@text="No results found"]',
+    ])
+
     # === Filtres de recherche (tabs on results page) ===
     top_tab: List[str] = field(default_factory=lambda: [
         '//android.widget.TextView[@text="Top"]',
