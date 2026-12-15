@@ -21,7 +21,7 @@ A refused build invalidates the browser for the rest of that Phone session.
 Other platforms do not acquire a new version guard.
 
 Native evidence comes from English Facebook on a Pixel 4a, Android 13, at 1080 × 2340 with gesture navigation.
-A Galaxy A06 on Android 16 (One UI), at 720 × 1600 with three-button navigation, is read offline from 53 captured screens; it has no live run yet.
+A Galaxy A06 on Android 16 (One UI), at 720 × 1600 with three-button navigation, is read offline from 78 captured screens; it has no live run yet.
 Unicode content and display names are preserved.
 Other devices, interface languages, and builds have no support claim; [COMPATIBILITY.md](../COMPATIBILITY.md) lists the pinned build and both phones.
 The build pin does not disable updates, install an APK, or downgrade the app.
@@ -159,6 +159,7 @@ The no-progress limit is eight attempts and the total advance limit is 32 gestur
 Home drags retain source-header evidence above the native scroll-container boundary and external top overlays until later content can supply movement anchors.
 The boundary accounts for collapsible Home chrome, and requested travel respects Phone's shared minimum controlled-drag distance.
 Normal feed scrolling derives its minimum clear region height from that shared travel minimum and the requested travel ratio.
+Once a controlled drag can no longer keep the header of a photo post too tall for the screen, the drag keeps the counts and actions closing its card instead (see Reading across phones).
 Short corridors retain all control, panorama, overlay, viewport, and width exclusions; a prepared path still requires independent native movement and successor evidence.
 When a photo or inline Reel post's header leaves the screen, its uniquely identified visible caption and native media geometry can retain navigation evidence.
 Short nonempty captions remain eligible in that native body structure, but movement still requires two independently moving physical anchors unless the existing long-caption exception applies.
@@ -348,6 +349,13 @@ Comments open through the comment count: inside the Comment button on one layout
 A plain "Comment" button opens the composer with the keyboard and is never the comments entry.
 A comment is the clickable author button named like its avatar and the one passive text button, anywhere in the avatar's row, side by side or nested in a bubble.
 A profile's name lies above its action row, the first top cell whose controls are all profile actions, with or without a biography between.
+
+A photo post can be too tall for the screen to show its header beside a successor, as most photo posts are on the Galaxy A06.
+Its card closes with a counts row, one labelled row or one labelled button per count, directly above the action row with the Share button.
+That tail is keyed by the counts' text and owned by the post read from the same card while its header is there; once the header has gone it carries the post's identity, so its rows moving together prove the feed moved.
+Home drags keep the source's header and body while a controlled drag can keep them, and then keep the tail instead, so a tall post is passed at the normal step.
+A different author, audience, timestamp or caption read over the same tail refuses continuation, and changed counts prove nothing.
+Cards with a Reel or video are left out: playing media can change height and carry the rows below it without a scroll.
 
 A Facebook window whose content extends past the window's own bounds is still sliding and reads as `window_moving`; Home return waits for it, and Profile Settings must read the same twice before its first scroll.
 A window made only of text-handle views belongs to the focused field: the reader and the text-field resolver ignore it, and taps on the field avoid it.

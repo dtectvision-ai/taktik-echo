@@ -25,6 +25,7 @@ from .chrome.engagement_bar import has_engagement_bar
 from .chrome.system_bars import system_bars
 from .clipboard import receipt
 from .detail_header import detail_header
+from .feed_modules import card_owners
 from .inspection import comments, comments_close_present, profile_actions, profile_name
 from .media import photo_sphere, photo_sphere_heading
 from .menus.labels import menu_labels
@@ -522,7 +523,7 @@ def _between_chrome(facts):
 def _feed_reading(facts, kind, viewport):
     window, overlays = facts.window, facts.overlays
     posts = feed_posts(window, viewport, overlays)
-    modules = navigation_modules(window, viewport, overlays)
+    modules = card_owners(navigation_modules(window, viewport, overlays), posts)
     exclusions = card_exclusions(window, viewport, modules) + tuple(
         rect for post in posts for rect in post.embedded_exclusions
     )

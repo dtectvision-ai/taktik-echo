@@ -206,6 +206,7 @@ def landmark_motion(before, after):
                 modules[module.key] == 1
                 and len({owner[0] for owner in known}) <= 1
                 and len({owner[1] for owner in known if owner[1]}) <= 1
+                and len({owner[2] for owner in known if owner[2:] and owner[2]}) <= 1
             ):
                 result.extend(
                     (module.key, s, s.text in module.text_anchors)
@@ -441,6 +442,68 @@ def body_anchors(module, post):
     ):
         return [s for s in module.spans if s.visible]
     return []
+
+
+def header_margins(screen, source):
+    """Travel left before the source's header or body would pass the header floor."""
+    margins = []
+    retained = [
+        p
+        for p in screen.posts
+        if p.navigation_key and p.navigation_key == source.navigation_key
+    ]
+    if len(retained) == 1:
+        anchors = [s for s in retained[0].navigation_spans if s.visible]
+        if anchors:
+            margin = (
+                max(s.bounds[1] for s in anchors)
+                - screen.viewport[1]
+                - header_clearance(screen)
+            )
+            menus = [
+                c
+                for c in retained[0].controls
+                if c.label.startswith("More options for ")
+            ]
+            if len(menus) == 1:
+                margin = min(margin, menus[0].bounds[3] - header_floor(screen))
+            margins.append(margin)
+    if source.navigation_key:
+        for module in screen.navigation_modules:
+            anchors = body_anchors(module, source)
+            if anchors:
+                margins.append(min(s.bounds[1] for s in anchors) - header_floor(screen))
+    return margins
+
+
+def tail_margin(screen, source):
+    """Travel left before the counts and actions closing the source's card would pass the floor."""
+    tails = [
+        module
+        for module in screen.navigation_modules
+        if module.key[0] == "post_tail"
+        and source.navigation_key
+        and module.owner == source.navigation_key
+        and all(span.visible for span in module.spans)
+    ]
+    if len(tails) != 1:
+        return None
+    return min(span.bounds[1] for span in tails[0].spans) - header_floor(screen)
+
+
+def retained_margin(screen, source):
+    """How far a drag may go and still leave the source evidence that proves it moved.
+
+    The header and body are kept while a controlled drag can keep them. A post too tall to show
+    its header beside a successor then hands over to the counts and actions closing its card,
+    which carry its identity once the header has gone.
+    """
+    margins = header_margins(screen, source)
+    if not margins or min(margins) < _minimum_controlled_travel(screen.size[1]):
+        tail = tail_margin(screen, source)
+        if tail is not None:
+            return tail
+    return min(margins) if margins else None
 
 
 def text_geometry(spans):
@@ -1085,44 +1148,12 @@ class Facebook:
             ):
                 distance = min(distance, _minimum_controlled_travel(screen.size[1]))
             if direction == "up" and self._post is not None:
-                retained = [
-                    p
-                    for p in screen.posts
-                    if p.navigation_key
-                    and p.navigation_key == self._post.navigation_key
-                ]
-                if len(retained) == 1:
-                    anchors = [s for s in retained[0].navigation_spans if s.visible]
-                    if anchors:
-                        margin = (
-                            max(s.bounds[1] for s in anchors)
-                            - screen.viewport[1]
-                            - header_clearance(screen)
-                        )
-                        menus = [
-                            c
-                            for c in retained[0].controls
-                            if c.label.startswith("More options for ")
-                        ]
-                        if len(menus) == 1:
-                            margin = min(
-                                margin, menus[0].bounds[3] - header_floor(screen)
-                            )
-                        distance = min(
-                            distance,
-                            max(_minimum_controlled_travel(screen.size[1]), margin),
-                        )
-                if self._post.navigation_key:
-                    for module in screen.navigation_modules:
-                        anchors = body_anchors(module, self._post)
-                        if anchors:
-                            margin = min(s.bounds[1] for s in anchors) - header_floor(
-                                screen
-                            )
-                            distance = min(
-                                distance,
-                                max(_minimum_controlled_travel(screen.size[1]), margin),
-                            )
+                margin = retained_margin(screen, self._post)
+                if margin is not None:
+                    distance = min(
+                        distance,
+                        max(_minimum_controlled_travel(screen.size[1]), margin),
+                    )
         if distance_limit is not None:
             distance = min(distance, distance_limit)
         self.phone.gesture(

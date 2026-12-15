@@ -1,9 +1,11 @@
 """Native Home bodies and recommendation modules supply navigation, not attribution."""
 
 import re
+from dataclasses import replace
 
 from taktik.core.shared.ui.geometry import (
     bounds,
+    intersection,
     required_bounds,
     screen_length,
     text_of,
@@ -18,6 +20,9 @@ from .survey_tail import survey_tail
 
 CAPTION_MEDIA_GAP = 0.1185
 PLUS_TITLE_GAP = 0.0593
+PHOTO = re.compile(r"Photo|Photo \d+ of \d+, expand photo")
+# Playing media can change height and carry the rows below it with no scroll.
+RESIZING = {"Reel", "Play video"}
 
 
 def named(row, label, class_name):
@@ -349,6 +354,84 @@ def verified_badge_promotion(row, option, hide, viewport, overlays):
     )
 
 
+def photo_media(node):
+    labels = {text_of(n) for n in node.iter("node")}
+    return any(PHOTO.fullmatch(label) for label in labels) and not labels & RESIZING
+
+
+def post_tail(row, viewport, overlays):
+    """The counts and actions closing a photo post's card, still there after its header."""
+    shares = named(
+        row, "Share button. Double tap to share the post.", "android.widget.Button"
+    )
+    if len(shares) != 1:
+        return None
+    actions = shares[0].getparent()
+    wrapper = actions.getparent()
+    card = wrapper.getparent() if wrapper is not None else None
+    if card is None or len(wrapper) != 1 or bounds(wrapper) != bounds(actions):
+        return None
+    *above, last = card
+    if last is not wrapper:
+        return None
+    # The counts are one labelled row, or one labelled button per count.
+    start = len(above)
+    while start and above[start - 1].get("class") == "android.widget.Button":
+        start -= 1
+    if (
+        start == len(above)
+        and above
+        and above[-1].get("class") == "android.view.ViewGroup"
+    ):
+        start -= 1
+    counts = above[start:]
+    if (
+        not counts
+        or not start
+        or not photo_media(above[start - 1])
+        or not native(actions)
+        or not all(text_of(node) and native(node) for node in counts)
+    ):
+        return None
+    rows = [required_bounds(node) for node in counts]
+    if (
+        any(rect[1::2] != rows[0][1::2] for rect in rows)
+        or rows[0][3] != required_bounds(actions)[1]
+    ):
+        return None
+    return NavigationModule(
+        ("post_tail", tuple(text_of(node) for node in counts)),
+        (
+            *evidence(counts, viewport, overlays),
+            Span(
+                "Post actions",
+                required_bounds(actions),
+                visible(actions, viewport, overlays),
+            ),
+        ),
+    )
+
+
+def card_owners(modules, posts):
+    """A tail answers to the post read from the same card while that post's header is there."""
+    result = []
+    for module in modules:
+        if module.key[0] == "post_tail":
+            owners = [
+                post.navigation_key
+                for post in posts
+                if post.navigation_key
+                and all(
+                    intersection(span.bounds, post.bounds) == span.bounds
+                    for span in module.spans
+                )
+            ]
+            if len(owners) == 1:
+                module = replace(module, owner=owners[0])
+        result.append(module)
+    return tuple(result)
+
+
 def feed_modules(window, viewport, overlays):
     result = []
     for row in window.xpath(
@@ -359,6 +442,7 @@ def feed_modules(window, viewport, overlays):
         body = post_body(row, viewport, overlays)
         for module in (
             body,
+            post_tail(row, viewport, overlays),
             reel_tail(row, body, viewport, overlays),
             survey_tail(row, body, viewport, overlays),
             recommendation(row, viewport, overlays),

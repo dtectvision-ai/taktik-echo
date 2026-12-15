@@ -321,6 +321,102 @@
       "synthetic_variant": false,
       "anonymized": true
     },
+    "feed-tall-photo-0.xml": {
+      "sha256": "d64178cee1f071b1a855ac9381def7c5e3a0b13c82d6cfd96eaf3c2f57269115",
+      "source_sha256": "fff083ccb7f489ad7221dada6f6f4d0b00a72dacf4277c0210c3734c9e46a70a",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-1.xml": {
+      "sha256": "3224336a424b2dec6b5cc953c4f33b8a629a6e0f6610bfe61b951edb32b89c5a",
+      "source_sha256": "6ccb8348e497e6ea342e12ce3566ac2196dc4d883f4cbded0d04cd1fdad9656c",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-2.xml": {
+      "sha256": "a1011d1e394584004fa26ed480d2b2ff397108f3ac3d02b9fa8311660361dfb8",
+      "source_sha256": "efc56a9b6115258c58b5a7e98c43cd2a9c3e5269c0ed16780073c4bd09427f11",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-3.xml": {
+      "sha256": "034637328acd406ad1ac3b2624c3abcef05a2133e30bdcf4889c5f01432291ae",
+      "source_sha256": "10bb243f50bd1a207a7d45adfd1305bf47b082122ae7662c4ba44c76b9aed6f3",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-4.xml": {
+      "sha256": "93ce7ce380fc76d20b56724666b9a1c0046a602b0adcc8b61ea6a572819509d8",
+      "source_sha256": "ac729eabae83af40531e55c1775bfa402559ed4e2c90f8947302e27b3e244571",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-5.xml": {
+      "sha256": "fcc8dd25c7e20ea6f38dcaad57861964251eb14dc583f781c29694aad5432849",
+      "source_sha256": "4c6e833f7350e94f37aa00f828e7bac412f4799be0c57869e2aab9da4ee3a622",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-6.xml": {
+      "sha256": "34853382c57e7706be5ec5d9a480fc98f4652225fac6a7fd61aab17ea3e32729",
+      "source_sha256": "741ceaa81648ab12920027d6d62928579b69c9e99d717a5d665464c6791256ac",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-7.xml": {
+      "sha256": "0494cad94f2548a32b6dc6cbc05bb751fb947055e5d4d2b62fbba52ebd8edf4c",
+      "source_sha256": "474c9583337f71020c87aa0dbfe6908c883904e1d0ff347f3e0560c648ef7165",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-8.xml": {
+      "sha256": "e12363a36ac1b2f5db91253bd8c5dd038b194cda127cadac5753ff17f6493eed",
+      "source_sha256": "0a777c16237e11026bf32600d3f2ceeed261d51fec3d3e9f6cba08861d897787",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-0.xml": {
+      "sha256": "7ad72c95104435edb08123db80c7d9b74fbf93550aa3f66439b5d02572908f05",
+      "source_sha256": "01c2bc8fec933a291608766b6c460472538b298f66b9c7e218dec604292bdc5d",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-1.xml": {
+      "sha256": "e27cf26434c07fdb7c8354df2d7839474f24e21ca0ce661a59ad991f1d82d512",
+      "source_sha256": "96d74a8755e03c8158fd9b758fa748fb3b747340ca45dd625d51e48c51c31dd9",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-2.xml": {
+      "sha256": "fddde87540f20966d6d96a20f0dd3974708268d10595c5d687c9f5576468891f",
+      "source_sha256": "e906afb018d3457b709e2e0a7021341f04edc81a3dd038fb93b9e770ea32b3b3",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-3.xml": {
+      "sha256": "33e69fc1b29a28ffed4d42de357cc8d17615c48a3c36117a85e509c829f242af",
+      "source_sha256": "7b27d11aeaaf838927d3853d93b867b22f7cad0031150c24a78d53a7ab88912f",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-4.xml": {
+      "sha256": "28ea7b3960e00658ec55d822f5a242e9885e6fabe5f62761c9aa2296679514d0",
+      "source_sha256": "0c19afb1b6f9f2197eb459087990eba7c81bf4bead4b77aae73ddff7e3147086",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-5.xml": {
+      "sha256": "4f13742e2d53bab0d5395920f8e8943928682a9091af051e3e7c086362ddf383",
+      "source_sha256": "87af575377510be9ccc516ca80e4523f5d7b5e1438bdb9406c7f8b9a03fd1ebc",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
+    "feed-tall-photo-count-buttons-6.xml": {
+      "sha256": "95a785bd83d3fe143eca1518b59ebf83d431cd6a7c39e97a1e74e97c078c6fc8",
+      "source_sha256": "ee20915f40bdc6ea300509a5d739917dce6d509568ac91f383a6f01beff0bcb4",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
     "feed-swipe-0.xml": {
       "sha256": "d0cef9b1c7fc587d8c55541e4c2b01292bc205d59855d0c8dc1dd790dafadcc3",
       "source_sha256": "be02e6ede8be4d90c68ee5b58717363711a6f96cbf7de457cf09b6f5c10d21fb",

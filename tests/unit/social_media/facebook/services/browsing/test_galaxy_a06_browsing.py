@@ -1,5 +1,6 @@
 """Facebook browsed on a second phone: replays of Galaxy A06 captures (Android 16, edge to edge)."""
 
+from dataclasses import replace
 from itertools import pairwise
 from types import SimpleNamespace
 
@@ -13,7 +14,9 @@ from unit.social_media.facebook.ui.test_galaxy_a06_screens import (
     with_tabs,
 )
 
+from taktik.core.shared.behavior.gesture_primitives import _minimum_controlled_travel
 from taktik.core.shared.input import taktik_keyboard as keyboard
+from taktik.core.shared.phone_interaction import InteractionError
 from taktik.core.social_media.facebook.services.browsing import FacebookBrowser
 from taktik.core.social_media.facebook.services.browsing.engagement import settled_menu
 from taktik.core.social_media.facebook.services.browsing.navigation import motion
@@ -281,14 +284,23 @@ THREADS = [f"feed-threads-promotion-{i}" for i in range(3)]
 
 
 def test_threads_promotion_is_a_known_module_that_proves_movement():
+    promotion = ("threads_promotion", "Fixture, discover new threads")
     reads = [screen(name) for name in THREADS]
     for read in reads:
-        assert [m.key for m in read.navigation_modules] == [
-            ("threads_promotion", "Fixture, discover new threads")
-        ]
-    # The last read has no post with an author: only the promotion shows the feed moved.
+        assert promotion in [m.key for m in read.navigation_modules]
+    # The last read has no post with an author; set the source's tail aside too, and only the
+    # promotion shows the feed moved.
     assert not any(p.author_display_name for p in reads[2].posts)
-    assert [motion(a, b) for a, b in pairwise(reads)] == [-23.0, -25.0]
+    alone = [
+        replace(
+            read,
+            navigation_modules=tuple(
+                m for m in read.navigation_modules if m.key == promotion
+            ),
+        )
+        for read in reads
+    ]
+    assert [motion(a, b) for a, b in pairwise(alone)] == [-23.0, -25.0]
 
 
 def test_a_discover_threads_title_off_the_options_line_is_no_module():
@@ -296,4 +308,97 @@ def test_a_discover_threads_title_off_the_options_line_is_no_module():
     title = root.xpath('.//*[@content-desc="Fixture, discover new threads"]')[0]
     title.set("bounds", "[66,1400][396,1436]")
     read = read_screen(etree.tostring(root, encoding="unicode"), SIZE)
-    assert not read.navigation_modules
+    assert not [m for m in read.navigation_modules if m.key[0] == "threads_promotion"]
+
+
+# Captured advances from a photo post too tall to show its header beside a successor. Below it a
+# row holding only post options and Hide never rendered, so the captures end without a successor.
+TALL = {
+    "counts-row": [f"feed-tall-photo-{i}" for i in range(9)],
+    "count-buttons": [f"feed-tall-photo-count-buttons-{i}" for i in range(7)],
+}
+
+
+def advancing(a06, frames):
+    """Start Home on the first frame, then land each swipe on the next one until they run out.
+
+    Returns the browser and the distance each swipe asked for."""
+    first, *rest = frames
+    home = xml("galaxy-a06/" + first)
+    a06.screens["tall-home"] = (
+        home if screen(first).kind == "home" else with_tabs(first)
+    )
+    for tab in ("Home, tab 1 of 6", "All, 1 of 3"):
+        a06.transitions["galaxy-a06/own-profile-top", tab] = "tall-home"
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    landings = iter(rest)
+    distances = []
+
+    def swipe(points, duration):
+        distances.append(points[0][1] - points[-1][1])
+        landing = next(landings, None)
+        if landing is None:
+            raise KeyboardInterrupt("end of captured evidence")
+        a06.screen = "galaxy-a06/" + landing
+
+    a06.swipe_points = swipe
+    return browser, distances
+
+
+@pytest.mark.parametrize("layout", TALL)
+def test_advance_passes_a_post_taller_than_the_room_beside_its_header(a06, layout):
+    frames = TALL[layout]
+    browser, distances = advancing(a06, frames)
+    with pytest.raises(KeyboardInterrupt, match="end of captured evidence"):
+        browser.advance()
+    # Every captured swipe proved movement, the last after the header and caption had gone and
+    # only the counts and actions closing the source's card remained.
+    assert len(distances) == len(frames)
+    last = screen(frames[-1])
+    assert not last.posts
+    assert [m.key[0] for m in last.navigation_modules] == ["post_tail"]
+    # Once the header reached the top, the drag kept those instead of creeping at the minimum:
+    # the last swipes asked for the same full step as the first.
+    assert distances[-3:] == [distances[0]] * 3
+    assert distances[0] > _minimum_controlled_travel(SIZE[1])
+
+
+@pytest.mark.parametrize("media", ["Reel", "Play video"])
+def test_a_card_whose_media_plays_offers_no_tail(media):
+    """Synthetic: the captured headerless photo card with its photo labelled as playing media,
+    which can change height and carry the rows below it without a scroll."""
+    tall = xml("galaxy-a06/" + TALL["counts-row"][-1])
+    assert [m.key[0] for m in read_screen(tall, SIZE).navigation_modules] == [
+        "post_tail"
+    ]
+    playing = tall.replace('content-desc="Photo"', f'content-desc="{media}"')
+    assert not read_screen(playing, SIZE).navigation_modules
+
+
+@pytest.mark.parametrize("contradiction", ["author", "caption"])
+def test_a_tail_under_a_contradicting_post_stops_advance(a06, contradiction):
+    frames = TALL["counts-row"]
+    # Frame 7 still reads the source's card, its header clipped, above its tail.
+    old, new = {
+        "author": ("Anonymous", "Other Author"),
+        "caption": ("Harrison Ford called Trump", "Somebody else called Trump"),
+    }[contradiction]
+    a06.screens["galaxy-a06/" + frames[7]] = xml("galaxy-a06/" + frames[7]).replace(
+        old, new
+    )
+    browser, distances = advancing(a06, frames)
+    with pytest.raises(InteractionError, match="context was lost"):
+        browser.advance()
+    assert len(distances) == 7
+    assert not browser.browsing_valid
+
+
+def test_changed_counts_cannot_prove_a_headerless_tail_moved(a06):
+    frames = TALL["counts-row"]
+    last = "galaxy-a06/" + frames[-1]
+    a06.screens[last] = xml(last).replace("295 comments", "296 comments")
+    browser, distances = advancing(a06, frames)
+    with pytest.raises(InteractionError, match="context was lost"):
+        browser.advance()
+    assert len(distances) == len(frames) - 1

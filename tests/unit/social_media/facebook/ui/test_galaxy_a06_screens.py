@@ -242,7 +242,11 @@ def test_engagement_bar_with_a_counts_row_offers_the_count_as_comments_entry(nam
 
 def test_a_screen_with_only_an_engagement_bar_reads_as_feed():
     root = etree.fromstring(xml("galaxy-a06/feed-scrolled-4").encode())
-    landmarks = './/*[starts-with(@content-desc,"More options for ") or starts-with(@content-desc,"View reel by")]'
+    landmarks = (
+        './/*[starts-with(@content-desc,"More options for ")'
+        ' or starts-with(@content-desc,"View reel by")'
+        ' or contains(@content-desc," reactions, ")]'
+    )
     for node in root.xpath(landmarks):
         node.set("content-desc", "")
     assert read_screen(etree.tostring(root, encoding="unicode"), SIZE).kind == "feed"
