@@ -631,6 +631,8 @@ class Facebook:
         self._index = None
         self._feedback = None
         self._resumable = False
+        # Whether the Facebook process, if one runs, is one this browser started.
+        self._own_process = False
 
     @property
     def browsing_valid(self):
@@ -913,10 +915,13 @@ class Facebook:
             self._feedback = None
             self._expected = account
             self.workflow, self.query, self.search_tab = workflow, query, search_tab
-            # A resumed Facebook reopens wherever it was left, often mid-feed where nothing
-            # proves Home; a fresh process opens Home at its head.
-            self.phone.command("stop", PACKAGE).require()
-            self.phone.wait(0.5, purpose="readiness")
+            if not self._own_process:
+                # A Facebook left by someone else reopens wherever it was, often mid-feed where
+                # nothing proves Home; a fresh process opens Home at its head. Later starts, at a
+                # workflow switch or a recovery, find this browser's own browsing.
+                self.phone.command("stop", PACKAGE).require()
+                self._own_process = True
+                self.phone.wait(0.5, purpose="readiness")
             self.phone.command("launch", PACKAGE).require()
             self.phone.wait(0.5, purpose="readiness")
             self._verify_account(account)

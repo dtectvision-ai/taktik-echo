@@ -82,6 +82,7 @@ Enroll through the native own-profile tab, More profile settings, and the Your p
 The captured canonical URL identifies the expected account; an optional display name adds a check.
 Display names and opaque `/share/` tokens cannot establish account identity.
 Startup and recovery repeat this native verification.
+A browser's first start stops Facebook before launching it, so Home opens at its head rather than where another session left it; later starts, at a workflow switch or a recovery, launch the Facebook it already runs.
 Leaving verified Profile Settings uses one unique usable native Back control.
 The return must show the own profile, match the optional expected display name, and reach stable Home before account verification is committed.
 A reversal to Settings or another context stops this return before further input; an uncertain tap is never retried.
