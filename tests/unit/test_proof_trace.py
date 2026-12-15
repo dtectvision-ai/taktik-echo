@@ -1,4 +1,4 @@
-"""The proof trace helper records the crossings a flow really makes, in the format `render_proof.py` reads."""
+"""Test the calls and outcomes recorded in local traces."""
 
 import enum
 import json
@@ -252,7 +252,7 @@ def test_a_spy_names_at_least_one_method():
         ProofFlow("resume", actor="Operator").spy(Store(), "Store")
 
 
-def test_the_trace_holds_what_the_renderer_checks(tmp_path):
+def test_trace_file_records_flow_outcome_and_git_state(tmp_path):
     flow, controller = resume_flow()
     flow.record_outcome(controller.resume("trail shoes"))
     tree = TreeState(commit="c" * 40, clean=True)

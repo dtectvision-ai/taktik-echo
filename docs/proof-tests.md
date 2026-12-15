@@ -1,18 +1,10 @@
-# Proof tests
+# Local test traces
 
-A proof test shows that a flow of the engine does what an issue set out to do, from a real run of the code.
-It drives one concrete example through the real code, records every call that crosses from one high-level component to another, and asserts the observable result.
-The `pr-proof` skill runs the proof tests of a pull request, renders the recorded traces into a page of the components and the calls between them, and links that page from the pull request.
-A proof test is an ordinary test too: the normal suite runs it, and it writes nothing unless a trace folder is named.
+The `proof_flow` fixture records calls between components while a test runs a concrete example.
+These tests run in the normal suite. Set `TAKTIK_PROOF_TRACES` to save the traces as local JSON files.
+Leave it unset to run without writing traces.
 
 The helper is `tests/unit/proof_trace.py`, a pytest plugin that `tests/unit/conftest.py` registers.
-
-## The use case flow
-
-1. The issue names its proof flows, each with a concrete example input and the result a user or caller can observe.
-2. A proof test feeds that example through the real code from its entry point, with spies on the components the flow crosses.
-3. `TAKTIK_PROOF_TRACES=<folder> python -m pytest -m proof` runs every proof test and writes one trace file per flow into `<folder>`.
-4. `render_proof.py` of the `pr-proof` skill accepts a trace only if a passing test recorded it on a clean tree at the head commit, and builds the page from the accepted traces.
 
 ## A worked example
 
@@ -57,7 +49,6 @@ A test that uses the fixture carries the `proof` marker on its own, so `-m proof
 ### The entry point
 
 Drive the flow from the entry point a user or caller would use, such as a `Phone` method, a browser operation or a bridge handler.
-Do not call a component halfway down the flow: the page would show a flow that starts where no caller starts it.
 
 ### Spies
 
@@ -79,7 +70,7 @@ Every spy is put back when the test ends.
 ### Fakes for external boundaries only
 
 Fake only what lies outside the engine: the Android device, the network, a model API.
-Name a fake as its own component with `(fake)` after it, such as `Android device (fake)` or `OpenRouter (fake)`, so the page never passes a fake off as the real thing.
+Name a fake as its own component with `(fake)` after it, such as `Android device (fake)` or `OpenRouter (fake)`, so the trace identifies simulated calls.
 Prefer a fake the suite already has, such as `WindowDisplaysPhone` or the replay phones, over a new one.
 
 ### The assertion and the outcome
@@ -97,7 +88,9 @@ The commit and whether the tree is clean are read once, when the first proof tes
 ## Running the proof tests
 
 ```bash
-TAKTIK_PROOF_TRACES=/tmp/proof-traces python -m pytest -m proof
+traces=$(mktemp -d)
+TAKTIK_PROOF_TRACES="$traces" python -m pytest -m proof
+ls "$traces"
 ```
 
 Each flow is written as `<flow name>.json` once its test has ended.
@@ -125,4 +118,4 @@ The worked example's trace, cut to its first step, reads:
 ```
 
 A text longer than 2000 characters, such as a screen dump, is cut there and says how much was left out.
-Never edit a trace and never write one by hand: the page proves only what a passing test recorded.
+To refresh a trace, rerun the test that recorded it.
