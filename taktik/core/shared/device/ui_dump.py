@@ -12,6 +12,7 @@ Canonical owner of two things a dump reader needs, both PURE and testable from a
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Iterator, List, Optional, Sequence, Tuple, Union
 
 from lxml import etree
@@ -23,6 +24,13 @@ def parse_bounds(value: str) -> Optional[Tuple[int, int, int, int]]:
     """Parse an Android ``bounds`` string into a 4-tuple, or None."""
     if not value:
         return None
+    return _parse_bounds_text(value)
+
+
+@lru_cache(maxsize=8192)
+def _parse_bounds_text(value: str) -> Optional[Tuple[int, int, int, int]]:
+    """`parse_bounds`, remembered by the string itself: a reader asks for the same node's bounds
+    many times in one dump, and the next dump of the same screen repeats most of them."""
     match = _BOUNDS_RE.search(value)
     if not match:
         return None

@@ -20,6 +20,9 @@ from taktik.core.shared.phone_interaction.locks import device_lock, exclusive
 from taktik.core.shared.phone_interaction.pinned_build import PinnedBuildGuard
 
 ROOT = Path(__file__).resolve().parents[2]
+#: How often a read or an event writes the record, which is written whole and grows with the run.
+#: A step and the end of the session still write it at once.
+SAVE_INTERVAL_S = 1.0
 #: The whole shared tree rather than a list of the modules in use, which falls behind as soon as a
 #: platform starts to use another shared helper.
 SHARED_SOURCES = (
@@ -67,6 +70,7 @@ class Capture:
             "cleanup": None,
             "source_sha256": source_hashes(app.sources + SHARED_SOURCES),
         }
+        self._saved_at = -math.inf
         self._read, self._foreground_app = phone.read, phone.foreground_app
         phone.read, phone.foreground_app = self.read, self.foreground_app
 
@@ -89,9 +93,14 @@ class Capture:
 
     def _record_read(self, entry):
         self.record["reads"].append(entry)
-        self.save()
+        self._save_soon()
+
+    def _save_soon(self):
+        if time.monotonic() - self._saved_at >= SAVE_INTERVAL_S:
+            self.save()
 
     def save(self):
+        self._saved_at = time.monotonic()
         (self.output / "result.json").write_text(
             json.dumps(self.record, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -99,7 +108,7 @@ class Capture:
 
     def diagnostic(self, event):
         self.record["events"].append({"at": time.monotonic(), **event})
-        self.save()
+        self._save_soon()
 
     def snapshot(self, label, *, native=False):
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", label):

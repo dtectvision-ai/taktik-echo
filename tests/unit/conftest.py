@@ -6,6 +6,9 @@ No test touches the operator's database. DB tests get a temp-file base (`db`, `c
 folder into a throwaway directory, then fails any test that opens a SQLite base there or
 anything in the operator's own data folder, even when the code under test swallows the error.
 """
+import copy
+import functools
+import itertools
 import logging
 import os
 import pathlib
@@ -14,7 +17,9 @@ import site
 import sys
 import tempfile
 import threading
+import time
 import traceback
+import types
 import urllib.parse
 
 import pytest
@@ -239,6 +244,115 @@ def _each_test_is_a_run():
     begin_run()
 
 
+class _VirtualClock:
+    """Waits of the main thread that pass at once: `time.sleep` moves the clock forward instead of
+    blocking, and `time.time`, `time.monotonic` and `time.perf_counter` read the real clock plus
+    every wait skipped so far. A loop that sleeps until a deadline ends after the same number of
+    tries as on a phone, without the wall-clock time. While a thread the test started is alive, the
+    main thread sleeps for real too: it is waiting for that thread, whose work takes real time.
+    Another thread always sleeps for real and reads the same clock. Code that bound the functions at import
+    (pytest, logging, threading) keeps the real ones."""
+
+    def __init__(self):
+        self.skipped = 0.0
+        self._main = threading.main_thread()
+        self._threads_before = set(threading.enumerate())
+        self._sleep = time.sleep
+        self._time = time.time
+        self._monotonic = time.monotonic
+        self._perf_counter = time.perf_counter
+
+    def _waits_for_real(self):
+        return threading.current_thread() is not self._main or any(
+            thread not in self._threads_before for thread in threading.enumerate())
+
+    def sleep(self, seconds):
+        if self._waits_for_real():
+            return self._sleep(seconds)
+        if seconds < 0:
+            raise ValueError("sleep length must be non-negative")
+        self.skipped += seconds
+
+    def skip(self, seconds):
+        """The wait of a `time.sleep` a test put in place: the clock moves as if it had slept."""
+        if not self._waits_for_real() and isinstance(seconds, (int, float)) and seconds > 0:
+            self.skipped += seconds
+
+    def time(self):
+        return self._time() + self.skipped
+
+    def monotonic(self):
+        return self._monotonic() + self.skipped
+
+    def perf_counter(self):
+        return self._perf_counter() + self.skipped
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _one_parse_per_screen():
+    """uiautomator2 parses the whole dump for every selector it looks for (`PageSource.root`): on a
+    phone each look is a fresh dump, but a fake serves the same few screens to thousands of looks.
+    The tree of a dump is parsed once per run, keyed by its text."""
+    from uiautomator2.xpath import PageSource
+
+    tree_of = PageSource.root.func
+    parse = functools.lru_cache(maxsize=64)(lambda xml: tree_of(PageSource(xml)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageSource, "root", property(lambda page: parse(page._xml_content)))
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _one_parse_per_override_file():
+    """The selector overrides (`compat/selectors/setup.py`) read their YAML file for every phone a
+    test sets up: the same two files, parsed again each time. Each text is parsed once per run, and
+    each read gets its own copy, as a fresh parse gave it."""
+    import yaml
+    from taktik.core.compat.selectors import setup
+
+    parse = functools.lru_cache(maxsize=32)(yaml.safe_load)
+    parsed_once = types.SimpleNamespace(safe_load=lambda stream: copy.deepcopy(parse(stream.read())))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(setup, "yaml", parsed_once)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _waits_pass_at_once(request, monkeypatch):
+    """Each test runs on a virtual clock (`_VirtualClock`), unless it is marked `real_time`: it
+    measures real elapsed time or waits on another process.
+
+    A test that puts its own `time.sleep` in place (a no-op, or one that records the waits) still
+    moves the clock: with a no-op alone, a loop that sleeps until a deadline spun on the real clock
+    for its whole timeout."""
+    if request.node.get_closest_marker("real_time"):
+        return
+    clock = _VirtualClock()
+    for name in ("sleep", "time", "monotonic", "perf_counter"):
+        monkeypatch.setattr(time, name, getattr(clock, name))
+    setattr_of_the_test = monkeypatch.setattr
+
+    def setattr_keeping_the_clock(*args, **kwargs):
+        setattr_of_the_test(*args, **kwargs)
+        replacement = time.sleep
+        if replacement is clock.sleep or getattr(replacement, "keeps_the_clock", False):
+            return
+
+        def sleep(seconds, *rest, **named):
+            clock.skip(seconds)
+            return replacement(seconds, *rest, **named)
+
+        sleep.keeps_the_clock = True
+        setattr_of_the_test(time, "sleep", sleep)
+
+    monkeypatch.setattr = setattr_keeping_the_clock
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "real_time: the test runs on the real clock, not the virtual one of the suite")
+
+
 @pytest.fixture(autouse=True)
 def _no_keyboard_given_back_at_exit(monkeypatch):
     """No test leaves a phone whose keyboard `atexit` would "give back" with the real adb at the
@@ -279,15 +393,23 @@ def _network_watch_never_starts(monkeypatch):
     monkeypatch.setattr(network_door, "start_network_watch", lambda device_id, baseline: None)
 
 
+@pytest.fixture(scope="session")
+def _settings_files_of_this_run(tmp_path_factory):
+    return itertools.count(), tmp_path_factory.mktemp("taktik_home")
+
+
 @pytest.fixture(autouse=True)
-def _no_operator_settings_file(monkeypatch, tmp_path_factory):
+def _no_operator_settings_file(monkeypatch, _settings_files_of_this_run):
     """No test reads or writes the operator's `~/.taktik/api_config.json` (a saved OpenRouter key
     there would turn every "no key" test green or red depending on the machine), and no key typed
-    in one test serves the next."""
+    in one test serves the next. Each test gets a path of its own in one folder of the run, which
+    the writer creates: a numbered folder per test (`tmp_path_factory.mktemp`) lists every earlier
+    one first, so setup would grow with the square of the test count."""
     from taktik.cli.hosts import ai_key
     from taktik.core.shared.config import user_config
 
-    path = str(tmp_path_factory.mktemp("taktik_home") / "api_config.json")
+    counter, root = _settings_files_of_this_run
+    path = str(root / str(next(counter)) / "api_config.json")
     monkeypatch.setattr(user_config, "user_config_path", lambda: path)
     monkeypatch.setattr(ai_key, "user_config_path", lambda: path)
     ai_key.forget_typed_key()
@@ -321,6 +443,20 @@ _AI_HOOKED_ATTRIBUTES = (
     ("taktik.core.social_media.instagram.services.like.orchestration",
      "LikeOrchestration", "like_current_post"),
 )
+
+
+@pytest.fixture(autouse=True)
+def _telemetry_sink_never_outlives_its_test():
+    """The step telemetry has one sink per process (`telemetry.configure_telemetry_sink`): a sink
+    a test configures would serve every later test of the process. It is put back after each test."""
+    from taktik.core.shared import telemetry
+
+    before = telemetry.current_telemetry_sink()
+    yield
+    if before is None:
+        telemetry.clear_telemetry_sink()
+    else:
+        telemetry.configure_telemetry_sink(before)
 
 
 @pytest.fixture(autouse=True)
@@ -372,15 +508,26 @@ def _is_product_module(name: str) -> bool:
     return name.split(".", 1)[0] in ("taktik", "bridges")
 
 
+def _imported_since(before: tuple) -> tuple[tuple, tuple]:
+    """The names of `sys.modules` now, and those of them that `before`, an earlier copy, lacks. An
+    import appends its module (a dict keeps its order): unless a module was removed since, they are
+    the names after `before`, found without hashing the thousands of names after every test."""
+    names = tuple(sys.modules)
+    if names[:len(before)] == before:
+        return names, names[len(before):]
+    known = set(before)
+    return names, tuple(name for name in names if name not in known)
+
+
 #: Product modules holding an AI factory function, noted once as they appear: scanning every
 #: module after every test slowed the suite by about 40 %.
 _AI_FACTORY_HOLDERS: dict = {}
-_MODULES_SEEN: set = set()
+_MODULES_NOTED: tuple = ()
 
 
 def _note_ai_factory_holders() -> None:
-    unseen = set(sys.modules) - _MODULES_SEEN
-    _MODULES_SEEN.update(unseen)
+    global _MODULES_NOTED
+    _MODULES_NOTED, unseen = _imported_since(_MODULES_NOTED)
     for name in unseen:
         module = sys.modules.get(name)
         if module is not None and _is_product_module(name) \
@@ -411,12 +558,12 @@ def _doubles_left_behind(new_modules) -> list:
     return [f"{where} = {what}" for where, what in leaks.items()]
 
 
-_MODULES_BEFORE = pytest.StashKey[frozenset]()
+_MODULES_BEFORE = pytest.StashKey[tuple]()
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item):
-    item.stash[_MODULES_BEFORE] = frozenset(sys.modules)
+    item.stash[_MODULES_BEFORE] = tuple(sys.modules)
     yield
 
 
@@ -425,7 +572,8 @@ def _report_doubles_left_behind(item, call, report) -> None:
     if call.when != "teardown" or _MODULES_BEFORE not in item.stash:
         return
     _note_ai_factory_holders()
-    leaks = _doubles_left_behind(set(sys.modules) - item.stash[_MODULES_BEFORE])
+    _, imported = _imported_since(item.stash[_MODULES_BEFORE])
+    leaks = _doubles_left_behind(imported)
     if leaks:
         report.outcome = "failed"
         report.longrepr = (
@@ -467,3 +615,34 @@ def conn(tmp_db_path: str):
     run_migrations(con)
     yield con
     con.close()
+
+
+#: What an AI coding agent sets in the shell it runs its commands in.
+_AGENT_VARIABLES = ("AI_AGENT", "CLAUDECODE", "CURSOR_AGENT", "CODEX_SANDBOX", "GEMINI_CLI")
+#: The most tests an agent runs on its own machine: the tests of the area it changed. More (the
+#: whole suite) runs in CI, the `Tests` workflow.
+AGENT_LOCAL_TEST_LIMIT = 5000
+
+
+def _refuse_an_agents_full_run(count):
+    if count <= AGENT_LOCAL_TEST_LIMIT or os.environ.get("CI"):
+        return
+    if not any(os.environ.get(name) for name in _AGENT_VARIABLES):
+        return
+    pytest.exit(
+        f"{count} tests selected: an agent runs at most {AGENT_LOCAL_TEST_LIMIT} on this machine and "
+        "the full suite in CI (tests/unit/conftest.py). Run the tests of the area you changed "
+        "(python -m pytest tests/unit/<area>), then push the branch and read the Tests workflow: "
+        "gh pr checks --watch, or gh workflow run tests.yml --ref <branch> and gh run watch.",
+        returncode=pytest.ExitCode.USAGE_ERROR,
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if not hasattr(config, "workerinput"):
+        _refuse_an_agents_full_run(len(items))
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_node_collection_finished(node, ids):
+    _refuse_an_agents_full_run(len(ids))

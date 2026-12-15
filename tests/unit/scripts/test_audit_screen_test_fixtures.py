@@ -4,16 +4,20 @@ The fakes live in the gate itself (`self_test_cases`): written here, they would 
 file writes.
 """
 
+import functools
 import sys
 
 import pytest
 from unit.paths import CORE
+from unit.read_later import ReadLater
 
 sys.path.insert(0, str(CORE / "scripts/audits"))
 
 import audit_screen_test_fixtures as audit
 
-SOURCES, FIXTURES = audit.read_tree()
+_read_tree = functools.cache(audit.read_tree)
+SOURCES = ReadLater(lambda: _read_tree()[0])
+FIXTURES = ReadLater(lambda: _read_tree()[1])
 CASES = audit.self_test_cases(SOURCES, FIXTURES)
 
 

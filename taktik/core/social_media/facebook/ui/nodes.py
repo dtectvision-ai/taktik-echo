@@ -3,12 +3,14 @@
 from lxml import etree
 
 from taktik.core.shared.ui.geometry import (
+    UNBOUNDED,
     bounds,
     free_regions,
     intersection,
     required_bounds,
     text_of,
 )
+from taktik.core.shared.ui.tree_facts import fold_down, known
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
 from .lengths import rect_size, tap_region_minimum
@@ -29,27 +31,40 @@ def parse(xml):
     return root
 
 
+def _clip_step(clip, element):
+    if clip is None or element.tag == "hierarchy":
+        return clip
+    outer = None if element.get("visible-to-user") == "false" else bounds(element)
+    if outer is None:
+        return None
+    return (
+        max(clip[0], outer[0]),
+        max(clip[1], outer[1]),
+        min(clip[2], outer[2]),
+        min(clip[3], outer[3]),
+    )
+
+
 def exposed(node):
+    """The node has bounds, lies whole inside the bounds of itself and each ancestor but the
+    hierarchy root, and none of them is hidden. Inside each box is inside the box they share:
+    the clip, None once one of them is hidden or has no bounds."""
     rect = bounds(node)
     if rect is None:
         return False
-    for ancestor in (node, *node.iterancestors()):
-        if ancestor.tag == "hierarchy":
-            continue
-        if ancestor.get("visible-to-user") == "false":
-            return False
-        outer = bounds(ancestor)
-        if outer is None or intersection(rect, outer) != rect:
-            return False
-    return True
+    clip = fold_down(node, _clip_step, UNBOUNDED)
+    return clip is UNBOUNDED or (clip is not None and intersection(rect, clip) == rect)
+
+
+def _owned_step(owned, element):
+    return owned and (
+        element.tag == "hierarchy"
+        or (element.get("package") == PACKAGE and element.get("enabled") != "false")
+    )
 
 
 def native(node):
-    return exposed(node) and all(
-        parent.get("package") == PACKAGE and parent.get("enabled") != "false"
-        for parent in (node, *node.iterancestors())
-        if parent.tag != "hierarchy"
-    )
+    return exposed(node) and fold_down(node, _owned_step, True)
 
 
 def status_bar_bounds(window):
@@ -87,49 +102,64 @@ def status_bar_bounds(window):
     return rect
 
 
+def _cover(layer):
+    """The bounds of a shown FrameLayout holding shown text or input, or None."""
+    covers = known(_cover)
+    if layer in covers:
+        return covers[layer]
+    cover = (
+        bounds(layer) if layer.get("class") == "android.widget.FrameLayout" else None
+    )
+    if cover and (
+        any(
+            a.get("visible-to-user") == "false" for a in (layer, *layer.iterancestors())
+        )
+        or not any(
+            n.get("visible-to-user") != "false"
+            and (text_of(n) or n.get("clickable") == "true")
+            for n in layer.iter("node")
+        )
+    ):
+        cover = None
+    covers[layer] = cover
+    return cover
+
+
+def _covers_step(parent_covers, owner):
+    """The covers drawn above `owner` among its siblings, then those above its ancestors, up to
+    the window's top layer."""
+    parent = owner.getparent()
+    if parent is None or parent.tag == "hierarchy":
+        return ()
+    siblings = list(parent)
+    if len(siblings) < 2:
+        return parent_covers
+    orders = {}
+    for index, child in enumerate(siblings):
+        value = child.get("drawing-order", "")
+        orders[child] = (int(value) if value.isdigit() else index, index)
+    return (
+        tuple(
+            cover
+            for layer in siblings
+            if layer is not owner
+            and orders[layer] > orders[owner]
+            and (cover := _cover(layer))
+        )
+        + parent_covers
+    )
+
+
 def covering_frames(node):
     """Upper sibling layers own their descendants' input and opaque surface."""
-    result = []
     rect = bounds(node)
     if rect is None:
         return ()
-    for owner in (node, *node.iterancestors()):
-        parent = owner.getparent()
-        if parent is None or parent.tag == "hierarchy":
-            break
-        siblings = list(parent)
-
-        def order(child, siblings=siblings):
-            value = child.get("drawing-order", "")
-            return (
-                int(value) if value.isdigit() else siblings.index(child),
-                siblings.index(child),
-            )
-
-        for layer in siblings:
-            if (
-                layer is owner
-                or order(layer) <= order(owner)
-                or layer.get("class") != "android.widget.FrameLayout"
-            ):
-                continue
-            cover = bounds(layer)
-            if (
-                not cover
-                or not intersection(cover, rect)
-                or any(
-                    a.get("visible-to-user") == "false"
-                    for a in (layer, *layer.iterancestors())
-                )
-            ):
-                continue
-            if any(
-                n.get("visible-to-user") != "false"
-                and (text_of(n) or n.get("clickable") == "true")
-                for n in layer.iter("node")
-            ):
-                result.append(cover)
-    return tuple(result)
+    return tuple(
+        cover
+        for cover in fold_down(node, _covers_step, ())
+        if intersection(cover, rect)
+    )
 
 
 def visible(node, viewport, overlays=()):

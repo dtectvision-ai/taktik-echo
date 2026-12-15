@@ -1,6 +1,10 @@
 """Native screen geometry and selector helpers shared by platform adapters."""
 
+from math import inf
+
 from taktik.core.shared.device.ui_dump import parse_bounds
+
+UNBOUNDED = (-inf, -inf, inf, inf)
 
 
 def intersection(a, b):

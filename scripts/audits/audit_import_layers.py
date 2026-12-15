@@ -576,18 +576,24 @@ def _with_extra_import(module: SourceModule, target: str) -> SourceModule:
     return replace(module, statements=module.statements + (ImportStatement(99999, frozenset({target})),))
 
 
-def self_test_cases(modules: Mapping[str, SourceModule]) -> dict[str, dict]:
-    """Each fake must turn the gate red by the rule it breaks; the real tree, unchanged, must not."""
-    def fake(path: str, source: str, expect: str) -> dict:
-        return {"modules": {**modules, path: read_module(path, source)}, "expect": expect}
+def self_test_cases(modules: Mapping[str, SourceModule]) -> dict[str, Callable[[], dict]]:
+    """Each fake must turn the gate red by the rule it breaks; the real tree, unchanged, must not.
 
-    def listed(module: SourceModule, expect: str) -> dict:
-        return {"modules": {**modules, module.path: module}, "expect": expect}
+    A case is built when it is checked: naming the cases reads nothing of `modules`."""
+    def fake(path: str, source: str, expect: str) -> Callable[[], dict]:
+        return lambda: {"modules": {**modules, path: read_module(path, source)}, "expect": expect}
 
-    one = modules["taktik/core/shared/device/manager.py"]
-    signup = modules["taktik/core/social_media/tiktok/workflows/account/signup_workflow.py"]
-    without_gmail = tuple(s for s in signup.statements
-                          if not any(t.startswith("taktik.core.social_media.gmail") for t in s.targets))
+    def listed(module: Callable[[], SourceModule], expect: str) -> Callable[[], dict]:
+        return lambda: {"modules": {**modules, (changed := module()).path: changed}, "expect": expect}
+
+    def one() -> SourceModule:
+        return modules["taktik/core/shared/device/manager.py"]
+
+    def signup_without_gmail() -> SourceModule:
+        signup = modules["taktik/core/social_media/tiktok/workflows/account/signup_workflow.py"]
+        return replace(signup, statements=tuple(
+            s for s in signup.statements if not any(t.startswith("taktik.core.social_media.gmail") for t in s.targets)))
+
     return {
         "shared imports a platform": fake(
             "taktik/core/shared/fake.py", "from taktik.core.social_media.instagram.ui import selectors\n",
@@ -634,8 +640,7 @@ def self_test_cases(modules: Mapping[str, SourceModule]) -> dict[str, dict]:
         "the provider imports a platform it serves": fake(
             "taktik/core/social_media/gmail/fake.py", "import taktik.core.social_media.tiktok\n",
             "(platforms-independent)"),
-        "a provider edge no import uses any more": listed(
-            replace(signup, statements=without_gmail), "no longer imports the provider"),
+        "a provider edge no import uses any more": listed(signup_without_gmail, "no longer imports the provider"),
         "the core imports a bridge": fake(
             "taktik/core/social_media/instagram/fake.py", "from bridges.common.ipc import IPC\n",
             "(core-no-host)"),
@@ -649,17 +654,17 @@ def self_test_cases(modules: Mapping[str, SourceModule]) -> dict[str, dict]:
         "a new root family under the core": fake("taktik/core/utils/fake.py", "X = 1\n", "not a known family"),
         "a file that does not parse": fake("taktik/core/shared/fake.py", "def (\n", "does not parse"),
         "a listed file imports once more": listed(
-            _with_extra_import(one, "taktik.core.kernel.contracts"), "times, ceiling"),
-        "a listed file no longer crosses": listed(replace(one, statements=()), "no longer crosses"),
-        "a listed file crosses less than its ceiling": {
+            lambda: _with_extra_import(one(), "taktik.core.kernel.contracts"), "times, ceiling"),
+        "a listed file no longer crosses": listed(lambda: replace(one(), statements=()), "no longer crosses"),
+        "a listed file crosses less than its ceiling": lambda: {
             "modules": modules, "expect": "lower the ceiling",
-            "exceptions": {**EXCEPTIONS, ("shared-below-transverse", one.path): (2, "a ceiling above the count")}},
+            "exceptions": {**EXCEPTIONS, ("shared-below-transverse", one().path): (2, "a ceiling above the count")}},
         "compat imports a platform again": fake(
             "taktik/core/compat/selectors/fake.py",
             "def f():\n    from taktik.core.social_media.instagram.ui.selectors import AUTH_SELECTORS\n",
             "(transverse-no-platform)"),
-        "a listed file removed": {
-            "modules": {p: m for p, m in modules.items() if p != one.path}, "expect": "no longer exists"},
+        "a listed file removed": lambda: {
+            "modules": {p: m for p, m in modules.items() if p != one().path}, "expect": "no longer exists"},
         "the CLI imports a bridge": fake(
             "taktik/cli/commands/fake.py", "from bridges.common.ipc import IPC\n", "(cli-no-bridges)"),
         "an import of a module that does not exist": fake(
@@ -727,7 +732,8 @@ def facade_import_caught(modules: Mapping[str, SourceModule]) -> bool:
     return any(path in failure for failure in failures)
 
 
-def caught(fake: dict) -> bool:
+def caught(case: Callable[[], dict]) -> bool:
+    fake = case()
     return any(fake["expect"] in failure for failure in check(fake["modules"], fake.get("exceptions", EXCEPTIONS)))
 
 

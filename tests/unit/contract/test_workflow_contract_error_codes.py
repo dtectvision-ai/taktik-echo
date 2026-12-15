@@ -11,6 +11,7 @@ follow) is red too: the catalogue could not be held to it.
 from __future__ import annotations
 
 import ast
+import functools
 from pathlib import Path
 from typing import Dict, Iterator, Optional, Set, Tuple
 
@@ -125,7 +126,9 @@ def _emitter_receiver(func) -> bool:
     return "ipc" in receiver or "notifier" in receiver
 
 
+@functools.cache
 def census() -> Census:
+    """The codes the bot emits, read from its sources once per run: every test here reads them."""
     found = Census()
     for root in ROOTS:
         for path in sorted((CORE / root).rglob("*.py")):

@@ -44,6 +44,7 @@ from __future__ import annotations
 import ast
 import re
 import sys
+from collections.abc import Callable, Mapping
 from functools import cache
 from pathlib import Path
 
@@ -336,6 +337,7 @@ def markup_literals(source: str) -> int:
 OUTSIDE_FIXTURES = "outside a fixtures/ folder"
 
 
+@cache
 def fixture_problem(path: str, content: bytes) -> str | None:
     """Why an .xml under tests/ is not a real dump, or None."""
     if "fixtures" not in Path(path).parts[:-1]:
@@ -373,7 +375,7 @@ def read_tree() -> tuple[dict[str, str], dict[str, bytes]]:
 LISTS = (("HAND_WRITTEN", HAND_WRITTEN), ("MINIMAL_TREES", MINIMAL_TREES), ("DUMP_EXCERPTS", DUMP_EXCERPTS))
 
 
-def fixture_problems(fixtures: dict[str, bytes]) -> dict[str, str]:
+def fixture_problems(fixtures: Mapping[str, bytes]) -> dict[str, str]:
     """Each .xml that is not a real dump, with why."""
     problems = {}
     for path, content in fixtures.items():
@@ -484,14 +486,15 @@ def inventory() -> int:
     return 0
 
 
-def first_real_dump(fixtures: dict[str, bytes]) -> bytes:
+def first_real_dump(fixtures: Mapping[str, bytes]) -> bytes:
     problems = fixture_problems(fixtures)
     return next(content for path, content in sorted(fixtures.items()) if path not in problems)
 
 
-def self_test_cases(sources: dict[str, str], fixtures: dict[str, bytes]) -> dict[str, dict]:
-    """Each fake must turn the gate red; the real tree, unchanged, must not."""
-    dump = first_real_dump(fixtures)
+def self_test_cases(sources: Mapping[str, str], fixtures: Mapping[str, bytes]) -> dict[str, Callable[[], dict]]:
+    """Each fake must turn the gate red; the real tree, unchanged, must not.
+
+    A case is built when it is checked: naming the cases reads nothing of the tree."""
     hand_path = next(iter(HAND_WRITTEN))
     new_test = "tests/unit/test_new_fake_screen.py"
     fake_screen = "SCREEN = '<hierarchy rotation=\"0\"><node text=\"Follow\" /></hierarchy>'\n"
@@ -508,32 +511,33 @@ def self_test_cases(sources: dict[str, str], fixtures: dict[str, bytes]) -> dict
                 "hand_written_ceiling": HAND_WRITTEN_CEILING + 1}
 
     return {
-        "a new test with an inline screen": {"sources": {**sources, new_test: fake_screen}},
-        "a new test with a node builder": {"sources": {**sources, new_test: fake_builder}},
-        "a listed file that writes one more screen": {
+        "a new test with an inline screen": lambda: {"sources": {**sources, new_test: fake_screen}},
+        "a new test with a node builder": lambda: {"sources": {**sources, new_test: fake_builder}},
+        "a listed file that writes one more screen": lambda: {
             "sources": {**sources, hand_path: sources[hand_path] + "\n" + fake_screen}},
-        "a listed file that writes no screen any more": {"sources": {**sources, hand_path: "X = 1\n"}},
-        "an entry added beyond the ceiling": {
+        "a listed file that writes no screen any more": lambda: {"sources": {**sources, hand_path: "X = 1\n"}},
+        "an entry added beyond the ceiling": lambda: {
             "sources": {**sources, new_test: fake_screen},
             "lists": (("HAND_WRITTEN", grown), LISTS[1], LISTS[2])},
-        "an entry dropped without lowering the ceiling": {
+        "an entry dropped without lowering the ceiling": lambda: {
             "sources": {**sources, hand_path: "X = 1\n"},
             "lists": (("HAND_WRITTEN", trimmed), LISTS[1], LISTS[2])},
-        "a hand-written fixture": {"fixtures": {**fixtures, fake_fixture: no_attributes}},
-        "a real dump outside fixtures/": {"fixtures": {**fixtures, "tests/unit/x/dump.xml": dump}},
-        "a listed fixture replaced by a real dump": {
-            "fixtures": {**fixtures, fake_fixture: dump}, **listing(fake_fixture)},
-        "a listed fixture outside fixtures/": {
+        "a hand-written fixture": lambda: {"fixtures": {**fixtures, fake_fixture: no_attributes}},
+        "a real dump outside fixtures/": lambda: {
+            "fixtures": {**fixtures, "tests/unit/x/dump.xml": first_real_dump(fixtures)}},
+        "a listed fixture replaced by a real dump": lambda: {
+            "fixtures": {**fixtures, fake_fixture: first_real_dump(fixtures)}, **listing(fake_fixture)},
+        "a listed fixture outside fixtures/": lambda: {
             "fixtures": {**fixtures, stray_fixture: no_attributes}, **listing(stray_fixture)},
-        "a hand-written fixture listed as a minimal tree": {
+        "a hand-written fixture listed as a minimal tree": lambda: {
             "fixtures": {**fixtures, fake_fixture: no_attributes},
             "lists": (LISTS[0], ("MINIMAL_TREES", {**MINIMAL_TREES, fake_fixture: (1, "a tree")}), LISTS[2])},
     }
 
 
-def check_case(fake: dict, sources: dict[str, str], fixtures: dict[str, bytes]) -> list[str]:
+def check_case(fake: Callable[[], dict], sources: Mapping[str, str], fixtures: Mapping[str, bytes]) -> list[str]:
     """The gate's failures on the real tree with one self-test case's fakes swapped in."""
-    return check(**{"sources": sources, "fixtures": fixtures, **fake})
+    return check(**{"sources": sources, "fixtures": fixtures, **fake()})
 
 
 def self_test() -> int:
