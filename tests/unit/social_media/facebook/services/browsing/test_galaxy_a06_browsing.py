@@ -280,6 +280,19 @@ def test_startup_launches_a_fresh_facebook_so_home_opens_at_its_head(a06):
     assert a06.taps[0] == "Profile, tab 4 of 6"
 
 
+def test_a_workflow_switch_launches_the_facebook_its_session_started(search):
+    """Only a browser's first start stops Facebook; a switch finds browsing where it left it."""
+    browser = FacebookBrowser(search.phone, {"home", "search"})
+    browser.start(ACCOUNT, "home")
+    browser.transition("search", "astronomy", search_tab="reels")
+    assert browser.observe().workflow == "search"
+    assert search.lifecycle == [
+        ("stop", "com.facebook.katana"),
+        ("start", "com.facebook.katana"),
+        ("start", "com.facebook.katana"),
+    ]
+
+
 THREADS = [f"feed-threads-promotion-{i}" for i in range(3)]
 
 
