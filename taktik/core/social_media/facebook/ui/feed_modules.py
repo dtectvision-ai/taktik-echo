@@ -370,7 +370,9 @@ def post_tail(row, viewport, overlays):
         return None
     actions = shares[0].getparent()
     wrapper = actions.getparent()
-    card = wrapper.getparent() if wrapper is not None else None
+    if wrapper is None:
+        return None
+    card = wrapper.getparent()
     if card is None or len(wrapper) != 1 or bounds(wrapper) != bounds(actions):
         return None
     *above, last = card
