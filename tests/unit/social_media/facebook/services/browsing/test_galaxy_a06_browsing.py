@@ -352,12 +352,12 @@ def test_advance_passes_a_post_taller_than_the_room_beside_its_header(a06, layou
     browser, distances = advancing(a06, frames)
     with pytest.raises(KeyboardInterrupt, match="end of captured evidence"):
         browser.advance()
-    # Every captured swipe proved movement, the last after the header and caption had gone and
-    # only the counts and actions closing the source's card remained.
+    # Every captured swipe proved movement, the last after the header had gone and only the
+    # source's body and the counts and actions closing its card remained.
     assert len(distances) == len(frames)
     last = screen(frames[-1])
     assert not last.posts
-    assert [m.key[0] for m in last.navigation_modules] == ["post_tail"]
+    assert [m.key[0] for m in last.navigation_modules] == ["post_body", "post_tail"]
     # Once the header reached the top, the drag kept those instead of creeping at the minimum:
     # the last swipes asked for the same full step as the first.
     assert distances[-3:] == [distances[0]] * 3
@@ -370,7 +370,8 @@ def test_a_card_whose_media_plays_offers_no_tail(media):
     which can change height and carry the rows below it without a scroll."""
     tall = xml("galaxy-a06/" + TALL["counts-row"][-1])
     assert [m.key[0] for m in read_screen(tall, SIZE).navigation_modules] == [
-        "post_tail"
+        "post_body",
+        "post_tail",
     ]
     playing = tall.replace('content-desc="Photo"', f'content-desc="{media}"')
     assert not read_screen(playing, SIZE).navigation_modules
@@ -394,11 +395,42 @@ def test_a_tail_under_a_contradicting_post_stops_advance(a06, contradiction):
     assert not browser.browsing_valid
 
 
-def test_changed_counts_cannot_prove_a_headerless_tail_moved(a06):
-    frames = TALL["counts-row"]
-    last = "galaxy-a06/" + frames[-1]
-    a06.screens[last] = xml(last).replace("295 comments", "296 comments")
+def tail_only(read):
+    """The read with only the counts and actions closing a card left as evidence."""
+    return replace(
+        read,
+        posts=(),
+        navigation_modules=tuple(
+            m for m in read.navigation_modules if m.key[0] == "post_tail"
+        ),
+    )
+
+
+def test_changed_counts_cannot_prove_a_headerless_tail_moved():
+    *_, before, after = TALL["counts-row"]
+    recounted = xml("galaxy-a06/" + after).replace("295 comments", "296 comments")
+    assert motion(tail_only(screen(before)), tail_only(screen(after))) == -25.0
+    assert (
+        motion(tail_only(screen(before)), tail_only(read_screen(recounted, SIZE)))
+        is None
+    )
+
+
+# Captured advances where the source's header reaches the top while its successor shows little
+# more than its name: a photo post with an interest prompt above its counts, then a Reel post.
+# The A06 lays each caption out one pixel above its media; together they still prove movement.
+HANDOVER = {
+    "photo": [f"feed-handover-photo-{i}" for i in range(6)],
+    "reel": [f"feed-handover-reel-{i}" for i in range(5)],
+}
+
+
+@pytest.mark.parametrize("card", HANDOVER)
+def test_advance_proves_movement_after_the_source_header_leaves_the_top(a06, card):
+    frames = HANDOVER[card]
     browser, distances = advancing(a06, frames)
-    with pytest.raises(InteractionError, match="context was lost"):
+    with pytest.raises(KeyboardInterrupt, match="end of captured evidence"):
         browser.advance()
-    assert len(distances) == len(frames) - 1
+    assert len(distances) == len(frames)
+    # No post is read for the source any more, and the successor has only begun to show.
+    assert [p.observable for p in screen(frames[-1]).posts] == [False]

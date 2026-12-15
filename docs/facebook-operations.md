@@ -356,6 +356,7 @@ That tail is keyed by the counts' text and owned by the post read from the same 
 Home drags keep the source's header and body while a controlled drag can keep them, and then keep the tail instead, so a tall post is passed at the normal step.
 A different author, audience, timestamp or caption read over the same tail refuses continuation, and changed counts prove nothing.
 Cards with a Reel or video are left out: playing media can change height and carry the rows below it without a scroll.
+A caption sits on its media within bounds rounding, as the Galaxy A06 lays it out a pixel above, so a post's body keeps proving movement after its header has left the top.
 
 A Facebook window whose content extends past the window's own bounds is still sliding and reads as `window_moving`; Home return waits for it, and Profile Settings must read the same twice before its first scroll.
 A window made only of text-handle views belongs to the focused field: the reader and the text-field resolver ignore it, and taps on the field avoid it.

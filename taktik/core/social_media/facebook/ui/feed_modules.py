@@ -11,7 +11,7 @@ from taktik.core.shared.ui.geometry import (
     text_of,
 )
 
-from .lengths import rect_size
+from .lengths import bounds_tolerance, rect_size
 from .models import NavigationModule, Span
 from .nodes import native, uncovered_part, visible
 from .reel_tail import reel_tail
@@ -139,7 +139,9 @@ def post_body(row, viewport, overlays):
     if len(captions) != 1:
         return None
     caption = captions[0]
-    if required_bounds(caption)[3] != required_bounds(surface)[1]:
+    if abs(
+        required_bounds(surface)[1] - required_bounds(caption)[3]
+    ) > bounds_tolerance(rect_size(viewport)):
         translations = named(row, "See translation", "android.widget.Button")
         if (
             text_of(surface) != "Reel"

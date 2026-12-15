@@ -260,7 +260,8 @@ def test_a_screen_with_only_an_engagement_bar_reads_as_feed():
     landmarks = (
         './/*[starts-with(@content-desc,"More options for ")'
         ' or starts-with(@content-desc,"View reel by")'
-        ' or contains(@content-desc," reactions, ")]'
+        ' or contains(@content-desc," reactions, ")'
+        ' or @content-desc="Photo"]'
     )
     for node in root.xpath(landmarks):
         node.set("content-desc", "")

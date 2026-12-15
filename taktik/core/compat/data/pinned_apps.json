@@ -20,7 +20,7 @@
           "android": "16 (One UI)",
           "screen": "720 × 1600",
           "navigation": "three-button",
-          "evidence": "53 captured screens read offline in tests; no live run yet."
+          "evidence": "90 captured screens read offline in tests; no live run yet."
         }
       ]
     }
