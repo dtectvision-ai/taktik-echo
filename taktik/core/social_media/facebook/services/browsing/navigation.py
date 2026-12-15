@@ -814,6 +814,10 @@ class Facebook:
             self._feedback = None
             self._expected = account
             self.workflow, self.query, self.search_tab = workflow, query, search_tab
+            # A resumed Facebook reopens wherever it was left, often mid-feed where nothing
+            # proves Home; a fresh process opens Home at its head.
+            self.phone.command("stop", PACKAGE).require()
+            self.phone.wait(0.5, purpose="readiness")
             self.phone.command("launch", PACKAGE).require()
             self.phone.wait(0.5, purpose="readiness")
             self._verify_account(account)

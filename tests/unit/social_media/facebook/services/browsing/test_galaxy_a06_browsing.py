@@ -253,3 +253,24 @@ def test_a_swipe_that_stalls_at_the_loaded_end_waits_before_the_next(a06):
     assert pauses["galaxy-a06/stalled"] >= 3
     assert pauses["galaxy-a06/feed-swipe-1"] < 3
     assert pauses["galaxy-a06/feed-swipe-2"] < 3
+
+
+def test_startup_launches_a_fresh_facebook_so_home_opens_at_its_head(a06):
+    """A resumed Facebook reopens mid-feed (captured: home-reopened-midfeed), where no post can
+    prove Home; startup stops the app first so it opens Home at the top."""
+    a06.screen = "galaxy-a06/home-reopened-midfeed"
+    original = a06.app_stop
+
+    def app_stop(package):
+        original(package)
+        a06.screen = "galaxy-a06/home-top"
+
+    a06.app_stop = app_stop
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    assert browser.browsing_valid
+    assert a06.lifecycle[:2] == [
+        ("stop", "com.facebook.katana"),
+        ("start", "com.facebook.katana"),
+    ]
+    assert a06.taps[0] == "Profile, tab 4 of 6"

@@ -183,7 +183,8 @@ def test_pending_startup_honors_session_boundaries(pending, interruption):
     }[interruption]
     with pytest.raises(error):
         browser.start(ACCOUNT, "home")
-    assert waits == [0.5, 0.3]
+    # After the app stop, after the launch, then one readiness wait on the pending read.
+    assert waits == [0.5, 0.5, 0.3]
     assert replay.reads == 1
     assert not replay.taps and not replay.gestures
     assert not browser.browsing_valid

@@ -57,6 +57,7 @@ class Replay:
         self.screen = screen
         self.size = size
         self.launches = []
+        self.lifecycle = []
         self.taps = []
         self.gestures = []
         self.next_scroll = "advance-home"
@@ -106,6 +107,10 @@ class Replay:
 
     def app_start(self, package):
         self.launches.append(package)
+        self.lifecycle.append(("start", package))
+
+    def app_stop(self, package):
+        self.lifecycle.append(("stop", package))
 
     def screenshot(self):
         return Image.new("RGB", self.window_size())

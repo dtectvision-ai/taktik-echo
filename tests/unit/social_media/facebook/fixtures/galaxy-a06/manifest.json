@@ -297,6 +297,12 @@
       "synthetic_variant": false,
       "anonymized": true
     },
+    "home-reopened-midfeed.xml": {
+      "sha256": "cd2ce200aadb040accbb02feaafe88048de3a978af1cbaec797b9fa7c1a84e69",
+      "source_sha256": "658c898cb69f95a74b183efa9d602c8a5f6ae5bd5d9f34401b633d0bec405b55",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
     "feed-swipe-0.xml": {
       "sha256": "d0cef9b1c7fc587d8c55541e4c2b01292bc205d59855d0c8dc1dd790dafadcc3",
       "source_sha256": "be02e6ede8be4d90c68ee5b58717363711a6f96cbf7de457cf09b6f5c10d21fb",
