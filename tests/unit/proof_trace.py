@@ -1,12 +1,8 @@
-"""Proof traces: the calls a flow really makes between named components, for a pull request's proof page.
+"""Record calls between named components during a test.
 
-A proof test asks the `proof_flow` fixture for a flow, spies on the real objects the flow crosses,
-drives the flow from its entry point and asserts on the outcome it records. With `TAKTIK_PROOF_TRACES`
-naming a folder, each flow is written there as `<flow name>.json` once its test has ended, in the trace
-format the `pr-proof` skill renders; without it the test runs and writes nothing. Every test that uses
-the fixture carries the `proof` marker, so `python -m pytest -m proof` runs them all.
-
-How to write a proof test: docs/proof-tests.md.
+The proof_flow fixture marks tests for selection with python -m pytest -m proof.
+Set TAKTIK_PROOF_TRACES to save each flow as a local JSON file when its test ends.
+See docs/proof-tests.md for examples.
 """
 
 from __future__ import annotations
