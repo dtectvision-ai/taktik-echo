@@ -357,6 +357,9 @@ Home drags keep the source's header and body while a controlled drag can keep th
 A different author, audience, timestamp or caption read over the same tail refuses continuation, and changed counts prove nothing.
 Cards with a Reel or video are left out: playing media can change height and carry the rows below it without a scroll.
 A caption sits on its media within bounds rounding, as the Galaxy A06 lays it out a pixel above, so a post's body keeps proving movement after its header has left the top.
+A post entering at the viewport bottom is read a field at a time: its name, then its audience, then its caption.
+Across one swipe it remains the same post while it only fills fields the earlier read had not reached, so the name and audience it already showed prove movement as its caption appears.
+A changed author, audience or caption makes it another post, which proves nothing.
 
 A Facebook window whose content extends past the window's own bounds is still sliding and reads as `window_moving`; Home return waits for it, and Profile Settings must read the same twice before its first scroll.
 A window made only of text-handle views belongs to the focused field: the reader and the text-field resolver ignore it, and taps on the field avoid it.

@@ -176,6 +176,39 @@ def motion(before, after):
     return None
 
 
+def extends(earlier, later):
+    """The later key only fills fields the earlier read had not reached; none of them changed."""
+    return earlier[0] == later[0] and all(
+        not earlier[field] or earlier[field] == later[field] for field in (1, 2)
+    )
+
+
+def revealed_posts(before, after):
+    """Map each post that entered at the viewport bottom to the identity it was read with.
+
+    Entering from below, a post's header and caption are read a field at a time, so its key
+    grows between reads. The fields it lacked were still below the screen; a field that
+    changed contradicts it.
+    """
+    earlier = Counter(p.navigation_key for p in before.posts if p.navigation_key)
+    later = Counter(p.navigation_key for p in after.posts if p.navigation_key)
+    entering = [
+        post.navigation_key
+        for post in before.posts
+        if post.navigation_key
+        and earlier[post.navigation_key] == 1
+        and post.navigation_key not in later
+        and post.bounds[3] >= before.viewport[3]
+    ]
+    result = {}
+    for key, count in later.items():
+        matches = [old for old in entering if extends(old, key)]
+        if count == 1 and key not in earlier and len(matches) == 1:
+            result[key] = matches[0]
+    claimed = Counter(result.values())
+    return {key: old for key, old in result.items() if claimed[old] == 1}
+
+
 def landmark_motion(before, after):
     reel_tails = moving_reel_tails(before, after)
     if before.viewport is not None:
@@ -186,7 +219,7 @@ def landmark_motion(before, after):
             if module.owner is not None:
                 module_owners.setdefault(module.key, set()).add(module.owner)
 
-    def anchors(screen):
+    def anchors(screen, revealed):
         if screen.kind == "own_settings":
             return [
                 ((), s, False)
@@ -225,7 +258,7 @@ def landmark_motion(before, after):
                     ):
                         result.append(
                             (
-                                post.navigation_key,
+                                revealed.get(post.navigation_key, post.navigation_key),
                                 span,
                                 span.text in post.navigation_key[2],
                             )
@@ -246,7 +279,10 @@ def landmark_motion(before, after):
         owner, span, _ = anchor
         return owner, span.text, span.bounds[0], span.bounds[2]
 
-    previous_anchors, current_anchors = anchors(before), anchors(after)
+    previous_anchors = anchors(before, {})
+    current_anchors = anchors(
+        after, revealed_posts(before, after) if before.viewport is not None else {}
+    )
     old_counts = Counter(key(s) for s in previous_anchors)
     new_counts = Counter(key(s) for s in current_anchors)
     old = {key(s): s for s in previous_anchors if old_counts[key(s)] == 1}

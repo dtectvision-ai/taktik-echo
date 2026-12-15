@@ -434,3 +434,54 @@ def test_advance_proves_movement_after_the_source_header_leaves_the_top(a06, car
     assert len(distances) == len(frames)
     # No post is read for the source any more, and the successor has only begun to show.
     assert [p.observable for p in screen(frames[-1]).posts] == [False]
+
+
+# Captured: below the source, the next post shows its name and audience, then its caption.
+REVEALED = [f"feed-revealed-successor-{i}" for i in range(4)]
+
+
+def entering_alone(index, change=None):
+    """Synthetic: a capture with the source's card gone, so only the post entering from below can
+    show the feed moved; `change` rewrites one of that post's fields."""
+    root = etree.fromstring(xml("galaxy-a06/" + REVEALED[index]).encode())
+    menu = root.xpath('.//*[@content-desc="More options for Jessica Parson’s post"]')[0]
+    card = next(
+        node
+        for node in menu.iterancestors()
+        if node.getparent().get("class") == "androidx.recyclerview.widget.RecyclerView"
+    )
+    card.getparent().remove(card)
+    text = etree.tostring(root, encoding="unicode")
+    return text.replace(*change) if change else text
+
+
+def advancing_into(a06, index, change=None):
+    """Advance from the source through the captures, the last with only the entering post."""
+    a06.screens["galaxy-a06/entering-alone"] = entering_alone(index, change)
+    return advancing(a06, [*REVEALED[:index], "entering-alone"])
+
+
+def test_a_post_revealing_its_header_from_below_proves_movement(a06):
+    # Its caption appears in the last capture: the name and audience it showed before prove it.
+    browser, distances = advancing_into(a06, 2)
+    assert browser.observe().author_display_name == "Jessica Parson"
+    with pytest.raises(KeyboardInterrupt, match="end of captured evidence"):
+        browser.advance()
+    assert len(distances) == 3
+
+
+@pytest.mark.parametrize(
+    "index,change",
+    [
+        (2, ("T.j. OBrien", "Other Author")),
+        (2, ("18h•Shared with: Public", "19h•Shared with: Public")),
+        (3, ("Disgusting!!!", "Delightful!!!")),
+    ],
+    ids=["author", "audience", "caption"],
+)
+def test_a_post_whose_header_changes_from_below_stops_advance(a06, index, change):
+    browser, distances = advancing_into(a06, index, change)
+    with pytest.raises(InteractionError, match="context was lost"):
+        browser.advance()
+    assert len(distances) == index
+    assert not browser.browsing_valid
