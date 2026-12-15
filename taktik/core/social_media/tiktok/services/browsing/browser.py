@@ -80,6 +80,15 @@ class TikTok(NativeAppBrowser):
             raise PlatformError("The TikTok control is missing or ambiguous.")
         return choices[0]
 
+    def _await_one(self, selectors):
+        """Find one control on the screen a navigation tap is still opening."""
+        for _ in range(6):
+            choices = nodes(self.snapshot(), selectors, (0, 0, self.width, self.height))
+            if len(choices) == 1:
+                return choices[0]
+            self.sleep(0.4)
+        raise PlatformError("The TikTok control is missing or ambiguous.")
+
     def _position(self, view):
         previous = getattr(self, "photo_position", None)
         if view.media_type == "photo":
@@ -224,7 +233,7 @@ class TikTok(NativeAppBrowser):
                     SEARCH_SELECTORS,
                 )
 
-                self.tap(self._one(self.snapshot(), SEARCH_SELECTORS.top_tab))
+                self.tap(self._await_one(SEARCH_SELECTORS.top_tab))
                 selectors = (
                     SEARCH_SELECTORS.video_result_cell
                     + SEARCH_SELECTORS.video_result_container
@@ -232,15 +241,17 @@ class TikTok(NativeAppBrowser):
                 if not self._open_result(selectors, empty=SEARCH_SELECTORS.no_results):
                     self.workflow = workflow
                     return
+                # A video still loading shows its cover, as a result cell does, so
+                # only the results page tells whether the post opened.
                 for _ in range(6):
                     root = self.snapshot()
-                    if not nodes(root, selectors):
+                    if not nodes(root, SEARCH_SELECTORS.results_page):
                         break
                     self.sleep(0.4)
                 else:
                     self._open_result(selectors)
                 root = self.snapshot()
-                if nodes(root, SEARCH_SELECTORS.results_page + selectors):
+                if nodes(root, SEARCH_SELECTORS.results_page):
                     raise PlatformError(
                         "TikTok did not open a post from search results."
                     )
@@ -257,7 +268,7 @@ class TikTok(NativeAppBrowser):
                 )
 
                 self._search_results(target)
-                self.tap(self._one(self.snapshot(), SEARCH_SELECTORS.users_tab))
+                self.tap(self._await_one(SEARCH_SELECTORS.users_tab))
                 self._open_result(
                     SEARCH_SELECTORS.user_result_selectors_for_username(target)
                 )
@@ -288,7 +299,7 @@ class TikTok(NativeAppBrowser):
         self.go_tab("home_tab")
         search = NAVIGATION_SELECTORS.search_button
         self.tap(self._one(self.snapshot(), search))
-        field = self._one(self.snapshot(), SEARCH_SELECTORS.search_input)
+        field = self._await_one(SEARCH_SELECTORS.search_input)
         resource_id = field.get("resource-id")
         if not resource_id:
             raise PlatformError(

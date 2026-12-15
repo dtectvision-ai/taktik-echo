@@ -12,6 +12,7 @@ from unit.paths import CORE
 from unit.shared.captured_screen_phone import CapturedScreenPhone
 
 from taktik.core.compat.selectors import platforms
+from taktik.core.compat.selectors.setup import apply_version_overrides
 from taktik.core.shared.browsing import ActionResult, FeedEmpty, PlatformError
 from taktik.core.shared.phone_interaction import Phone, Result, Status
 from taktik.core.shared.platform_browser import PlatformBrowser
@@ -170,3 +171,78 @@ def test_a_search_tiktok_answers_with_no_results_reads_as_an_empty_feed():
     browser.workflow = "search"
     with pytest.raises(FeedEmpty):
         browser.observe(0, 1.0)
+
+
+@pytest.fixture
+def on_47_0_3():
+    apply_version_overrides("tiktok", "47.0.3")
+    yield
+    apply_version_overrides("tiktok", "43.1.4")
+
+
+def test_a_search_result_still_showing_its_cover_counts_as_opened(
+    on_47_0_3, monkeypatch
+):
+    """A video that is still loading shows its cover image, as a result cell does."""
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    screen = CapturedScreenPhone(
+        {
+            "results": capture("tt4703_en_search_results_grid"),
+            "post": capture("tt4703_en_search_result_loading_cover"),
+        },
+        "results",
+        size=(1080, 2340),
+        package="com.zhiliaoapp.musically",
+        selector_platforms=("tiktok",),
+    )
+
+    def tap(x, y):
+        screen.inputs.append(("tap", x, y))
+        if y > 400:  # Below the tabs, the tap lands on a result.
+            screen.screen = "post"
+
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "air strikes")
+
+    assert browser.workflow == "search"
+    assert [step[0] for step in screen.inputs].count("tap") == 2
+
+
+def test_search_waits_for_the_results_page_after_submitting(on_47_0_3, monkeypatch):
+    """The first read after submitting can still show the search page."""
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    screen = CapturedScreenPhone(
+        {
+            "typed": capture("tt4703_en_search_query_typed"),
+            "results": capture("tt4703_en_search_results_grid"),
+            "post": capture("tt4703_en_search_result_loading_cover"),
+        },
+        "typed",
+        size=(1080, 2340),
+        package="com.zhiliaoapp.musically",
+        selector_platforms=("tiktok",),
+    )
+    show = screen.dump_hierarchy
+
+    def dump_hierarchy():
+        xml = show()
+        if screen.screen == "typed":
+            screen.screen = "results"
+        return xml
+
+    def tap(x, y):
+        screen.inputs.append(("tap", x, y))
+        if y > 400:
+            screen.screen = "post"
+
+    screen.dump_hierarchy = dump_hierarchy
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "air strikes")
+
+    assert browser.workflow == "search"
