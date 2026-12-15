@@ -157,3 +157,13 @@ What the captures showed about the hierarchy:
 - In a post detail, the header node between its description and `post_metadata` is the community's icon, which opens the community.
 - The prompt for a birthday is `age_gating_title_testTag` with `not_now_button_testTag`, drawn in Reddit's own window over the profile it gates.
 - A profile may show `profile_name` and `profile_description` with no `profile_username_text`; `profile_details_loaded_content` holds it either way.
+
+## Prompts after an upvote
+
+The XML fragments under `prompts/` come from Reddit 2026.48.2 (2648040) on Android 13, English, 1080 x 2340, on 2026-12-15.
+Only the share sheet and the separate rating window are retained. Neither contains account or post data.
+The replay scales each fragment to the fixture size and places the rating window over an existing feed capture.
+The original private captures stay off the repository.
+
+- `upvote-share.xml` from capture SHA-256 `af2d09da3611f24e96202fefa03ec073625d5dddbaf332206439ca88d7214646`.
+- `rating.xml` from capture SHA-256 `7d85c1bc0f187315d7d399cea5e07694811f193c2740c0dd0e299b33c1a0f59f`.

@@ -30,6 +30,7 @@ from taktik.core.social_media.reddit.ui.screen import (
 APP = APPS["reddit"]
 POLLS = 20
 POLL_SECONDS = 0.5
+RATING_WAIT_SECONDS = 2
 INPUT_SECONDS = 0.3
 SCROLL_SECONDS = 0.5
 MAX_SCROLLS = 8
@@ -330,7 +331,7 @@ class Reddit:
     def _feed_after_scroll(self):
         """The feed after a scroll; an overlay the scroll opened gets one Back."""
         screen = self._snapshot()
-        if not self.feed.shows(screen):
+        if not self.feed.shows(screen) and screen.kind != "rating_prompt":
             self._back()
             screen = self._snapshot()
         if not self.feed.shows(screen):
@@ -351,8 +352,17 @@ class Reddit:
         """Leave the overlays, an inspection's visits, the search and the communities opened from
         it, so that the app's tabs show again."""
         stacked = SEARCH_SCREENS | OVERLAYS | VISITS
-        # Any dialog or drawer may be the overlay found here, and the Back key dismisses each.
         screen = self._leave(screen, stacked, keyed=OVERLAYS)
+        if screen.kind == "rating_prompt":
+            # Back moves the page behind the rating window. Let it expire, then start afresh
+            # once if it persists. The profile must still verify before we enter any feed.
+            self.phone.wait(RATING_WAIT_SECONDS, purpose="readiness")
+            screen = self._settled()
+            if screen.kind == "rating_prompt":
+                screen = self._restart()
+            screen = self._leave(screen, stacked, keyed=OVERLAYS)
+            if screen.kind == "rating_prompt":
+                raise RedditError.unsupported("Reddit still shows the rating prompt.")
         if screen.kind in stacked:
             raise RedditError.unsupported(f"Reddit does not leave {screen.kind}.")
         return screen
@@ -528,11 +538,14 @@ class Reddit:
         bars."""
         if screen.kind != "feed":
             return False
+        self._restart()
+        return True
+
+    def _restart(self):
         self.guard.check()
         self.phone.command("stop", APP["package"]).require()
         self.phone.wait(APP["stop_wait"], purpose="readiness")
-        self._in_front()
-        return True
+        return self._in_front()
 
     def _scroll_region(self, screen):
         region = screen.scroll_region(screen.size[0] * NARROWEST_REGION)

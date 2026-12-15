@@ -26,6 +26,8 @@ from taktik.core.social_media.reddit.ui.labels import (
     MEMBERSHIP,
     NEXT_COMMENT,
     POST_MENU,
+    RATING_CHOICES,
+    RATING_QUESTION,
     SEND,
     YOU,
 )
@@ -47,6 +49,7 @@ OVERLAYS = frozenset(
         "media_viewer",
         "post_menu",
         "sheet",
+        "share_nudge",
         "leave_dialog",
         "age_gate",
         "unknown",
@@ -60,6 +63,8 @@ STATUS_BAR = "com.android.systemui:id/status_bar"
 COMMUNITY_MENU = "com.reddit.frontpage:id/community_drawer_container"
 TOP_BAR = "home_revamp_m1_app_bar"
 SHEET = "bottom_sheet_layout"
+SHARE_NUDGE = "upvote_share_nudge_content"
+TOAST = f"{PACKAGE}:id/toast"
 DIALOG_MESSAGE = "android:id/message"
 COMMUNITY_TOOLBAR = "subreddit_toolbar"
 HEADER_MEMBERSHIP = "subreddit_join_button"
@@ -145,7 +150,8 @@ class Screen:
     `post_menu` (the menu of a post, from its detail or a long press on its title), `sheet` (a
     bottom sheet such as the welcome of a joined community), `leave_dialog` (the question before
     leaving a community), `user_profile` (another user's profile), `age_gate` (the prompt for a
-    birthday Reddit shows before mature content) or `unknown`.
+    birthday Reddit shows before mature content), `share_nudge` (the share sheet after an upvote),
+    `rating_prompt` (the floating app rating question) or `unknown`.
 
     `controls` maps the label of each clickable control browsing may use to its bounds: the
     bottom navigation, the Home tabs, the search bar, the search tabs, the suggested communities as
@@ -250,6 +256,8 @@ def read_screen(xml, size):
     root = etree.fromstring(xml.encode("utf-8"))
     ids = {node.get("resource-id"): node for node in root.iter("node")}
     kind = screen_kind(root, ids)
+    if kind == "rating_prompt":
+        return Screen(kind, tuple(size))
     screen = Screen(kind, tuple(size), controls(root, ids, kind))
     if kind == "profile":
         username = ids.get(USERNAME)
@@ -292,7 +300,7 @@ def screen_kind(root, ids):
     if AGE_GATE in ids:
         return "age_gate"
     if dialog_shown(root):
-        return "unknown"
+        return "rating_prompt" if rating_prompt(ids) else "unknown"
     if shown(ids.get(COMMUNITY_MENU)):
         return "community_menu"
     if "fbp_screen" in ids:
@@ -300,7 +308,7 @@ def screen_kind(root, ids):
     if "action_item_list" in ids:
         return "post_menu"
     if SHEET in ids:
-        return "sheet"
+        return "share_nudge" if SHARE_NUDGE in ids else "sheet"
     if "post_detail_scaffold" in ids:
         return "post_detail" if "feed_lazy_column" in ids else "loading"
     # Some profiles show a display name and a description but no `u/` username line.
@@ -367,6 +375,19 @@ def membership_action(node):
     """The action a membership control offers, or None for a node that is no such control."""
     found = MEMBERSHIP.fullmatch(node.get("content-desc") or "")
     return found["action"] if found else None
+
+
+def rating_prompt(ids):
+    """Only the floating app rating question. Back would act on the screen behind it."""
+    toast = ids.get(TOAST)
+    if toast is None:
+        return False
+    labels = {node.get("resource-id"): node.get("text") for node in toast.iter("node")}
+    return (
+        labels.get(f"{TOAST}_message") == RATING_QUESTION
+        and (labels.get(f"{TOAST}_button_1"), labels.get(f"{TOAST}_button_2"))
+        == RATING_CHOICES
+    )
 
 
 def dialog_shown(root):
