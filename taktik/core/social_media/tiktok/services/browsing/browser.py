@@ -232,15 +232,17 @@ class TikTok(NativeAppBrowser):
                 if not self._open_result(selectors, empty=SEARCH_SELECTORS.no_results):
                     self.workflow = workflow
                     return
+                # A video still loading shows its cover, as a result cell does, so
+                # only the results page tells whether the post opened.
                 for _ in range(6):
                     root = self.snapshot()
-                    if not nodes(root, selectors):
+                    if not nodes(root, SEARCH_SELECTORS.results_page):
                         break
                     self.sleep(0.4)
                 else:
                     self._open_result(selectors)
                 root = self.snapshot()
-                if nodes(root, SEARCH_SELECTORS.results_page + selectors):
+                if nodes(root, SEARCH_SELECTORS.results_page):
                     raise PlatformError(
                         "TikTok did not open a post from search results."
                     )
