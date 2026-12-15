@@ -13,6 +13,7 @@ from taktik.core.shared.phone_interaction import Phone
 from taktik.core.shared.phone_interaction._device import TaktikDevice
 
 FIXTURES = Path(__file__).parent / "fixtures"
+LAUNCHER = "com.android.launcher3"
 
 
 @functools.cache
@@ -64,6 +65,8 @@ class Replay:
         self.version_name = "587.0.0.39.55"
         self.version_code = 707414324
         self.installed = True
+        # Home puts the launcher in front of whatever app is there, until the next launch.
+        self.at_launcher = False
         self.now = 0
         self.screens = {}
         self.transitions = {}
@@ -80,13 +83,15 @@ class Replay:
 
     def shell(self, args, **kwargs):
         if args == WINDOW_DISPLAYS_COMMAND:
-            output = focused_dump(self.foreground())
+            output = focused_dump(LAUNCHER if self.at_launcher else self.foreground())
         elif args[:2] == ["am", "get-current-user"]:
             output = "0"
         elif args[:3] == ["pm", "list", "packages"]:
             output = "package:com.facebook.katana" if self.installed else ""
         elif args[:2] == ["dumpsys", "package"]:
             output = f"Packages:\n  Package [com.facebook.katana] (fixture):\n    versionName={self.version_name}\n    versionCode={self.version_code} minSdk=26\n    User 0: installed=true hidden=false\n"
+        elif args[:3] == ["cmd", "package", "resolve-activity"]:
+            output = LAUNCHER + "/.Launcher"
         else:
             raise AssertionError(args)
         return SimpleNamespace(output=output, exit_code=0)
@@ -108,6 +113,7 @@ class Replay:
     def app_start(self, package):
         self.launches.append(package)
         self.lifecycle.append(("start", package))
+        self.at_launcher = False
 
     def app_stop(self, package):
         self.lifecycle.append(("stop", package))
@@ -153,7 +159,7 @@ class Replay:
         elif key == "back" and self.screen in {"own-settings", "own-settings-link"}:
             self.screen = "own-profile"
         elif key == "home":
-            return
+            self.at_launcher = True
         else:
             raise AssertionError((self.screen, key))
 

@@ -70,6 +70,12 @@ def keyboard_transport(monkeypatch):
     keyboard._original_ime.clear()
 
 
+HOME_ACTIVITY = (
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\n"
+    "example.home/.HomeActivity"
+)
+
+
 class Clock:
     def __init__(self):
         self.now = 0
@@ -89,7 +95,7 @@ class Device:
         self.double_click = Mock()
         self.swipe = Mock()
         self.swipe_points = Mock()
-        self.press = Mock()
+        self.press = Mock(side_effect=self._press)
         self.app_start = Mock()
         self.app_stop = Mock()
         self.foreground = Mock(return_value="example.app")
@@ -120,10 +126,16 @@ class Device:
             return False
         self.info["text"] = text
 
+    def _press(self, key):
+        if key == "home":
+            self.foreground.return_value = "example.home"
+
     def _shell(self, args, **kwargs):
         answer = ""
         if args == WINDOW_DISPLAYS_COMMAND:
             answer = focused_dump(self.foreground())
+        elif args[:3] == ["cmd", "package", "resolve-activity"]:
+            answer = HOME_ACTIVITY
         elif args[:3] == ["settings", "get", "secure"]:
             answer = self.ime
         elif args[:2] == ["ime", "list"]:
@@ -838,25 +850,11 @@ def test_a_named_platform_nobody_registered_fails_the_connection_with_its_name(
     )
 
 
-HOME_ACTIVITY = (
-    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\n"
-    "example.home/.HomeActivity"
-)
-
-
 def home_screen_session(foreground):
     phone, raw, _ = session()
     # uiautomator answers False to a Home press that causes no window update.
     raw.press = Mock(return_value=False)
     raw.foreground.return_value = foreground
-    answer_settings = raw.shell.side_effect
-
-    def shell(args, **kwargs):
-        if args[:3] == ["cmd", "package", "resolve-activity"]:
-            return SimpleNamespace(output=HOME_ACTIVITY, exit_code=0)
-        return answer_settings(args, **kwargs)
-
-    raw.shell.side_effect = shell
     return phone, raw
 
 
@@ -900,6 +898,52 @@ def test_rejected_home_away_from_the_launcher_stays_uncertain():
     result = phone.close()
     assert result.status == Status.UNCERTAIN
     assert "rejected" in result.detail
+
+
+def test_close_fails_when_home_never_brings_the_launcher_in_front():
+    phone, raw, _ = session()
+    # uiautomator accepts the press, but the app stays in front.
+    raw.press = Mock(return_value=True)
+    result = phone.close()
+    assert result.status == Status.FAILED
+    assert raw.foreground() == "example.app"
+
+
+@pytest.mark.parametrize("in_front", ["example.home", "example.app"])
+def test_close_leaves_the_launcher_in_front_after_a_cancelled_launch_lands(in_front):
+    """A launch cut off on the host by cancellation still reaches the phone, here during
+    close: while a Home press is rejected over the launcher a stop left in front, or just
+    after a press that brought the launcher over the app."""
+    phone, raw, clock = session()
+    front, landing = [in_front], []
+
+    def foreground():
+        if landing and clock.now >= landing[0]:
+            landing.clear()
+            front[0] = "example.app"
+        return front[0]
+
+    def press(key):
+        # uiautomator waits for a window change and rejects the press when none comes.
+        if foreground() == "example.home":
+            clock.sleep(1.4)
+            return False
+        front[0] = "example.home"
+
+    def launch(package):
+        landing.append(clock.now + 0.5)
+        raise KeyboardInterrupt
+
+    raw.foreground.side_effect = foreground
+    raw.press.side_effect = press
+    raw.app_start.side_effect = launch
+    with pytest.raises(KeyboardInterrupt):
+        phone.command("launch", "example.app")
+    result = phone.close()
+    assert result.status == Status.SUCCESS, result.detail
+    assert not landing
+    clock.sleep(1)
+    assert foreground() == "example.home"
 
 
 def test_keyboard_is_selected_before_a_platform_focuses_a_field_and_restored_on_close():
