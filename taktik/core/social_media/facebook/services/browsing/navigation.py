@@ -33,6 +33,10 @@ MAX_GESTURES = 32
 SCROLL_TRAVEL_RATIO = 0.55
 HEADER_CLEARANCE = 0.0444
 SHIFT_SPREAD = 0.0028
+# A swipe that moves the feed less than this share of its travel has reached the end of what
+# Facebook has loaded so far; the next swipe waits until Facebook can load more.
+STALLED_TRAVEL = 0.5
+FEED_LOAD_WAIT = 3.0
 
 
 def caption_edge_shift(previous, current, edge, tolerance):
@@ -1125,6 +1129,7 @@ class Facebook:
             exclude=exclude,
         ).require()
         self.phone.wait(0.4, purpose="readiness")
+        return distance
 
     def advance(self):
         with self._operation():
@@ -1141,7 +1146,7 @@ class Facebook:
                 for i, post in enumerate(screen.posts):
                     if i > index and post.observable:
                         return self._select(screen, i)
-                self._gesture(screen, page=self.workflow == "reels")
+                travel = self._gesture(screen, page=self.workflow == "reels")
                 after = self._snapshot()
                 after = self._context(after, reference=screen, scrolling=True)
                 if self.workflow == "reels":
@@ -1169,6 +1174,8 @@ class Facebook:
                 else:
                     shift = motion(screen, after)
                     if shift is not None:
+                        if abs(shift) < travel * STALLED_TRAVEL:
+                            self.phone.wait(FEED_LOAD_WAIT, purpose="readiness")
                         cursor += shift
                         slack = bounds_tolerance(after.size)
                         index = (

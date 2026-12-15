@@ -1,5 +1,6 @@
 """Facebook browsed on a second phone: replays of Galaxy A06 captures (Android 16, edge to edge)."""
 
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -207,3 +208,48 @@ def test_account_verification_waits_for_settings_at_rest_before_scrolling(a06):
     browser.start(ACCOUNT, "home")
     assert browser.browsing_valid
     assert read_at_gesture == settings[:3]
+
+
+def lagging(name, travel):
+    """Synthetic: a captured feed screen whose list moved only `travel` pixels further, as it
+    does when a swipe reaches the end of what Facebook has loaded."""
+    root = etree.fromstring(xml("galaxy-a06/" + name).encode())
+    facebook = next(w for w in root if w.get("package") == "com.facebook.katana")
+    for node in facebook.iter("node"):
+        left, top, right, bottom = map(
+            int, node.get("bounds").replace("][", ",").strip("[]").split(",")
+        )
+        if top > 43:
+            node.set(
+                "bounds", f"[{left},{max(43, top - travel)}][{right},{bottom - travel}]"
+            )
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_a_swipe_that_stalls_at_the_loaded_end_waits_before_the_next(a06):
+    a06.screens["galaxy-a06/home-feed"] = with_tabs("feed-swipe-0")
+    a06.screens["galaxy-a06/stalled"] = lagging("feed-swipe-1", 20)
+    for tab in ("Home, tab 1 of 6", "All, 1 of 3"):
+        a06.transitions["galaxy-a06/own-profile-top", tab] = "galaxy-a06/home-feed"
+    swipes = iter(
+        ["galaxy-a06/feed-swipe-1", "galaxy-a06/stalled", "galaxy-a06/feed-swipe-2"]
+        + ["galaxy-a06/feed-swipe-3"]
+    )
+    swiped_at = []
+
+    def swipe(points, duration):
+        swiped_at.append((a06.screen, a06.now))
+        a06.gestures.append(points)
+        a06.screen = next(swipes)
+
+    browser = FacebookBrowser(a06.phone, {"home"})
+    browser.start(ACCOUNT, "home")
+    a06.swipe_points = swipe
+    assert browser.observe().author_display_name == "Roya News English"
+    browser.advance()
+    assert browser.observe().author_display_name == "Nick Raley"
+    # How long each screen a swipe landed on stayed before the next swipe.
+    pauses = {screen: later - now for (_, now), (screen, later) in pairwise(swiped_at)}
+    assert pauses["galaxy-a06/stalled"] >= 3
+    assert pauses["galaxy-a06/feed-swipe-1"] < 3
+    assert pauses["galaxy-a06/feed-swipe-2"] < 3
