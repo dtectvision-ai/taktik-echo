@@ -972,3 +972,20 @@ def test_keyboard_selection_without_taktik_keyboard_keeps_the_user_keyboard(avai
     assert raw.ime == "user/.Keyboard"
     assert phone.close().status == Status.SUCCESS
     assert raw.ime == "user/.Keyboard"
+
+
+def test_a_back_that_only_hides_the_keyboard_succeeds():
+    phone, raw, _ = session()
+    # uiautomator answers False when Back changes no window content within a
+    # second, as when it only hides the keyboard over TikTok's search page.
+    raw.press = Mock(return_value=False)
+    result = phone.command("back")
+    assert result.status == Status.SUCCESS, result.detail
+    raw.press.assert_called_once_with("back")
+
+
+def test_a_back_the_transport_failed_stays_uncertain():
+    phone, raw, _ = session()
+    raw.press = Mock(side_effect=OSError("adb connection reset"))
+    result = phone.command("back")
+    assert result.status == Status.UNCERTAIN
