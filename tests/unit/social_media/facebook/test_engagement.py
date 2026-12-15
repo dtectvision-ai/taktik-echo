@@ -426,7 +426,9 @@ def test_page_unfollow_uses_explicit_native_action_and_profile_return(running):
         "read_error",
     ],
 )
-def test_unfollow_reconciles_rejected_back_only_with_a_verified_relationship(running, outcome):
+def test_unfollow_reconciles_rejected_back_only_with_a_verified_relationship(
+    running, outcome
+):
     from lxml import etree
 
     replay, browser, source = running
