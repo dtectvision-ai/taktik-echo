@@ -131,6 +131,7 @@ def test_unrecognized_or_actionable_layout_is_not_delayed(pending, change):
     elif change == "missing-status":
         bar = window.xpath('.//*[@resource-id="android:id/statusBarBackground"]')[0]
         window.remove(bar)
+        root.remove(root[1])
     data = (
         "<invalid"
         if change == "malformed"
@@ -182,7 +183,8 @@ def test_pending_startup_honors_session_boundaries(pending, interruption):
     }[interruption]
     with pytest.raises(error):
         browser.start(ACCOUNT, "home")
-    assert waits == [0.5, 0.3]
+    # After the app stop, after the launch, then one readiness wait on the pending read.
+    assert waits == [0.5, 0.5, 0.3]
     assert replay.reads == 1
     assert not replay.taps and not replay.gestures
     assert not browser.browsing_valid

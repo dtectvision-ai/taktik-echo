@@ -87,7 +87,7 @@ def retained_photo(expanded, current, screen):
     return (
         contraction > 0
         and before.bounds[0::2] == after.bounds[0::2]
-        and before.bounds[3] == after.bounds[3] == screen.size[1]
+        and before.bounds[3] == after.bounds[3] >= screen.viewport[3]
         and before.bounds[1] - old_body[3] == after.bounds[1] - new_body[3] > 0
         and after.bounds[1] < screen.viewport[3]
     )

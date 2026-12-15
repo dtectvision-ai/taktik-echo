@@ -41,6 +41,28 @@ def _overlaps(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+TEXT_HANDLES = {
+    "android:id/insertion_handle",
+    "android:id/selection_start_handle",
+    "android:id/selection_end_handle",
+}
+
+
+def text_handles_only(window):
+    """A window the platform opens to draw a field's cursor or selection handles, and nothing else."""
+    nodes = list(window.iter("node"))
+    return any(n.get("resource-id") in TEXT_HANDLES for n in nodes) and all(
+        n.get("resource-id") in TEXT_HANDLES
+        or (
+            not n.get("resource-id")
+            and not n.get("text")
+            and not n.get("content-desc")
+            and len(n)
+        )
+        for n in nodes
+    )
+
+
 def resolve_field(xml, size, locator):
     try:
         parser = etree.XMLParser(resolve_entities=False, no_network=True)
@@ -49,7 +71,12 @@ def resolve_field(xml, size, locator):
         raise InteractionError("Cannot read the text field hierarchy.") from error
     if root.tag != "hierarchy" or root.getroottree().docinfo.doctype:
         raise InteractionError("Cannot read the text field hierarchy.")
-    windows = [node for node in root if node.get("package") == locator.package]
+    handles = [node for node in root if text_handles_only(node)]
+    windows = [
+        node
+        for node in root
+        if node.get("package") == locator.package and node not in handles
+    ]
     if len(windows) != 1:
         raise InteractionError("The text field window is missing or ambiguous.")
     window = windows[0]
@@ -85,7 +112,7 @@ def resolve_field(xml, size, locator):
     ):
         raise InteractionError("The text field is clipped or has invalid bounds.")
     for other in root:
-        if other is window:
+        if other is window or other in handles:
             continue
         other_rect = bounds(other)
         if other_rect is None or _overlaps(rect, other_rect):
@@ -100,7 +127,12 @@ def resolve_field(xml, size, locator):
         other_rect = bounds(node)
         if other_rect is None or _overlaps(rect, other_rect):
             raise InteractionError("Another app control obscures the text field.")
-    exclusions = []
+    # A tap on a handle drags the cursor instead of focusing the field.
+    exclusions = [
+        handle_rect
+        for handle in handles
+        if (handle_rect := bounds(handle)) and _overlaps(rect, handle_rect)
+    ]
     for node in field.iterdescendants():
         if any(
             node.get(flag) == "true"

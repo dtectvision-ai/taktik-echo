@@ -170,3 +170,14 @@ def test_duplicate_author_control_leaves_identity_unknown():
 )
 def test_malformed_or_entity_hierarchies_are_unsupported(value):
     assert read_screen(value, (1080, 2340)).kind == "unsupported"
+
+
+@pytest.mark.parametrize(
+    "name", ["collage-post-image-response", "gallery-post-image-response"]
+)
+def test_image_response_page_below_the_status_bar_reads_as_feed_without_posts(name):
+    read = screen(name)
+    assert read.kind == "feed"
+    assert read.viewport[1] == 136
+    assert read.overlays == ()
+    assert not read.posts

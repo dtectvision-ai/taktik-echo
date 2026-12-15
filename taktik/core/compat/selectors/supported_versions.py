@@ -36,6 +36,7 @@ from .registry import VersionedSelectorRegistry
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 BUILDS_PATH = DATA_DIR / "app_builds.json"
+PINNED_APPS_PATH = DATA_DIR / "pinned_apps.json"
 OVERRIDES_DIR = DATA_DIR / "overrides"
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPATIBILITY_PATH = REPO_ROOT / "COMPATIBILITY.md"
@@ -510,15 +511,49 @@ def _evidence_line(version: str, validation: Validation) -> str:
     return f"- `{version}`, validated on {validation.date}: {'; '.join(parts)}. Notes: {validation.notes['en']}"
 
 
-def render_compatibility_markdown(supported: SupportedVersions) -> str:
+def load_pinned_apps(path: Path = PINNED_APPS_PATH) -> List[Dict[str, Any]]:
+    """Apps browsed on one pinned build, with the phones their reading is tested on."""
+    apps = json.loads(path.read_text(encoding="utf-8"))["apps"]
+    for app in apps:
+        missing = {"name", "package", "version_name", "version_code", "language", "phones"} - set(app)
+        if missing or not app["phones"]:
+            raise CompatibilitySourceError(f"{path.name}: {app.get('name')} lacks {sorted(missing) or 'phones'}")
+    return apps
+
+
+def _pinned_app_lines(app: Dict[str, Any]) -> List[str]:
+    lines = [
+        f"## {app['name']} (`{app['package']}`)",
+        "",
+        f"Pinned build: `{app['version_name']}` (versionCode `{app['version_code']}`), in {app['language']}.",
+        "The bot refuses any other build of this app; it never installs, updates or downgrades it.",
+        "",
+        "Phones the screen reading is tested on:",
+        "",
+        "| Phone | Android | Screen | Navigation | Evidence |",
+        "|---|---|---|---|---|",
+    ]
+    for phone in app["phones"]:
+        lines.append(
+            f"| {phone['phone']} | {phone['android']} | {phone['screen']} | {phone['navigation']} | {phone['evidence']} |"
+        )
+    return [*lines, ""]
+
+
+def render_compatibility_markdown(
+    supported: SupportedVersions, pinned: Optional[Sequence[Dict[str, Any]]] = None
+) -> str:
+    pinned = load_pinned_apps() if pinned is None else pinned
     archs = ", ".join(f"`{a}`" for a in supported.architectures)
     lines = [
         "# App compatibility",
         "",
-        "<!-- GENERATED - do not edit. Sources: taktik/core/compat/data/app_builds.json and",
-        f"     taktik/core/compat/data/overrides/<app>.yaml. Regenerate: {REGENERATE_COMMAND} -->",
+        "<!-- GENERATED - do not edit. Sources: taktik/core/compat/data/app_builds.json,",
+        "     taktik/core/compat/data/overrides/<app>.yaml and taktik/core/compat/data/pinned_apps.json.",
+        f"     Regenerate: {REGENERATE_COMMAND} -->",
         "",
-        "The Instagram and TikTok versions TAKTIK supports. Install the **original, unmodified** APK",
+        "The Instagram and TikTok versions TAKTIK supports, then the apps it browses on one pinned build",
+        "and the phones their reading is tested on. Install the **original, unmodified** APK",
         "of a listed version; the download column opens a search for that exact version on",
         "[APKMirror](https://www.apkmirror.com), a public mirror of the original packages.",
         "",
@@ -570,6 +605,8 @@ def render_compatibility_markdown(supported: SupportedVersions) -> str:
         if evidence:
             lines += ["", "Validated builds, with the runs that prove them and their known limits (notes):", "", *evidence]
         lines.append("")
+    for app in pinned:
+        lines += _pinned_app_lines(app)
     return "\n".join(lines)
 
 

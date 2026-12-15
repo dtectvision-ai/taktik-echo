@@ -33,6 +33,10 @@ MAX_GESTURES = 32
 SCROLL_TRAVEL_RATIO = 0.55
 HEADER_CLEARANCE = 0.0444
 SHIFT_SPREAD = 0.0028
+# A swipe that moves the feed less than this share of its travel has reached the end of what
+# Facebook has loaded so far; the next swipe waits until Facebook can load more.
+STALLED_TRAVEL = 0.5
+FEED_LOAD_WAIT = 3.0
 
 
 def caption_edge_shift(previous, current, edge, tolerance):
@@ -172,6 +176,39 @@ def motion(before, after):
     return None
 
 
+def extends(earlier, later):
+    """The later key only fills fields the earlier read had not reached; none of them changed."""
+    return earlier[0] == later[0] and all(
+        not earlier[field] or earlier[field] == later[field] for field in (1, 2)
+    )
+
+
+def revealed_posts(before, after):
+    """Map each post that entered at the viewport bottom to the identity it was read with.
+
+    Entering from below, a post's header and caption are read a field at a time, so its key
+    grows between reads. The fields it lacked were still below the screen; a field that
+    changed contradicts it.
+    """
+    earlier = Counter(p.navigation_key for p in before.posts if p.navigation_key)
+    later = Counter(p.navigation_key for p in after.posts if p.navigation_key)
+    entering = [
+        post.navigation_key
+        for post in before.posts
+        if post.navigation_key
+        and earlier[post.navigation_key] == 1
+        and post.navigation_key not in later
+        and post.bounds[3] >= before.viewport[3]
+    ]
+    result = {}
+    for key, count in later.items():
+        matches = [old for old in entering if extends(old, key)]
+        if count == 1 and key not in earlier and len(matches) == 1:
+            result[key] = matches[0]
+    claimed = Counter(result.values())
+    return {key: old for key, old in result.items() if claimed[old] == 1}
+
+
 def landmark_motion(before, after):
     reel_tails = moving_reel_tails(before, after)
     if before.viewport is not None:
@@ -182,7 +219,7 @@ def landmark_motion(before, after):
             if module.owner is not None:
                 module_owners.setdefault(module.key, set()).add(module.owner)
 
-    def anchors(screen):
+    def anchors(screen, revealed):
         if screen.kind == "own_settings":
             return [
                 ((), s, False)
@@ -202,6 +239,7 @@ def landmark_motion(before, after):
                 modules[module.key] == 1
                 and len({owner[0] for owner in known}) <= 1
                 and len({owner[1] for owner in known if owner[1]}) <= 1
+                and len({owner[2] for owner in known if owner[2:] and owner[2]}) <= 1
             ):
                 result.extend(
                     (module.key, s, s.text in module.text_anchors)
@@ -220,7 +258,7 @@ def landmark_motion(before, after):
                     ):
                         result.append(
                             (
-                                post.navigation_key,
+                                revealed.get(post.navigation_key, post.navigation_key),
                                 span,
                                 span.text in post.navigation_key[2],
                             )
@@ -241,7 +279,10 @@ def landmark_motion(before, after):
         owner, span, _ = anchor
         return owner, span.text, span.bounds[0], span.bounds[2]
 
-    previous_anchors, current_anchors = anchors(before), anchors(after)
+    previous_anchors = anchors(before, {})
+    current_anchors = anchors(
+        after, revealed_posts(before, after) if before.viewport is not None else {}
+    )
     old_counts = Counter(key(s) for s in previous_anchors)
     new_counts = Counter(key(s) for s in current_anchors)
     old = {key(s): s for s in previous_anchors if old_counts[key(s)] == 1}
@@ -439,6 +480,68 @@ def body_anchors(module, post):
     return []
 
 
+def header_margins(screen, source):
+    """Travel left before the source's header or body would pass the header floor."""
+    margins = []
+    retained = [
+        p
+        for p in screen.posts
+        if p.navigation_key and p.navigation_key == source.navigation_key
+    ]
+    if len(retained) == 1:
+        anchors = [s for s in retained[0].navigation_spans if s.visible]
+        if anchors:
+            margin = (
+                max(s.bounds[1] for s in anchors)
+                - screen.viewport[1]
+                - header_clearance(screen)
+            )
+            menus = [
+                c
+                for c in retained[0].controls
+                if c.label.startswith("More options for ")
+            ]
+            if len(menus) == 1:
+                margin = min(margin, menus[0].bounds[3] - header_floor(screen))
+            margins.append(margin)
+    if source.navigation_key:
+        for module in screen.navigation_modules:
+            anchors = body_anchors(module, source)
+            if anchors:
+                margins.append(min(s.bounds[1] for s in anchors) - header_floor(screen))
+    return margins
+
+
+def tail_margin(screen, source):
+    """Travel left before the counts and actions closing the source's card would pass the floor."""
+    tails = [
+        module
+        for module in screen.navigation_modules
+        if module.key[0] == "post_tail"
+        and source.navigation_key
+        and module.owner == source.navigation_key
+        and all(span.visible for span in module.spans)
+    ]
+    if len(tails) != 1:
+        return None
+    return min(span.bounds[1] for span in tails[0].spans) - header_floor(screen)
+
+
+def retained_margin(screen, source):
+    """How far a drag may go and still leave the source evidence that proves it moved.
+
+    The header and body are kept while a controlled drag can keep them. A post too tall to show
+    its header beside a successor then hands over to the counts and actions closing its card,
+    which carry its identity once the header has gone.
+    """
+    margins = header_margins(screen, source)
+    if not margins or min(margins) < _minimum_controlled_travel(screen.size[1]):
+        tail = tail_margin(screen, source)
+        if tail is not None:
+            return tail
+    return min(margins) if margins else None
+
+
 def text_geometry(spans):
     return tuple((span.text, span.bounds) for span in spans)
 
@@ -528,6 +631,8 @@ class Facebook:
         self._index = None
         self._feedback = None
         self._resumable = False
+        # Whether the Facebook process, if one runs, is one this browser started.
+        self._own_process = False
 
     @property
     def browsing_valid(self):
@@ -599,6 +704,18 @@ class Facebook:
                 self.phone.wait(0.3, purpose="readiness")
         raise FacebookError("Cannot verify " + description + ".")
 
+    def _wait_settled(self, predicate, description):
+        """A matching read that repeats the read before it: the screen has come to rest."""
+        previous = None
+        for attempt in range(ATTEMPTS):
+            screen = self._snapshot()
+            if predicate(screen) and screen == previous:
+                return screen
+            previous = screen
+            if attempt + 1 < ATTEMPTS:
+                self.phone.wait(0.3, purpose="readiness")
+        raise FacebookError("Cannot verify " + description + ".")
+
     def _tap(self, screen, label):
         target = screen.control(label)
         if target is None:
@@ -639,7 +756,13 @@ class Facebook:
         for _ in range(ATTEMPTS):
             startup = startup and screen.kind in {"missing_window", "startup_pending"}
             if from_profile is not None:
-                if screen.kind not in {"own_profile", "home", "feed", "missing_window"}:
+                if screen.kind not in {
+                    "own_profile",
+                    "home",
+                    "feed",
+                    "missing_window",
+                    "window_moving",
+                }:
                     raise FacebookError(
                         "Facebook context changed after Profile Settings."
                     )
@@ -673,7 +796,7 @@ class Facebook:
                 screen = self._close_detail(screen)
                 detail_closed = True
                 continue
-            if screen.kind in {"missing_window", "startup_pending"}:
+            if screen.kind in {"missing_window", "startup_pending", "window_moving"}:
                 self.phone.wait(0.3, purpose="readiness")
                 screen = self._snapshot(startup=startup)
                 continue
@@ -745,7 +868,8 @@ class Facebook:
         profile = self._wait(lambda s: s.kind == "own_profile", "own profile")
         self._check_profile_name(profile, expected)
         self._tap(profile, "More profile settings")
-        settings = self._wait(
+        # The first gesture follows; a page still sliding in would take it elsewhere.
+        settings = self._wait_settled(
             lambda s: s.kind == "own_settings", "native Profile Settings"
         )
         for attempt in range(ATTEMPTS):
@@ -791,6 +915,13 @@ class Facebook:
             self._feedback = None
             self._expected = account
             self.workflow, self.query, self.search_tab = workflow, query, search_tab
+            if not self._own_process:
+                # A Facebook left by someone else reopens wherever it was, often mid-feed where
+                # nothing proves Home; a fresh process opens Home at its head. Later starts, at a
+                # workflow switch or a recovery, find this browser's own browsing.
+                self.phone.command("stop", PACKAGE).require()
+                self._own_process = True
+                self.phone.wait(0.5, purpose="readiness")
             self.phone.command("launch", PACKAGE).require()
             self.phone.wait(0.5, purpose="readiness")
             self._verify_account(account)
@@ -814,8 +945,18 @@ class Facebook:
     def _search(self, screen, query, tab):
         from .search_input import enter_query
 
+        # Home's top bar sits above the content viewport; one account labels its Search button
+        # "Search Facebook" and another "Search".
+        entries = [
+            c.label
+            for c in screen.controls
+            if c.bounds[3] <= screen.viewport[1]
+            and (c.label == "Search" or c.label.startswith("Search "))
+        ]
+        if len(entries) != 1:
+            raise FacebookError.unsupported("No unique Search button in the top bar.")
         self.phone.select_keyboard().require()
-        self._tap(screen, "Search Facebook")
+        self._tap(screen, entries[0])
         self._wait(lambda s: s.kind == "search_entry", "global Search")
         enter_query(self, query)
         results = self._wait(
@@ -1048,44 +1189,12 @@ class Facebook:
             ):
                 distance = min(distance, _minimum_controlled_travel(screen.size[1]))
             if direction == "up" and self._post is not None:
-                retained = [
-                    p
-                    for p in screen.posts
-                    if p.navigation_key
-                    and p.navigation_key == self._post.navigation_key
-                ]
-                if len(retained) == 1:
-                    anchors = [s for s in retained[0].navigation_spans if s.visible]
-                    if anchors:
-                        margin = (
-                            max(s.bounds[1] for s in anchors)
-                            - screen.viewport[1]
-                            - header_clearance(screen)
-                        )
-                        menus = [
-                            c
-                            for c in retained[0].controls
-                            if c.label.startswith("More options for ")
-                        ]
-                        if len(menus) == 1:
-                            margin = min(
-                                margin, menus[0].bounds[3] - header_floor(screen)
-                            )
-                        distance = min(
-                            distance,
-                            max(_minimum_controlled_travel(screen.size[1]), margin),
-                        )
-                if self._post.navigation_key:
-                    for module in screen.navigation_modules:
-                        anchors = body_anchors(module, self._post)
-                        if anchors:
-                            margin = min(s.bounds[1] for s in anchors) - header_floor(
-                                screen
-                            )
-                            distance = min(
-                                distance,
-                                max(_minimum_controlled_travel(screen.size[1]), margin),
-                            )
+                margin = retained_margin(screen, self._post)
+                if margin is not None:
+                    distance = min(
+                        distance,
+                        max(_minimum_controlled_travel(screen.size[1]), margin),
+                    )
         if distance_limit is not None:
             distance = min(distance, distance_limit)
         self.phone.gesture(
@@ -1096,6 +1205,7 @@ class Facebook:
             exclude=exclude,
         ).require()
         self.phone.wait(0.4, purpose="readiness")
+        return distance
 
     def advance(self):
         with self._operation():
@@ -1112,7 +1222,7 @@ class Facebook:
                 for i, post in enumerate(screen.posts):
                     if i > index and post.observable:
                         return self._select(screen, i)
-                self._gesture(screen, page=self.workflow == "reels")
+                travel = self._gesture(screen, page=self.workflow == "reels")
                 after = self._snapshot()
                 after = self._context(after, reference=screen, scrolling=True)
                 if self.workflow == "reels":
@@ -1140,6 +1250,8 @@ class Facebook:
                 else:
                     shift = motion(screen, after)
                     if shift is not None:
+                        if abs(shift) < travel * STALLED_TRAVEL:
+                            self.phone.wait(FEED_LOAD_WAIT, purpose="readiness")
                         cursor += shift
                         slack = bounds_tolerance(after.size)
                         index = (

@@ -1,15 +1,17 @@
 """Native Home bodies and recommendation modules supply navigation, not attribution."""
 
 import re
+from dataclasses import replace
 
 from taktik.core.shared.ui.geometry import (
     bounds,
+    intersection,
     required_bounds,
     screen_length,
     text_of,
 )
 
-from .lengths import rect_size
+from .lengths import bounds_tolerance, rect_size
 from .models import NavigationModule, Span
 from .nodes import native, uncovered_part, visible
 from .reel_tail import reel_tail
@@ -18,6 +20,9 @@ from .survey_tail import survey_tail
 
 CAPTION_MEDIA_GAP = 0.1185
 PLUS_TITLE_GAP = 0.0593
+PHOTO = re.compile(r"Photo|Photo \d+ of \d+, expand photo")
+# Playing media can change height and carry the rows below it with no scroll.
+RESIZING = {"Reel", "Play video"}
 
 
 def named(row, label, class_name):
@@ -134,7 +139,9 @@ def post_body(row, viewport, overlays):
     if len(captions) != 1:
         return None
     caption = captions[0]
-    if required_bounds(caption)[3] != required_bounds(surface)[1]:
+    if abs(
+        required_bounds(surface)[1] - required_bounds(caption)[3]
+    ) > bounds_tolerance(rect_size(viewport)):
         translations = named(row, "See translation", "android.widget.Button")
         if (
             text_of(surface) != "Reel"
@@ -226,6 +233,13 @@ def recommendation(row, viewport, overlays):
                 ("meta_ai_header", text_of(title)),
                 evidence((title, option, hide), viewport, overlays),
             )
+    threads = threads_promotion(row, option, viewport, overlays)
+    if threads is not None:
+        return NavigationModule(
+            ("threads_promotion", text_of(threads)),
+            evidence((threads, option, hide), viewport, overlays),
+            text_anchors=(text_of(threads),),
+        )
     reels = named(row, "Reel", "android.widget.Button")
     titles = [
         node
@@ -250,6 +264,31 @@ def recommendation(row, viewport, overlays):
         evidence((title, option, hide), viewport, overlays),
         text_anchors=(text_of(title),),
     )
+
+
+def threads_promotion(row, option, viewport, overlays):
+    """The title of Facebook's Threads promotion, addressed to the account by its first name and
+    on the header line left of the post options."""
+    titles = [
+        node
+        for node in row.iter("node")
+        if node.get("class") == "android.view.ViewGroup"
+        and re.fullmatch(r".+, discover new threads", text_of(node))
+        and native(node)
+        and plus_title_present(node, viewport, overlays)
+    ]
+    if len(titles) != 1:
+        return None
+    title = titles[0]
+    if not (
+        required_bounds(title)[2] <= required_bounds(option)[0]
+        and required_bounds(option)[1]
+        <= required_bounds(title)[1]
+        < required_bounds(title)[3]
+        <= required_bounds(option)[3]
+    ):
+        return None
+    return title
 
 
 def verified_badge_promotion(row, option, hide, viewport, overlays):
@@ -317,6 +356,86 @@ def verified_badge_promotion(row, option, hide, viewport, overlays):
     )
 
 
+def photo_media(node):
+    labels = {text_of(n) for n in node.iter("node")}
+    return any(PHOTO.fullmatch(label) for label in labels) and not labels & RESIZING
+
+
+def post_tail(row, viewport, overlays):
+    """The counts and actions closing a photo post's card, still there after its header."""
+    shares = named(
+        row, "Share button. Double tap to share the post.", "android.widget.Button"
+    )
+    if len(shares) != 1:
+        return None
+    actions = shares[0].getparent()
+    wrapper = actions.getparent()
+    if wrapper is None:
+        return None
+    card = wrapper.getparent()
+    if card is None or len(wrapper) != 1 or bounds(wrapper) != bounds(actions):
+        return None
+    *above, last = card
+    if last is not wrapper:
+        return None
+    # The counts are one labelled row, or one labelled button per count.
+    start = len(above)
+    while start and above[start - 1].get("class") == "android.widget.Button":
+        start -= 1
+    if (
+        start == len(above)
+        and above
+        and above[-1].get("class") == "android.view.ViewGroup"
+    ):
+        start -= 1
+    counts = above[start:]
+    if (
+        not counts
+        or not start
+        or not photo_media(above[start - 1])
+        or not native(actions)
+        or not all(text_of(node) and native(node) for node in counts)
+    ):
+        return None
+    rows = [required_bounds(node) for node in counts]
+    if (
+        any(rect[1::2] != rows[0][1::2] for rect in rows)
+        or rows[0][3] != required_bounds(actions)[1]
+    ):
+        return None
+    return NavigationModule(
+        ("post_tail", tuple(text_of(node) for node in counts)),
+        (
+            *evidence(counts, viewport, overlays),
+            Span(
+                "Post actions",
+                required_bounds(actions),
+                visible(actions, viewport, overlays),
+            ),
+        ),
+    )
+
+
+def card_owners(modules, posts):
+    """A tail answers to the post read from the same card while that post's header is there."""
+    result = []
+    for module in modules:
+        if module.key[0] == "post_tail":
+            owners = [
+                post.navigation_key
+                for post in posts
+                if post.navigation_key
+                and all(
+                    intersection(span.bounds, post.bounds) == span.bounds
+                    for span in module.spans
+                )
+            ]
+            if len(owners) == 1:
+                module = replace(module, owner=owners[0])
+        result.append(module)
+    return tuple(result)
+
+
 def feed_modules(window, viewport, overlays):
     result = []
     for row in window.xpath(
@@ -327,6 +446,7 @@ def feed_modules(window, viewport, overlays):
         body = post_body(row, viewport, overlays)
         for module in (
             body,
+            post_tail(row, viewport, overlays),
             reel_tail(row, body, viewport, overlays),
             survey_tail(row, body, viewport, overlays),
             recommendation(row, viewport, overlays),

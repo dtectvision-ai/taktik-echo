@@ -45,6 +45,8 @@ Gesture execution alone does not establish movement of the application's content
 `Phone.foreground_app()` names the app that owns the focused activity.
 `read_in_front(phone, package)` reads the hierarchy and size between two such reads, so a platform screen read proves its app stayed in front for the whole read.
 Pass deadlines and cancellation to the same Phone object and close it before releasing its device lock.
+Closing presses Home and succeeds only once three reads, 0.3 s apart, find the launcher in front; it presses again, up to three times, when another app comes forward.
+A launch cut off on the host by cancellation can still reach the phone after the first press, and its app is sent back the same way.
 The device lock retains the established cross-process path under the system temporary directory.
 Current text entry requires Taktik Keyboard and preserves its bounded typing and restoration behavior.
 `Phone.select_keyboard()` selects Taktik Keyboard before a platform tap focuses a text field, and `Phone.close()` restores the user's keyboard afterwards.

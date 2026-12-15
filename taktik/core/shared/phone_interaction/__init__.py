@@ -6,7 +6,7 @@ Import from this package: its `_`-prefixed modules are private to it.
 from taktik.core.shared.device.app_inspection import ForegroundApp
 
 from ._apps import AppInfo
-from ._fields import TextField, resolve_field
+from ._fields import TextField, resolve_field, text_handles_only
 from ._in_front import NotInFront, read_in_front
 from ._session import (
     ExecutionAborted,
@@ -32,4 +32,5 @@ __all__ = [
     "TextField",
     "read_in_front",
     "resolve_field",
+    "text_handles_only",
 ]

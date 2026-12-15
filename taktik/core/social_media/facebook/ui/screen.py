@@ -8,6 +8,7 @@ from taktik.core.shared.phone_interaction import (
     InteractionError,
     TextField,
     resolve_field,
+    text_handles_only,
 )
 from taktik.core.shared.ui.geometry import (
     bounds,
@@ -19,8 +20,12 @@ from taktik.core.shared.ui.tree_facts import once_per_dump, remembered
 from taktik.core.social_media.facebook.ui.account import canonical_profile
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 
+from .chrome.app_chrome import tab_bar_top, top_bar
+from .chrome.engagement_bar import has_engagement_bar
+from .chrome.system_bars import system_bars
 from .clipboard import receipt
 from .detail_header import detail_header
+from .feed_modules import card_owners
 from .inspection import comments, comments_close_present, profile_actions, profile_name
 from .media import photo_sphere, photo_sphere_heading
 from .menus.labels import menu_labels
@@ -28,7 +33,7 @@ from .menus.surface import menu_bounds
 from .menus.tail import tail_clipped
 from .models import Control, DetailHeader, Post, Rect, Screen, Span
 from .modules import navigation_modules
-from .nodes import controls, parse, spans, status_bar_bounds, visible
+from .nodes import controls, parse, spans, visible
 from .overlays.system_cover import context_evidence, system_shade
 from .playback_prompt import playback_prompt
 from .posts import feed_posts, reel_posts, search_reels
@@ -92,6 +97,7 @@ class _Facts:
     comment_composers: list[_Element]
     follow_sheet: bool
     post_header: DetailHeader | None
+    top_bar: Rect | None
 
 
 @dataclass(frozen=True)
@@ -108,11 +114,16 @@ class _Reading:
 
 
 def _read_window(root, size, xml):
+    # A window holding only a text field's cursor handles belongs to that field.
+    for handles in [n for n in root if text_handles_only(n)]:
+        root.remove(handles)
     windows = [n for n in root if n.get("package") == PACKAGE]
     if not windows:
         return Screen("missing_window", size, reason="missing Facebook window")
     if len(windows) != 1:
         return Screen("unsupported", size, reason="ambiguous Facebook window")
+    if _moving(windows[0]):
+        return Screen("window_moving", size, reason="Facebook window is still moving")
     try:
         with remembered():
             return _read_native_window(root, windows[0], size, xml)
@@ -120,18 +131,24 @@ def _read_window(root, size, xml):
         return Screen("unsupported", size, reason=str(refusal))
 
 
-def _window_viewport(window, size):
+def _moving(window):
+    """A window sliding in or out lays its content out at rest, past the window's own bounds."""
+    outer = bounds(window)
+    return outer is not None and any(
+        (rect := bounds(content)) is not None
+        and rect[0] < rect[2]
+        and rect[1] < rect[3]
+        and intersection(rect, outer) != rect
+        for content in window
+    )
+
+
+def _window_viewport(window, size, bars):
     window_bounds = bounds(window)
     viewport = intersection(window_bounds, (0, 0, *size)) if window_bounds else None
     if viewport is None:
         raise _Refusal("invalid window geometry")
-    try:
-        status_bar = status_bar_bounds(window)
-    except ValueError as error:
-        raise _Refusal(str(error)) from error
-    left, top, right, bottom = viewport
-    if status_bar:
-        top = max(top, status_bar[3])
+    left, top, right, bottom = bars.inset(viewport)
     content_tops = [
         content_rect[1]
         for n in window.xpath('.//*[@resource-id="android:id/content"]')
@@ -139,14 +156,6 @@ def _window_viewport(window, size):
     ]
     if content_tops:
         top = max(top, min(content_tops))
-    navigation_tops = [
-        navigation_rect[1]
-        for n in window.iter("node")
-        if n.get("resource-id") == "android:id/navigationBarBackground"
-        and (navigation_rect := bounds(n))
-    ]
-    if navigation_tops:
-        bottom = min(bottom, *navigation_tops)
     return (left, top, right, bottom)
 
 
@@ -179,9 +188,10 @@ def _is_search_toolbar(node, viewport, size):
     )
 
 
-def _is_nested_layer(node, viewport, size):
+def _is_nested_layer(node, viewport, size, top_bar):
     return (
         node.get("class") == "android.widget.FrameLayout"
+        and bounds(node) != top_bar
         and text_of(node) != "Tap to show video controls"
         and not photo_sphere(node)
         and not photo_sphere_heading(node)
@@ -194,7 +204,19 @@ def _is_nested_layer(node, viewport, size):
     )
 
 
-def _require_single_native_layer(window, viewport, size, follow_sheet):
+def _pages(content, viewport, top_bar):
+    """The content frame's pages: a view under a system bar, such as an edge-to-edge app's status
+    spacer, is chrome and not a page."""
+    return [
+        page
+        for page in content
+        if bounds(page) != top_bar
+        and (rect := bounds(page))
+        and intersection(rect, viewport)
+    ]
+
+
+def _require_single_native_layer(window, viewport, size, follow_sheet, top_bar):
     content = [n for n in window if bounds(n) and intersection(bounds(n), viewport)]
     if len(content) != 1 or (
         content[0].get("class") != "android.widget.LinearLayout" and not follow_sheet
@@ -208,18 +230,21 @@ def _require_single_native_layer(window, viewport, size, follow_sheet):
     for node in window.iter("node"):
         if node.get("visible-to-user") == "false":
             continue
-        if _is_nested_layer(node, viewport, size):
+        if _is_nested_layer(node, viewport, size, top_bar):
             raise _Refusal("unrecognized nested layer")
-        if node.get("resource-id") == "android:id/content" and len(node) != 1:
+        if (
+            node.get("resource-id") == "android:id/content"
+            and len(_pages(node, viewport, top_bar)) != 1
+        ):
             raise _Refusal("unrecognized native content layers")
 
 
-def _read_external_windows(root, window, size, viewport):
+def _read_external_windows(root, window, size, viewport, bars):
     overlays = []
     clipboard = None
     clipboard_window = None
     for other in root:
-        if other is window:
+        if other is window or other in bars.windows:
             continue
         try:
             candidate = receipt(other, size)
@@ -291,7 +316,8 @@ def _try_page_follow_settings(facts):
 
 
 def _try_account_menu(facts):
-    if "Close menu." in facts.labels and "Open profile switcher" in facts.labels:
+    drawer = "Close menu." in facts.labels and "Open profile switcher" in facts.labels
+    if drawer or facts.selected == ["Menu"]:
         return _reading(facts, "account_menu")
     return None
 
@@ -485,28 +511,19 @@ def _try_search_entry(facts):
     )
 
 
-def _below_headers(facts):
-    bottom = min(
-        (tab_rect[1] for n in facts.tabs if (tab_rect := bounds(n))),
-        default=facts.viewport[3],
-    )
-    headers = [
-        c.bounds[3]
-        for c in facts.controls
-        if c.label in {"Menu", "Search Facebook", "Navigate to your Reels profile"}
-    ]
-    return (
-        facts.viewport[0],
-        max([facts.viewport[1], *headers]),
-        facts.viewport[2],
-        bottom,
-    )
+def _between_chrome(facts):
+    """The content viewport: below the page's top bar and above its tabs."""
+    left, top, right, bottom = facts.viewport
+    if facts.top_bar is not None:
+        top = max(top, facts.top_bar[3])
+    tabs_top = tab_bar_top(facts.tabs)
+    return left, top, right, bottom if tabs_top is None else tabs_top
 
 
 def _feed_reading(facts, kind, viewport):
     window, overlays = facts.window, facts.overlays
     posts = feed_posts(window, viewport, overlays)
-    modules = navigation_modules(window, viewport, overlays)
+    modules = card_owners(navigation_modules(window, viewport, overlays), posts)
     exclusions = card_exclusions(window, viewport, modules) + tuple(
         rect for post in posts for rect in post.embedded_exclusions
     )
@@ -522,13 +539,13 @@ def _feed_reading(facts, kind, viewport):
 def _try_home(facts):
     if facts.selected != ["Home"]:
         return None
-    return _feed_reading(facts, "home", _below_headers(facts))
+    return _feed_reading(facts, "home", _between_chrome(facts))
 
 
 def _try_reels(facts):
     if not (facts.selected == ["Reels"] and "Reels" in facts.labels):
         return None
-    viewport = _below_headers(facts)
+    viewport = _between_chrome(facts)
     posts = reel_posts(facts.window, viewport, facts.overlays)
     try:
         prompt = playback_prompt(facts.window, viewport, facts.overlays)
@@ -609,10 +626,7 @@ def _try_feed(facts):
     if not (
         navigation_modules(window, viewport, overlays)
         or any(value.startswith("More options for ") for value in targets)
-        or (
-            any(value.startswith("Comment, ") for value in targets)
-            and "Share button. Double tap to share the post." in targets
-        )
+        or has_engagement_bar(targets)
     ):
         return None
     return _feed_reading(facts, "feed", viewport)
@@ -654,21 +668,28 @@ def _read_kind(facts):
     return _unsupported(facts)
 
 
-def _scroll_regions(window, size):
+def _scroll_regions(window, size, unbarred):
+    """Native scroll regions, without the parts the system bars cover."""
     return tuple(
         region
         for n in window.iter("node")
         if n.get("scrollable") == "true"
-        and (region := bounds(n))
+        and (native := bounds(n))
+        and (region := intersection(native, unbarred))
         and region[3] - region[1] > size[0] * 0.7
     )
 
 
 def _read_native_window(root, window, size, xml):
-    viewport = _window_viewport(window, size)
+    try:
+        bars = system_bars(root, window, size)
+    except ValueError as error:
+        raise _Refusal(str(error)) from error
+    viewport = _window_viewport(window, size, bars)
     follow_sheet = _follow_sheet(window)
-    _require_single_native_layer(window, viewport, size, follow_sheet)
-    overlays, clipboard = _read_external_windows(root, window, size, viewport)
+    chrome_top = top_bar(window, viewport, size)
+    _require_single_native_layer(window, viewport, size, follow_sheet, chrome_top)
+    overlays, clipboard = _read_external_windows(root, window, size, viewport, bars)
     all_controls = controls(window, viewport, overlays)
     all_spans = spans(window, viewport, overlays)
     tabs = [
@@ -696,6 +717,7 @@ def _read_native_window(root, window, size, xml):
         ],
         follow_sheet=follow_sheet,
         post_header=detail_header(window, viewport, overlays),
+        top_bar=chrome_top,
     )
     reading = _read_kind(facts)
     return Screen(
@@ -706,7 +728,7 @@ def _read_native_window(root, window, size, xml):
         reading.controls,
         reading.spans,
         reading.overlays,
-        _scroll_regions(window, size),
+        _scroll_regions(window, size, bars.inset((0, 0, *size))),
         clipboard_text=clipboard[0] if clipboard else None,
         clipboard_bounds=clipboard[1] if clipboard else None,
         **reading.fields,

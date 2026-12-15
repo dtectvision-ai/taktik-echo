@@ -16,6 +16,11 @@ from ._in_front import read_in_front
 from ._reads import ReadsByKind
 from ._session import ExecutionAborted, InteractionError, Result, Status
 
+# Home presses before Home gives up, and the reads, 0.3 s apart, that must all find the launcher
+# in front after a press.
+HOME_PRESSES = 3
+LAUNCHER_READS = 3
+
 
 def _launch_target(value):
     """A package, or exactly a (package, activity) pair."""
@@ -146,15 +151,27 @@ class TaktikDevice(ReadsByKind):
         raise NotImplementedError(f"Unknown Android command: {name}")
 
     def _press_home(self):
-        try:
-            self._facade().press_home()
-        except ExecutionAborted:
-            # uiautomator rejects a Home press that changes no window, which is
-            # what happens when the launcher is already in front.
-            if not self._home_app_in_front():
-                raise
+        """Leave the launcher in front: press Home until consecutive reads keep finding it there.
 
-    def _home_app_in_front(self):
+        uiautomator rejects a Home press that changes no window, which is what happens when the
+        launcher is already in front. An app can also come in front after the press: a launch
+        cut off on the host, as when a session is cancelled, can still reach the phone.
+        """
+        launcher = self._launcher_package()
+        rejection = None
+        for _ in range(HOME_PRESSES):
+            try:
+                self._facade().press_home()
+                rejection = None
+            except ExecutionAborted as rejected:
+                rejection = rejected
+            if self._launcher_stays_in_front(launcher):
+                return
+        if rejection is not None:
+            raise rejection
+        raise InteractionError("Home did not leave the launcher in front.")
+
+    def _launcher_package(self):
         home_activity = self.shell(
             [
                 "cmd",
@@ -167,8 +184,14 @@ class TaktikDevice(ReadsByKind):
                 "android.intent.category.HOME",
             ]
         )
-        home_package = home_activity.strip().splitlines()[-1].split("/")[0]
-        return self.foreground_app().package == home_package
+        return home_activity.strip().splitlines()[-1].split("/")[0]
+
+    def _launcher_stays_in_front(self, launcher):
+        for _ in range(LAUNCHER_READS):
+            self.phone.wait(0.3, purpose="readiness")
+            if self.foreground_app().package != launcher:
+                return False
+        return True
 
     def app_info(self, package):
         from ._apps import app_info

@@ -39,11 +39,15 @@ def comments(window, viewport, overlays):
         if avatar.get("class") != "android.widget.ImageView" or match is None:
             continue
         name = match[1]
+        # Inside the avatar's row the author is the clickable button with the avatar's name and
+        # the body the one passive text button, side by side or nested in a bubble.
         group = avatar.getparent()
         authors = [
             n
-            for n in group
-            if n.get("class") == "android.widget.Button" and text_of(n) == name
+            for n in group.iterdescendants("node")
+            if n.get("class") == "android.widget.Button"
+            and n.get("clickable") == "true"
+            and text_of(n) == name
         ]
         bodies = [
             n
@@ -77,7 +81,57 @@ def comments(window, viewport, overlays):
     return tuple(result)
 
 
+PROFILE_ACTIONS = {
+    "Follow",
+    "Following",
+    "Message",
+    "Subscribe",
+    "Add friend",
+    "Add Friend",
+    "Friends",
+}
+
+
+def _profile_list(node):
+    """The list whose first cell, the profile header with its picture, holds the node."""
+    ancestors = list(node.iterancestors())
+    lists = [
+        n
+        for n in ancestors
+        if n.get("class") == "androidx.recyclerview.widget.RecyclerView"
+    ]
+    if len(lists) != 1 or not len(lists[0]) or lists[0][0] not in ancestors:
+        return None
+    header = lists[0][0]
+    if not any(text_of(n).startswith("Profile picture") for n in header.iter("node")):
+        return None
+    return lists[0]
+
+
+def _action_row(cells, viewport, overlays):
+    """The first of a profile's top cells whose controls are all profile actions."""
+    for cell in cells[:3]:
+        candidates = controls(cell, viewport, overlays)
+        if candidates and all(c.label in PROFILE_ACTIONS for c in candidates):
+            return cell
+    return None
+
+
+def _below_action_row(node, viewport, overlays):
+    """In the profile's posts: its list shows the action row in a cell above the node's."""
+    ancestors = list(node.iterancestors())
+    for lst in ancestors:
+        if lst.get("class") != "androidx.recyclerview.widget.RecyclerView":
+            continue
+        cells = list(lst)
+        row = _action_row(cells, viewport, overlays)
+        own = [i for i, cell in enumerate(cells) if cell in ancestors]
+        return row is not None and own[0] > cells.index(row)
+    return False
+
+
 def profile_names(window, viewport, overlays):
+    """Name buttons in the profile header; a post by the same author further down is not one."""
     candidates = []
     for node in window.iter("node"):
         if (
@@ -90,6 +144,7 @@ def profile_names(window, viewport, overlays):
         if (
             re.fullmatch(re.escape(node.get("text")) + r"\s*", text_of(parent))
             and len(node.get("text").strip()) > 1
+            and not _below_action_row(node, viewport, overlays)
         ):
             candidates.append(node)
     return candidates
@@ -109,36 +164,17 @@ def profile_actions(window, viewport, overlays):
     names = profile_names(window, viewport, overlays)
     if len(names) != 1:
         return ()
-    ancestors = list(names[0].iterancestors())
-    lists = [
-        n
-        for n in ancestors
-        if n.get("class") == "androidx.recyclerview.widget.RecyclerView"
-    ]
-    if len(lists) != 1:
+    # The action row follows the header directly, or after a biography when the profile has one.
+    profile = _profile_list(names[0])
+    cells = list(profile)[:3] if profile is not None else []
+    row = _action_row(cells, viewport, overlays)
+    if row is None:
         return ()
-    cells = list(lists[0])
-    if len(cells) < 3 or cells[0] not in ancestors:
-        return ()
-    header, biography, action_row = cells[:3]
-    if not any(text_of(n).startswith("Profile picture") for n in header.iter("node")):
-        return ()
-    rects = [
-        rect for n in (header, biography, action_row) if (rect := bounds(n)) is not None
-    ]
+    above = cells[: cells.index(row) + 1]
+    rects = [rect for n in above if (rect := bounds(n)) is not None]
     tolerance = bounds_tolerance(rect_size(viewport))
-    if len(rects) != 3 or any(abs(a[3] - b[1]) > tolerance for a, b in pairwise(rects)):
+    if len(rects) != len(above) or any(
+        abs(a[3] - b[1]) > tolerance for a, b in pairwise(rects)
+    ):
         return ()
-    candidates = controls(action_row, viewport, overlays)
-    allowed = {
-        "Follow",
-        "Following",
-        "Message",
-        "Subscribe",
-        "Add friend",
-        "Add Friend",
-        "Friends",
-    }
-    if not candidates or any(c.label not in allowed for c in candidates):
-        return ()
-    return candidates
+    return controls(row, viewport, overlays)
