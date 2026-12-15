@@ -5,7 +5,10 @@ from taktik.core.social_media.facebook.ui.chrome.system_bars import system_bars
 from taktik.core.social_media.facebook.ui.constants import PACKAGE
 from taktik.core.social_media.facebook.ui.nodes import parse
 
-STRUCTURAL_CLASSES = {
+# Layout, plus the unlabeled logo images of Facebook's launch splash: a startup shell shows
+# nothing to read and nothing to press.
+PASSIVE_CLASSES = {
+    "android.widget.ImageView",
     "android.widget.FrameLayout",
     "android.widget.LinearLayout",
     "android.widget.HorizontalScrollView",
@@ -37,7 +40,7 @@ def blank_startup(xml, size):
         rect = bounds(node)
         if (
             node.get("package") != PACKAGE
-            or node.get("class") not in STRUCTURAL_CLASSES
+            or node.get("class") not in PASSIVE_CLASSES
             or text_of(node)
             or node.get("hint")
             or rect is None

@@ -297,6 +297,12 @@
       "synthetic_variant": false,
       "anonymized": true
     },
+    "startup-splash.xml": {
+      "sha256": "09e75994cb753f812559c3f991c3d486e55ce1b7de98bb8806f1123314f47e8b",
+      "source_sha256": "0cb5a22df4cf6ba2e1a946d384af8107bd82d5c0fd981ec7191b520d16f82411",
+      "synthetic_variant": false,
+      "anonymized": true
+    },
     "feed-threads-promotion-0.xml": {
       "sha256": "735eb2130fc0163c907c5abbbd8865869802dabc6c620b9469df240fea935b78",
       "source_sha256": "8cb11251d64b7a4a69ad3955e2fece9e12771a53b84c29ac1829204427219acf",

@@ -149,6 +149,21 @@ def test_blank_startup_shell_is_recognized_between_system_bar_windows():
     assert not blank_startup(blank_shell(other), SIZE)
 
 
+def test_launch_splash_with_its_logo_images_is_blank_startup():
+    assert blank_startup(xml("galaxy-a06/startup-splash"), SIZE)
+
+
+@pytest.mark.parametrize(
+    ("attribute", "value"), [("clickable", "true"), ("text", "Log in")]
+)
+def test_a_splash_image_that_can_be_pressed_or_read_is_not_blank_startup(
+    attribute, value
+):
+    root = etree.fromstring(xml("galaxy-a06/startup-splash").encode())
+    root.xpath('.//*[@class="android.widget.ImageView"]')[0].set(attribute, value)
+    assert not blank_startup(etree.tostring(root, encoding="unicode"), SIZE)
+
+
 TOP_BAR_TO_TABS = (0, 126, 720, 1405)
 
 
