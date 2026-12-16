@@ -11,44 +11,36 @@ Persona Engine owns persona configuration, model decisions, interests, beliefs, 
 Extend the existing Taktik platform readers and device helpers when adding a capability.
 Keep platform interaction inside this repository and expose structured observations and supported actions to callers.
 
-## Branches
+## Versions
 
-| Branch | Contents |
-| --- | --- |
-| `main` | Maintained shared Phone implementation and verified Instagram and TikTok browsing used by Persona Engine and EchoSeek. |
-| `feature/x-platform` | Shared platform implementation plus the ongoing X extension, paired with Persona Engine's branch of the same name. |
-
+`main` holds all maintained browsing: Instagram, TikTok, X, Facebook and Reddit.
 Persona Engine's `taktik-install.json` selects the exact tested commit and local dependency directory.
-A branch name alone is not a reproducible dependency pin.
-Upstream updates are merged from `masterFuf/taktik-bot` into this fork's `main`, then into active feature branches.
-Completed feature branches are retired after their changes and consumer references have been merged.
+Upstream updates are merged from `masterFuf/taktik-bot` into this fork's `main`.
 
 ## Browsing interface
-
-On `main` and the maintained extension branches:
 
 - `taktik.core.shared.phone_interaction.Phone` owns the device session, execution constraints, cancellation, diagnostics, and keyboard lifecycle. It reuses Taktik's existing device and input helpers.
 - `taktik.core.shared.browsing` defines `PostObservation`, action results, and supported capabilities.
 - Each platform's `ui/` modules interpret captured screen hierarchies; its `services/browsing/` modules navigate and verify outcomes.
-- Instagram exposes `Instagram`; TikTok exposes `TikTok`; the X feature branch exposes `XBrowser` from the respective platform's `services.browsing` package.
-- The Facebook development branch exposes `FacebookBrowser` and `FacebookAccount`; its exact build guard and open validation gates are documented in [Facebook operations](docs/facebook-operations.md).
-- The Reddit integration branch exposes `RedditBrowser` for Home, Search and Subreddit browsing on one pinned build; its release gates and known limits are documented in [Reddit operations](docs/reddit-operations.md).
+- Instagram exposes `Instagram`; TikTok exposes `TikTok`; X exposes `XBrowser`, each from its platform's `services.browsing` package.
+- Facebook exposes `FacebookBrowser` and `FacebookAccount`; its exact build guard and open validation gates are documented in [Facebook operations](docs/facebook-operations.md).
+- Reddit exposes `RedditBrowser` for Home, Search and Subreddit browsing on one pinned build; its release gates and known limits are documented in [Reddit operations](docs/reddit-operations.md).
 
 Use the same Phone object throughout a session. Preserve device reservations, persona and device locks, deadlines, uncertainty handling, and cleanup.
 The workspace's `phone_interaction.Phone` import is a compatibility reexport of this implementation.
-See the [browsing guide](https://github.com/Deadecho1/taktik-echo/blob/main/docs/verified-browsing.md) and [X extension guide](https://github.com/Deadecho1/taktik-echo/blob/feature/x-platform/docs/verified-browsing.md).
+See the [browsing guide](https://github.com/Deadecho1/taktik-echo/blob/main/docs/verified-browsing.md).
 
-## X extension status
+## X browsing status
 
-The X branch supports account-verified For you, Following, and search browsing, with separate quote, media, and account metadata.
+X browsing supports account-verified For you, Following, and search browsing, with separate quote, media, and account metadata.
 It exposes watch/skip, profile/thread/media inspection, native detail reading, native post links and IDs, and verified likes, bookmarks, follow/unfollow, and available Not interested feedback.
 Engagement rereads the selected target and its resulting native state, preserves already-selected states, and never retries an uncertain mutation.
 Unsupported or ambiguous layouts stop browsing.
 
-The X branch recognizes native Paid partnership disclosures separately from authored text.
+It recognizes native Paid partnership disclosures separately from authored text.
 Promoted-placement recognition and outstanding human visual review remain incomplete.
 Consumer model policy, real-model validation, and dependency adoption belong to the consuming workspace.
-The maintained branch does not imply that every installed X layout is supported.
+Not every installed X layout is supported.
 See the [operational guide](docs/x-operations.md) for the supported device/version, session lifecycle, and reproducible compatibility checks.
 
 ## Installation
@@ -65,7 +57,6 @@ python3 -m venv .venv
 .venv/bin/python -m pip install --constraint requirements.lock --editable .
 ```
 
-Select `feature/x-platform` before installing when working on X.
 The Python distribution remains `taktik-bot`, the import package remains `taktik`, and the CLI command remains `taktik` for compatibility.
 Android device operations require the appropriate local tools, USB authorization, and signed-in platform accounts.
 
