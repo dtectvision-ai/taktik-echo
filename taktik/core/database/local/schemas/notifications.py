@@ -10,7 +10,7 @@ The shape mirrors the shared spec ``internal docs``
 and must stay aligned with the Electron mirror (``taktik-bot/app/electron/database``) since the
 table is Turso-synced there. Kept additive + idempotent (CREATE IF NOT EXISTS).
 
-SECURITY: ``body`` (the notification text) is stored but must NEVER be logged (AGENTS.md),
+SECURITY: ``body`` (the notification text) is stored but must NEVER be logged,
 exactly like DM message text.
 """
 
@@ -51,7 +51,7 @@ def create_notifications_tables(cursor: sqlite3.Cursor) -> None:
     )
     # One row per ACTION WE TOOK on a notification (like / reply / accept / ignore /
     # follow_back), written by the bridge when the action succeeds (or fails). LOCAL,
-    # not Turso-synced (see notifications-autopilot-spec.md): idempotence is per PC.
+    # not Turso-synced: idempotence is per PC.
     # `content_hash` links back to the notification when the caller carried its identity
     # (batch actions do; unit actions do not -> NULL). Distinct from the `attributed_*`
     # columns above, which describe the INCOMING cause of a notification.

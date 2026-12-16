@@ -4,7 +4,7 @@ Phase A (additive, non-destructive): create a single local `daily_stats_unified`
 table that folds `daily_stats` (Instagram) and `tiktok_daily_stats` (TikTok) via a
 `platform` column (superset of the two legacy column sets), and backfill it
 idempotently. The legacy tables stay untouched (still written and Turso-synced);
-the unified table is local-only for now (cf. database-restructure-spec.md).
+the unified table is local-only for now.
 
 Transitional name: the target end-state is `daily_stats`, reached by dropping the
 legacy tables and renaming in a later gated phase.

@@ -226,7 +226,7 @@ def test_drift_is_reported(tmp_path):
     stale = tmp_path / "COMPATIBILITY.md"
     stale.write_text("# App compatibility\n", encoding="utf-8")
     assert "does not match" in compatibility_file_drift(stale)
-    assert "missing" in compatibility_file_drift(tmp_path / "absent.md")
+    assert "missing" in compatibility_file_drift(tmp_path / "absent")
 
 
 def test_the_json_the_app_reads_carries_the_published_rows(tmp_path):

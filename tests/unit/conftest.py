@@ -350,7 +350,7 @@ def _waits_pass_at_once(request, monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line(
-        "markers", "real_time: the test runs on the real clock, not the virtual one of the suite")
+        "markers", "real_time(reason): the test runs on the real clock, not the virtual one of the suite")
 
 
 @pytest.fixture(autouse=True)

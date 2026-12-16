@@ -3,7 +3,7 @@ anti-duplicate probes of the welcome DM.
 
 Best-effort: persisting conversations must NEVER break the read or the send. Source of truth = Bot
 (`dm_threads` / `dm_messages` through `DmConversationService`, `sent_dms` through `SentDMService`).
-Security (AGENTS): never logs DM content, only usernames and counts.
+Security: never logs DM content, only usernames and counts.
 
 Written by the DM read and send (`tiktok/.../workflows/dm/agent_handler.py`), by the welcome
 pass of the new-followers flow (`dm/welcome_pass.py`), by the cold DM (its duplicate guard and

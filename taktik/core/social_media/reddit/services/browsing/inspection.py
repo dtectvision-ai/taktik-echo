@@ -4,7 +4,7 @@ detail for the full body, the comments and the author's profile, and the media v
 A visit succeeds once its content is read. It then leaves each visited screen through its native
 Back control, or the system Back command where none shows, and reads the screen it lands on: the
 source post selected again, another post selected, or a screen that is no feed, after which the
-next call needs `recover()` (docs/reddit-plan.md, "Visit-and-return actions").
+next call needs `recover()`.
 """
 
 import io
@@ -334,7 +334,8 @@ def upper_part(rect):
 
 def at_rest(app, screen):
     """The viewer once two reads in a row show it the same. It slides in from the right, and a
-    frame cropped by a read taken during the slide would show the wrong part of the screen."""
+    frame cropped by a read taken during the slide would show the wrong part of the screen. Its
+    overlays are not waited for: when they hide depends on a timer of Reddit."""
     previous = screen.viewer
 
     def unmoved():

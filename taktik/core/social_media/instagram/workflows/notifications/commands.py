@@ -459,7 +459,6 @@ def cmd_batch(host: NotificationsHost, actions: list[dict], account_username: st
     ``follow_actor`` follows whoever engaged with one of OUR comments. Those two are the odd
     ones out: they leave the activity feed for a profile, so they are REORDERED to the end of
     the batch, paced between them, and each carries its own guards and dedicated daily cap.
-    See welcome-dm-spec.md.
 
     A welcome DM Instagram shows waiting to be sent (no network) is ``pending``: neither done
     nor failed, counted apart, never sent again (its duplicate marker is written) and never

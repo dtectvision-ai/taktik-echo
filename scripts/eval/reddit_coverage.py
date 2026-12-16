@@ -1,6 +1,6 @@
 """The coverage evaluator of a Reddit soak: the gates a soak must pass, and what it reached.
 
-The gates are those of the Reddit plan's whole-platform release: the soak browsed for its
+The gates are those of a release of the platform: the soak browsed for its
 duration, one hour by default, it stopped nowhere it could not handle, its session cleaned up,
 gave the phone its keyboard back and released its locks, and no round trip was left with the
 account possibly changed. What the soak reached (its feeds, media types, skipped items and the

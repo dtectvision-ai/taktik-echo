@@ -91,9 +91,8 @@ def typed_array_errors(manifest: dict, ts_arrays: dict[str, list[str]]) -> list[
     # must have a session type — a panel without one records its runs as 'other', which is
     # how a whole workflow disappears from the session history. But the reverse does not
     # hold: the unified registry also carries session families that are not panels
-    # ('scraping', 'publish', 'account'), documented in
-    # docs/technical/unified-active-session-registry-spec.md. Demanding equality here made
-    # the audit fail on a deliberate design, which is how an audit stops being read.
+    # ('scraping', 'publish', 'account'). Demanding equality here made the audit fail on a
+    # deliberate design, which is how an audit stops being read.
     expected_session_workflows = (
         manifest["instagram"]["panel"]
         + manifest["tiktok"]["panel"]

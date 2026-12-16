@@ -2,7 +2,7 @@
 
 The proof_flow fixture marks tests for selection with python -m pytest -m proof.
 Set TAKTIK_PROOF_TRACES to save each flow as a local JSON file when its test ends.
-See docs/proof-tests.md for examples.
+tests/unit/shared/phone_interaction/test_foreground_app.py is an example.
 """
 
 from __future__ import annotations

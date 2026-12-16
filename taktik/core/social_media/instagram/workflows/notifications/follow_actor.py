@@ -15,7 +15,7 @@ and so is an UNREADABLE state: ``follow_user`` is not guarded internally, so tap
 a profile we already follow would UNFOLLOW it. Fail-closed here, unlike the read-only skip
 paths elsewhere, because the cost of being wrong is not symmetrical.
 
-SECURITY (AGENTS): usernames and states only, never profile content.
+SECURITY: usernames and states only, never profile content.
 """
 
 from __future__ import annotations

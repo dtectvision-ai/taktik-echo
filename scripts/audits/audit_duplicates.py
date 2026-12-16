@@ -1,6 +1,6 @@
 """Ratchet gate: the number of duplicated lines per file may only go down.
 
-Zero duplication (AGENTS.md, "Anti-derive"): a second way to do the same thing is a design error.
+Zero duplication: a second way to do the same thing is a design error.
 This gate cannot tell a helper copied by hand from a pattern two files share on purpose, so it
 does not judge today's copies: it freezes them, file by file, and refuses any new one.
 

@@ -1,6 +1,6 @@
 """The standalone CLI must reach every workflow the bot can run.
 
-The bot is meant to be usable without the desktop app — the first rule of AGENTS.md. For months
+The bot is meant to be usable without the desktop app. For months
 the desktop was the only consumer, so capabilities landed as bridges plus Agent handlers while the
 CLI menus stayed put: 40 workflows had a runnable handler and none could be reached from a
 terminal by its canonical id. TikTok, Threads, Gmail and YouTube had no CLI surface at all.

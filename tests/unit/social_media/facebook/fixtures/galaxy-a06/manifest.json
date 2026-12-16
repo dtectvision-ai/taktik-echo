@@ -7,7 +7,7 @@
     720,
     1600
   ],
-  "evidence": "native XML from uiautomator2 dump_hierarchy; screenshots remain local; own account name and id replaced",
+  "evidence": "native XML from uiautomator2 dump_hierarchy; screenshots remain local; own account name and id replaced; public authors, captions and Pages kept as captured, also where a file says anonymized",
   "files": {
     "account-menu.xml": {
       "sha256": "fb4be4f7d05e2d0bb7f7277cbbd5a1fc6b6d44625bdbee3a2f1f95ef1d37c8d5",

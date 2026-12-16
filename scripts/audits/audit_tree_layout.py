@@ -3,7 +3,7 @@
 `LAYOUT` is the table of contents of the tree, written once: for a folder, the sub-folders and the files it
 may hold directly, with its owner. A framework fixes its folders (`src/Controller`, `src/Command`...) so that
 everyone knows where to look before opening a file; the table does the same and this gate keeps the tree to
-it (AGENTS.md, section Structure). A new folder is documented in AGENTS.md first, then added here.
+it. A new folder is added here, with its owner.
 
 How to read an entry (`Folder`):
 
@@ -128,7 +128,7 @@ CODE_CEILING = 25
 SCRIPTS_AND_TESTS_CEILING = 40
 
 #: Folder names that say nothing of what the folder holds: never a folder of the code (`never_below` of `taktik`
-#: and `bridges`). A folder is named by its role, as the conventions of AGENTS.md (Structure) name them.
+#: and `bridges`). A folder is named by its role.
 VAGUE_NAMES = frozenset({"helpers", "misc", "utils"})
 
 #: The folders above their ceiling today, each with its count: a ratchet (`ratchet.py`), one folder per line.
@@ -226,7 +226,7 @@ LAYOUT: dict[str, Folder] = {
     f"{PLATFORMS_FOLDER}/{PLATFORM}/workflows": Folder(
         folders=frozenset({"common", "account", "ads", "agent", "automation", "cold_dm", "dm", "notifications",
                            "publish", "scraping", "tasks"}),
-        files=frozenset({"__init__.py", "README.md"}),
+        files=frozenset({"__init__.py"}),
         owner="one folder per feature, named with the vocabulary the platforms and their bridges share; common/ is "
               "what the workflows of the platform share, their one folder of helpers",
         vocabulary=True,
@@ -450,8 +450,8 @@ def folder_findings(folder: str, rule: Folder, paths: Sequence[str], platforms: 
 
     for name in sorted(held_folders):
         if not folder_allowed(name):
-            errors.append(f"{prefix}{name}/: a folder `{folder}/` does not list. Document its usage in AGENTS.md "
-                          f"(Structure), then add it to LAYOUT in this gate.")
+            errors.append(f"{prefix}{name}/: a folder `{folder}/` does not list. Add it to LAYOUT in this gate, "
+                          f"with what it is for.")
     for name in sorted(held_files):
         if file_allowed(name):
             continue
@@ -844,8 +844,8 @@ def main() -> int:
     paths = tree_paths()
     errors = check(paths)
     if errors:
-        print(f"Tree layout: {len(errors)} finding(s). The table is LAYOUT in this gate; AGENTS.md (Structure) "
-              f"says what each folder is for.")
+        print(f"Tree layout: {len(errors)} finding(s). The table is LAYOUT in this gate: each "
+              f"entry says what its folder is for.")
         for error in errors:
             print(f" - {error}")
         return 1

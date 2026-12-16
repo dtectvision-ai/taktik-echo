@@ -22,7 +22,7 @@ old language, and Android's per-app language only reaches an app at its start.
 Reaching the settings screen reuses the proven logout navigation selectors
 (``AUTH_SELECTORS.profile_tab_button`` / ``profile_options_button``); the
 language-specific path uses ``SETTINGS_SELECTORS``. No selector literal lives in
-this workflow (AGENTS invariant): everything is read from the centralized
+this workflow: everything is read from the centralized
 catalogs and the locale overlay. The final language row is matched by its NATIVE
 label (e.g. "English", "Français (France)"), which is identical in every UI
 language, so the selection is robust whatever the current app language is.

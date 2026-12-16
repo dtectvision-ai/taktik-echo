@@ -59,3 +59,7 @@ def test_the_door_with_words_or_a_constant_line_is_not_counted(source):
 def test_the_door_itself_is_not_scanned():
     assert audit.DOOR not in audit.scan_repository()
     assert (CORE / audit.DOOR).is_file()
+
+
+def test_the_repository_matches_its_baseline(capsys):
+    assert audit.main([]) == 0, capsys.readouterr().out

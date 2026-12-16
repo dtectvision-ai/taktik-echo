@@ -55,7 +55,7 @@ class DirectNavigationMixin:
             return
         try:
             # Through the service's repository, like every other bot write — never a
-            # connection opened on the side (AGENTS.md: no direct SQL in a workflow).
+            # connection opened on the side.
             from taktik.core.database.local.service import get_local_database
 
             get_local_database().account_restrictions.record_signal(

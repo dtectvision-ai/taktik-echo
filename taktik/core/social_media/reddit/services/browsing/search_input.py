@@ -60,7 +60,8 @@ def type_into_field(reddit, text, submit=None):
 
 
 def send(reddit, query):
-    """Submit the typed query once the field still holds exactly it."""
+    """Submit the typed query once the field still holds exactly it. Enter types a line break into
+    this field, so Send submits it."""
     screen = reddit._snapshot()
     if screen.kind != "search_entry" or screen.query != query:
         raise RedditError("The Reddit search changed before it was sent.")

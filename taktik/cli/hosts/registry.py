@@ -4,7 +4,7 @@ The bot must stay usable without the desktop app. In practice every capability a
 months landed as a bridge plus an Agent handler, and the CLI menus were never extended — so 40
 workflows had a runnable handler and none could be reached by its canonical id from the terminal.
 
-The handlers are the right entry point: AGENTS.md makes them the branchable unit, and they take
+The handlers are the right entry point: they are the unit a host plugs in, and they take
 their device by injection instead of opening a connection. This module is the missing piece — it
 hands each registrar what it asks for and returns one registry the CLI can list and resolve.
 

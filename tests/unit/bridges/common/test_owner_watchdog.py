@@ -338,7 +338,7 @@ NEVER_DUE_S = 600.0
 GONE_WITHIN_S = 60.0
 
 
-@pytest.mark.real_time
+@pytest.mark.real_time("It waits for other processes to die.")
 @pytest.mark.parametrize(
     "mode, last_note, exit_code, signal_grace, exit_grace",
     [

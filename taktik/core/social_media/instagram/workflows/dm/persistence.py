@@ -2,7 +2,7 @@
 
 Best-effort: persisting conversations/replies must NEVER break the read/send flow.
 Source of truth = Bot (records into dm_threads / dm_messages via DmConversationService).
-Security (AGENTS): never log DM content — only usernames / counts.
+Security: never log DM content — only usernames / counts.
 """
 
 from __future__ import annotations

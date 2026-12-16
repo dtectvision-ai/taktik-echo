@@ -178,6 +178,51 @@ def test_the_status_bar_shows_no_notification_and_no_real_time(name):
     assert [clock.get("text") for clock in clocks] == ["12:00"]
 
 
+# Labels that Reddit itself puts among a post's title and body.
+APP_LABELS = {"Image", "gallery", "Video", "Translations", "available"}
+MADE_UP = re.compile(
+    r"([a-z]|([bcdfghjklmnpqrstvwxz][aeiouy])+[bcdfghjklmnpqrstvwxz]?)",
+    re.IGNORECASE,
+)
+# The first captures were reworded by hand, in English.
+REWORDED_BY_HAND = {"home.xml", "home-scrolled.xml", "home-loading.xml"}
+
+
+def real_words(text):
+    """The words of a title or a body that the anonymizing script would not write."""
+    text = re.sub(r"fixture_\w+", "", text)
+    return [
+        word
+        for word in re.findall(r"[A-Za-z]+", text)
+        if word not in APP_LABELS and not MADE_UP.fullmatch(word)
+    ]
+
+
+@pytest.mark.parametrize("name", sorted(set(CAPTURES) - REWORDED_BY_HAND))
+def test_every_title_and_body_is_made_of_made_up_words(name):
+    texts = [result.split(", Posted in r/")[0] for result in search_results(name)]
+    for post in posts(name):
+        after_the_age = re.sub(
+            r"^From .*?, (Promoted post|Posted [^,]+), |Flair: ", "", post
+        )
+        texts.append(re.split(r", [\d,]+ upvotes?", after_the_age)[0])
+    for body in tree(name).iter("node"):
+        if body.get("resource-id") == "formatted_fbp_body":
+            texts += [node.get("text") for node in body.iter("node")]
+    assert [word for text in texts for word in real_words(text or "")] == []
+
+
+def test_a_real_word_among_made_up_ones_is_found():
+    assert real_words("Dobuk gifi the gik, r/fixture_sub_27") == ["the"]
+
+
+def test_the_manifest_lists_exactly_the_prompts():
+    listed = set(MANIFEST["prompts"]["files"])
+    assert listed == {
+        f"prompts/{path.name}" for path in (FIXTURES / "prompts").iterdir()
+    }
+
+
 VOTE_CROPS = {"vote-none.png", "vote-up.png", "vote-down.png"}
 
 

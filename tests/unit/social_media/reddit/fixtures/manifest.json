@@ -676,5 +676,23 @@
         1278
       ]
     }
+  },
+  "prompts": {
+    "captured": "2026-12-15",
+    "android": 13,
+    "size": [
+      1080,
+      2340
+    ],
+    "files": {
+      "prompts/upvote-share.xml": {
+        "source_sha256": "af2d09da3611f24e96202fefa03ec073625d5dddbaf332206439ca88d7214646",
+        "sha256": "47890a706f29b44efa057f54872aa7044111cdce69d4f5e751a5278fc9d02157"
+      },
+      "prompts/rating.xml": {
+        "source_sha256": "7d85c1bc0f187315d7d399cea5e07694811f193c2740c0dd0e299b33c1a0f59f",
+        "sha256": "b8df60f861749e405f5bb1c6443efe826cbd3b74d53a25baf59891737073c6d4"
+      }
+    }
   }
 }

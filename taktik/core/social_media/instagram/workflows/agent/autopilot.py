@@ -148,7 +148,7 @@ class TaktikAgentWorkflow:
             "instagram", lambda: self._bot_username, source_type=lambda: "AGENT"))
 
         try:
-            # Step 0: the app's language, before any localized selector (AGENTS.md invariant).
+            # Step 0: the app's language, before any localized selector.
             # Without it the active language stayed unknown for the whole session, and the
             # block detector took any Instagram alert for a block on its ids alone.
             try:

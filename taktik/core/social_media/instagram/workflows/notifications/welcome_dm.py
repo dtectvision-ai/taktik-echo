@@ -1,4 +1,4 @@
-"""The ``welcome_dm`` verb of the notifications batch (welcome-dm-spec.md, lot 1).
+"""The ``welcome_dm`` verb of the notifications batch.
 
 Sending a welcome message to a brand-new follower is not a new workflow: it is the
 canonical ``send_dm`` production path, triggered by a notification row. This module holds
@@ -11,7 +11,7 @@ sentence living in the bot would be sent in the app's name without the app knowi
 written by an AI, it goes through the one rule of `taktik/core/ai/dm_rules.py` before anything
 moves on screen.
 
-SECURITY (AGENTS): never log a message body — usernames, lengths and counts only.
+SECURITY: never log a message body — usernames, lengths and counts only.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def welcome_dm_skip_reason(account_id: Optional[int], recipient: str) -> Optiona
     database reads.
 
     Someone who wrote to us first is not welcomed (product decision): they are answered, never
-    greeted. The answer is not written by this verb (see `welcome-dm-spec.md`), so today they
+    greeted. The answer is not written by this verb, so today they
     are left out with their reason, `wrote_to_us`.
     """
     if not account_id:

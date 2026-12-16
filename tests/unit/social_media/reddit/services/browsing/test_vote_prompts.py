@@ -16,7 +16,9 @@ from taktik.core.social_media.reddit.ui.screen import read_screen
 
 @cache
 def prompt(name):
-    fragment = rescale(xml(f"prompts/{name}"), (1080, 2340), CAPTURED_SIZE)
+    fragment = rescale(
+        xml(f"prompts/{name}"), tuple(MANIFEST["prompts"]["size"]), CAPTURED_SIZE
+    )
     if name == "upvote-share":
         return fragment
     home = etree.fromstring(xml("home-tabs").encode())
