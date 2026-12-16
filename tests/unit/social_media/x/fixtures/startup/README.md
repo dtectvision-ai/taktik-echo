@@ -57,3 +57,7 @@ The screens that followed `resumed-home-short-anchor.xml` were not recorded, so 
 - `image_past_the_screen` extends the image past the screen bottom and drops what followed it, which leaves no anchor that allows the minimum drag.
 - `image_post_after_scroll` moves the list of `resumed-home-image-tail-before.xml` further up, until the screen top cuts the action row.
 - The startup replays place these screens into the captured 1080 × 2340 startup sequence and use the captured feed walk `navigation/preceding-complete-2.xml` to `-4.xml` as the screens that follow.
+
+## Android buttons
+
+`android-buttons-drawer.xml` and `android-buttons-search.xml` come from an Android 16 phone at 1440 × 3216, density 640, with X `12.42.0-prod.01`.

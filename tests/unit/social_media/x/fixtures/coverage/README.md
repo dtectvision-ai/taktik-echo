@@ -26,7 +26,6 @@ The two `unlabeled-inline` fixtures retain a later discovery stop where an inlin
 They preserve rejection of that unknown body and refusal of movement without usable native anchors.
 Malformed variants in tests are synthetic and establish rejection behavior only.
 No fixture establishes native promoted/ad detection or complete visual review.
-See the [validation record](../../../../../../docs/validation/2026-11-20-x-layout-coverage.md).
 
 The five `caption-gif-240` through `caption-gif-244` fixtures preserve the stopped soak's approach to a headerless expanded caption followed by an entirely offscreen GIF.
 They establish bounded pending continuity, with no usable pair of text edges, no new observation, and no captured successor.

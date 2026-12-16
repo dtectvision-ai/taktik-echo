@@ -1,8 +1,8 @@
 """Writing a comment, and replying to one — the persona-driven half of the AI.
 
 Moved out of `providers/openrouter.py`, which had grown to carry HTTP transport, image
-handling, niche taxonomy, engagement rules AND these generators. AGENTS.md gives this
-family its own owner: `ai/comments/**`.
+handling, niche taxonomy, engagement rules AND these generators. This
+family has its own owner: `ai/comments/**`.
 
 Exposed as a mixin rather than free functions so the call sites do not change: the
 generators keep reaching `self.text_completion`, `self.model_generation` and `self.ipc`,

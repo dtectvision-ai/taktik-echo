@@ -890,6 +890,7 @@ class Facebook:
             raise FacebookError(
                 "Facebook canonical own-profile reference does not match."
             )
+        # Android's Back has left Facebook for the launcher from this page.
         self._tap(settings, "Back")
         profile = self._wait(
             lambda s: s.kind == "own_profile", "own profile after Profile Settings"

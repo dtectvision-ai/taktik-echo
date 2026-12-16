@@ -1,17 +1,8 @@
 """
 Database package for TAKTIK Bot.
 
-All data is stored locally in SQLite (%APPDATA%/taktik-desktop/taktik-data.db).
-See README.md in this directory for full documentation.
-
-Structure:
-    database/
-    ├── __init__.py         ← Public API (this file)
-    ├── models.py           ← Data models (InstagramProfile, etc.)
-    ├── local/
-    │   ├── service.py      ← SQLite engine (LocalDatabaseService)
-    │   └── client.py       ← Public client (LocalDatabaseClient)
-    └── repositories/       ← Repository pattern for data access
+All data is stored locally in SQLite (`local/paths.py` says where), in WAL mode: the desktop app
+reads and writes the same file at the same time.
 """
 
 from .models import InstagramProfile

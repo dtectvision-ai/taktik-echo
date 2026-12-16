@@ -3,7 +3,7 @@ that owns it, and Show fewer posts like this on Home, which `undo_feedback` take
 
 Each change is sent once and verified by bounded rereads; a state that already matches is a
 verified no-op that sends no change. Once a change was sent, a failure to verify it is `uncertain`:
-the change may have happened, so it is never repeated (docs/reddit-plan.md, "Action mapping").
+the change may have happened, so it is never repeated.
 """
 
 from contextlib import contextmanager

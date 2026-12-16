@@ -1,7 +1,7 @@
 """Repository for actions WE took on notifications (like / reply / accept / ignore / follow_back).
 
 One row per executed action, written by the notifications bridge at execution time.
-LOCAL, not Turso-synced (notifications-autopilot-spec.md): the table's job is per-PC
+LOCAL, not Turso-synced: the table's job is per-PC
 idempotence (never re-treat a notification) and an audit trail of what the operator —
 or later the autopilot — actually did. The budget-consuming counterpart of an action
 (FOLLOW / COMMENT / COMMENT_LIKE) is written separately into ``interactions`` via the

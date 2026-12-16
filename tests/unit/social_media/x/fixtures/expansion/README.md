@@ -5,7 +5,7 @@ The source places Show at the right of the penultimate line and more at the left
 The expanded fixture supplies a synthetic successful continuation, not a historical phone outcome.
 `wrapped-manifest.json` contains only synthetic fixture hashes; raw evidence and provenance remain local.
 
-These thirteen hierarchies were captured on Nir's Pixel 4a, X `12.42.0-prod.01`, Android 13, English UI, at 1080 × 2340.
+These thirteen hierarchies were captured on a Pixel 4a, X `12.42.0-prod.01`, Android 13, English UI, at 1080 × 2340.
 `manifest.json` records source paths and SHA-256 hashes for the raw and sanitized XML and selected OCR rows.
 Public post text is preserved; external windows retain only their root geometry and empty content.
 Screenshots remain local.
@@ -18,7 +18,7 @@ Both TSV crops start at `[176,1636]` and retain the existing confidence-70 filte
 The raw image SHA-256 is `a426d5869a8c3f214e497a0ac4110b78a14d1a5687403d70aa13528752a0ef5e`.
 It was saved roughly one second after localization failed, with no intervening tap or scroll; original-image equality and a physical expansion are not established by this fixture.
 The unchanged post-tap XML in the replay deliberately fails outcome verification and earns no coverage.
-`same-height-source` and `same-height-expanded` come from bounded physical check `20261120T203903.698494Z`, using the original source in Top search for `from:damsizcimcime -filter:replies`.
+`same-height-source` and `same-height-expanded` come from bounded physical check `20261120T203903.698494Z`, using the original source in Top search for one public account.
 The native Show more tap reveals nine characters while replacing the ten-character control suffix, reducing the complete body from 288 to 287 characters without changing bounds `[176,605,1047,970]`.
 The original verifier rejected this stable-height result, while the captured identity, context, media, and action fields remain unchanged.
 Maintained workflow tests use the earlier crop-relative TSV rows with these equivalent word positions; the separate local shared-reader replay processes the physical source image directly.

@@ -18,7 +18,7 @@ the difference from the outside.
 The thread probe says WHO has written (`who_has_written`), not only whether we have. Product
 decision: someone who wrote to us first is answered, never greeted with the welcome; the lock that
 asked only "have WE written?" let a follower whose message was waiting for an answer through as a
-stranger. The answer to their message is not written by this pass (see `welcome-dm-spec.md`), so
+stranger. The answer to their message is not written by this pass, so
 today they are left out, with their reason (`wrote_to_us`).
 """
 

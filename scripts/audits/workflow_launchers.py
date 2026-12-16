@@ -17,7 +17,7 @@ Red when:
 - the scheduler accepts a TikTok workflow type the manifest does not declare;
 - an exception below no longer matches anything (the list only shrinks).
 
-Lab actions (`bridges/tools/lab/actions/**`) are out of scope on purpose: AGENTS.md makes them
+Lab actions (`bridges/tools/lab/actions/**`) are out of scope on purpose: they
 build the production workflow on the warm device to call ONE atomic step, not to run it.
 
 Called by `audit_workflow_registry.py`, which is the gate; `--self-test` there proves each

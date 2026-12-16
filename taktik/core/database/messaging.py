@@ -159,7 +159,7 @@ class DmConversationService:
     """Persist DM conversations + messages (read + sent), cross-platform.
 
     Coordinator: opens one connection and orchestrates the thread/message repositories.
-    SECURITY: never logs DM content — only counts / usernames (AGENTS.md).
+    SECURITY: never logs DM content — only counts / usernames.
     Source of truth is the Bot; Electron reads these tables (read-only) and Turso syncs them.
     """
 

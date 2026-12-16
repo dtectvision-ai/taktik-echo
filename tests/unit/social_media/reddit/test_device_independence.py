@@ -1,7 +1,7 @@
 """Production Reddit code never holds the screen size of the phone the fixtures came from.
 
 Every distance is derived from the screen size the phone reports or from the bounds of a related
-node (docs/reddit-plan.md, "device-independent screen logic"). A literal width or height of the
+node. A literal width or height of the
 capture phone is the clearest sign that this rule was broken.
 """
 
@@ -13,7 +13,7 @@ from unit.social_media.reddit.replay import MANIFEST
 
 REDDIT = CORE / "taktik/core/social_media/reddit"
 FOUNDATION_MODULES = {"ui/constants.py", "services/browsing/version.py"}
-# The layout of docs/reddit-plan.md: the readers hold every geometry rule of the Home feed.
+# The readers hold every geometry rule of the Home feed.
 HOME_MODULES = {
     "ui/screen.py",
     "ui/posts.py",

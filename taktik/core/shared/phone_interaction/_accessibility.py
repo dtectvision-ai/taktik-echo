@@ -1,4 +1,7 @@
-"""A temporary native hierarchy read with screen-reader semantics enabled."""
+"""A temporary native hierarchy read with screen-reader semantics enabled.
+
+The flag that exposes the main post of X is touch exploration; spoken feedback alone does not.
+"""
 
 import base64
 import binascii

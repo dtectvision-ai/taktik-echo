@@ -350,7 +350,8 @@ class Reddit:
 
     def _leave_to_tabs(self, screen):
         """Leave the overlays, an inspection's visits, the search and the communities opened from
-        it, so that the app's tabs show again."""
+        it, so that the app's tabs show again. The Home tab keeps a community opened from it, so
+        choosing another tab and coming back would show that community."""
         stacked = SEARCH_SCREENS | OVERLAYS | VISITS
         screen = self._leave(screen, stacked, keyed=OVERLAYS)
         if screen.kind == "rating_prompt":
@@ -437,7 +438,8 @@ class Reddit:
 
     def _route(self, screen, arrived, moves, goal):
         """The screen `arrived` accepts, reached from `screen` with one Back on an overlay and the
-        `moves` in turn, each of which returns whether it found a move to make."""
+        `moves` in turn, each of which returns whether it found a move to make. Back is never pressed
+        on Home: there it leaves For You or closes Reddit."""
         backed = False
         moves = iter(moves)
         while not arrived(screen):

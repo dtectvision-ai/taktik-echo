@@ -12,8 +12,8 @@ caption. Those are independent of who is looking at it, so any account can reuse
 
 WHAT IS NOT STORED — the verdict ("is this relevant / should we comment"). That one is
 relative to the OPERATING account's persona and must be recomputed per account; keeping it
-here would be the "mix raw extraction with AI inference in the same field" anti-pattern the
-bot AGENTS.md warns about. Recomputing it is cheap: it is a text-only call over facts that
+here would be the "mix raw extraction with AI inference in the same field" anti-pattern.
+Recomputing it is cheap: it is a text-only call over facts that
 are already written, instead of a fresh vision call.
 
 KEY — `post_ref` (author + short caption hash, see instagram_post_identity). Callers must

@@ -1,7 +1,7 @@
 """Database facade for cross-platform notifications bookkeeping.
 
 Coordinator: opens one connection and orchestrates the notifications repository.
-SECURITY: never logs notification body — only counts / usernames / types (AGENTS.md).
+SECURITY: never logs notification body — only counts / usernames / types.
 Source of truth is the Bot; Electron reads this table (read-only) and Turso syncs it.
 """
 

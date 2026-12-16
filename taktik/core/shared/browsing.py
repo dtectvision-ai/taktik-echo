@@ -68,6 +68,9 @@ class PostObservation:
 
 @dataclass(frozen=True)
 class ActionResult:
+    """When `advanced` is true, the action itself moved to the next post: observe that one, and do not
+    advance again."""
+
     advanced: bool = False
 
 

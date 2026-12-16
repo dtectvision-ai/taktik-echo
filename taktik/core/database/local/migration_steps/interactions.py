@@ -4,7 +4,7 @@ Phase A (additive, non-destructive): create a single local `interactions` table
 that unifies `interaction_history` (Instagram) and `tiktok_interaction_history`
 (TikTok) via a `platform` column, and backfill it idempotently. The legacy
 tables stay untouched (still written and still Turso-synced); the unified table
-is local-only for now (cf. database-restructure-spec.md, Turso strategy Phase A).
+is local-only for now.
 """
 
 from __future__ import annotations

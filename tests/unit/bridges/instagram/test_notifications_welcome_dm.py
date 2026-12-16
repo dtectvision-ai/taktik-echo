@@ -1,4 +1,4 @@
-"""The `welcome_dm` verb of the notifications batch (welcome-dm-spec.md, lot 1).
+"""The `welcome_dm` verb of the notifications batch.
 
 A welcome DM is the only batch verb that writes to someone privately, and the only one
 that leaves the activity feed. Four things must therefore hold, and none of them is

@@ -102,7 +102,7 @@ def run_accounts_unification_migrations(cursor: sqlite3.Cursor) -> None:
     # Phase C: writes go to `accounts`. Drop the legacy tables. On the shared DB the
     # Electron migration has already rebuilt the FK-children without their FK to these
     # parents before the bot connects, so the drop is safe. (Bot-standalone bases with
-    # FK-children are an edge case — see database-restructure-spec.md.)
+    # FK-children are an edge case.)
     cursor.execute("DROP TABLE IF EXISTS instagram_accounts")
     cursor.execute("DROP TABLE IF EXISTS tiktok_accounts")
     cursor.execute("DROP TABLE IF EXISTS account_profiles")

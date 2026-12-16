@@ -5,8 +5,7 @@ Source of truth = Bot (records into the ``notifications`` table via Notification
 Security (AGENTS): never log the notification body — only usernames / counts / types.
 
 The activity feed has no account header (unlike the DM inbox's igds_action_bar_title),
-so the owning account is passed in by the front (resolved via getLatestDeviceAccounts) —
-see notifications-persistence-spec.md. Linking the actor to social_profiles + computing
+so the owning account is passed in by the front (resolved via getLatestDeviceAccounts). Linking the actor to social_profiles + computing
 attribution is deferred to a later step (this module only dedups + flags is_new).
 """
 
@@ -76,7 +75,7 @@ def record_scan_notifications(
 
 # Which interaction each verb writes (canonical facade -> interactions + daily_stats,
 # so Safety rhythm / warmup / analytics count it). Verbs absent here (accept / ignore)
-# consume no daily budget: audit row only. See notifications-autopilot-spec.md, lot 0c.
+# consume no daily budget: audit row only.
 _INTERACTION_FOR_ACTION = {
     "follow_back": "FOLLOW",     # a real follow MUST consume the follow budget
     "follow_actor": "FOLLOW",    # so does following someone who engaged with our comment
@@ -191,7 +190,7 @@ def build_known_checker(account_username: Optional[str]):
 
 
 # ---------------------------------------------------------------------------
-# Welcome DM bookkeeping (welcome-dm-spec.md, lot 1)
+# Welcome DM bookkeeping
 # ---------------------------------------------------------------------------
 # A welcome DM is the only notification verb that WRITES to someone privately, so it
 # carries two extra guards the tap-a-row verbs do not need, and it records into the

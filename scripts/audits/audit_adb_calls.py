@@ -15,9 +15,8 @@ the ``ast``, never on the text):
   of strings, or a ``.format(...)`` (``f'input text "{password}"'`` expanded the ``$`` of a
   password). A list of words is the safe form; a constant line is what it says.
 
-The door itself is not scanned. The rule, the door and the app's twin gate (`npm run adb:calls`,
-which counts the app's adb launches with the same ratchet) are described in
-`docs/governance/anti-derive.md`.
+The door itself is not scanned. The app has a twin gate, `npm run adb:calls`, which counts the app's
+adb launches with the same ratchet.
 
 Ratchet (``scripts/audits/ratchet.py``, shared by the counting gates):
 ``scripts/audits/audit_adb_calls_baseline.json`` maps each file to its count. Red when a file exceeds

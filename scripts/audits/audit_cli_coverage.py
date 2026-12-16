@@ -1,7 +1,7 @@
 """Report which bot workflows the standalone CLI cannot reach.
 
-The bot is meant to stay usable on its own, without the desktop app — that is the first rule of
-AGENTS.md. In practice the desktop has been the only consumer for months, so capabilities landed
+The bot is meant to stay usable on its own, without the desktop app.
+In practice the desktop has been the only consumer for months, so capabilities landed
 as bridges and Agent handlers while the CLI menus stayed where they were.
 
 This audit answers one question with evidence rather than memory: for every workflow the bot can
