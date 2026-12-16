@@ -13,6 +13,11 @@ These have never been shown to work on a phone:
 - native Sponsored disclosure;
 - recovery through a post detail's Close button, and clearing the "continue watching" prompt, which have replay evidence only.
 
+The release waived `long_caption`, `search_posts`, the gallery, no-results, Sponsored, feedback and screenshot checks, so `scripts/eval/facebook_validation.py` reports them as failed.
+
+Before a run, set the phone to English (United States) and turn auto-rotate off.
+With English (United Kingdom) the account cannot be verified, and a rotation during startup breaks text entry.
+
 Known limits:
 
 - Posts is the default search tab of `start` and `transition`, but the inspected account shows only All, Reels, People, Groups, Events, Pages and Marketplace.

@@ -11,7 +11,7 @@ sentence living in the bot would be sent in the app's name without the app knowi
 written by an AI, it goes through the one rule of `taktik/core/ai/dm_rules.py` before anything
 moves on screen.
 
-SECURITY (AGENTS): never log a message body — usernames, lengths and counts only.
+SECURITY: never log a message body — usernames, lengths and counts only.
 """
 
 from __future__ import annotations

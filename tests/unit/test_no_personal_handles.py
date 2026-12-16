@@ -60,7 +60,7 @@ _DEVICE_SERIALS = {
 _WORD = re.compile(r"[a-z0-9._]+")
 # A serial sits inside names such as `config_<serial>.json`: split on anything but letters/digits.
 _SERIAL_WORD = re.compile(r"[a-z0-9]+")
-_TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".txt", ".xml", ".toml", ".cfg", ".ini", ".spec"}
+_TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".txt", ".xml", ".toml", ".cfg", ".ini", ".spec", ".sh"}
 _SKIPPED_DIRS = {"__pycache__", ".pytest_cache", ".git", "build", "dist", "debug_ui"}
 #: What agents read and run. Their evidence and worktrees hold real accounts and stay untracked.
 _AGENT_FILES = [

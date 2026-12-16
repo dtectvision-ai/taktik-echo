@@ -46,4 +46,4 @@ It then uses exactly four H2 sections in this order.
 - [X browsing](./x-browsing.md) covers drawer-verified For you, Following, and Search browsing with Top and Latest tabs.
 - [Facebook browsing](./facebook-browsing.md) covers profile-URL-verified Home, Search, and Reels browsing behind an exact build guard.
 
-Reddit browsing exists only on the `integration/reddit` line and its worktrees, not on `main` or `feature/facebook-platform`. Add a feature file when it lands on the branch you verify.
+Reddit browsing has no recipe here and `drive.py` does not accept it; `scripts/eval/reddit_validation.py` runs it on a phone.

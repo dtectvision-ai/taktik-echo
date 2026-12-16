@@ -104,11 +104,11 @@ def hidden_instructions(root, names):
         text=True,
     )
     # Rules of one clone (.git/info/exclude) and of one person (an absolute path) are not
-    # the repository's.
+    # the repository's, and a rule that starts with ! brings a file back.
     return [
         line
         for line in checked.stdout.splitlines()
-        if re.match(r"(?!/)[^:]*\.gitignore:", line)
+        if re.match(r"(?!/)[^:]*\.gitignore:\d+:(?!!)", line)
     ]
 
 
@@ -152,9 +152,13 @@ def test_finds_a_broken_citation(tmp_path, file, text, broken):
 
 def test_finds_a_rule_that_hides_a_skill(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / ".gitignore").write_text(".claude/\n")
+    ignore = tmp_path / ".gitignore"
 
+    ignore.write_text(".claude/\n")
     assert hidden_instructions(tmp_path, [".claude/skills/verify/SKILL.md"])
+
+    ignore.write_text(".claude/*\n!.claude/ticket.json\n!.claude/skills/\n")
+    assert hidden_instructions(tmp_path, [".claude/skills/verify/SKILL.md"]) == []
 
 
 def test_leaves_out_a_rule_of_one_person(tmp_path):

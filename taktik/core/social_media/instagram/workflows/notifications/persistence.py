@@ -2,7 +2,7 @@
 
 Best-effort: persisting must NEVER break the scan flow.
 Source of truth = Bot (records into the ``notifications`` table via NotificationService).
-Security (AGENTS): never log the notification body — only usernames / counts / types.
+Security: never log the notification body — only usernames / counts / types.
 
 The activity feed has no account header (unlike the DM inbox's igds_action_bar_title),
 so the owning account is passed in by the front (resolved via getLatestDeviceAccounts). Linking the actor to social_profiles + computing
@@ -238,7 +238,7 @@ def record_welcome_dm(account_id: Optional[int], recipient: str, message: str) -
     send would lock the recipient out of every later attempt — the opposite of what a
     failure means. The audit row in `notification_actions` keeps the failure trail.
 
-    SECURITY (AGENTS): the message body goes to the DB, never to the logs.
+    SECURITY: the message body goes to the DB, never to the logs.
     """
     if not account_id or not recipient or not message:
         return
@@ -258,7 +258,7 @@ def record_welcome_dm(account_id: Optional[int], recipient: str, message: str) -
 def record_pending_welcome_dm(account_id: Optional[int], recipient: str, message: str) -> None:
     """Record a welcome DM Instagram showed waiting to be sent: the duplicate marker alone
     (`SentDMService.record_pending`), so it is never sent again, and no conversation message, since
-    nothing proves it left. SECURITY (AGENTS): the message body goes to the DB, never to the logs.
+    nothing proves it left. SECURITY: the message body goes to the DB, never to the logs.
     """
     if not account_id or not recipient:
         return

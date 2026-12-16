@@ -43,7 +43,7 @@ class DiscoverPeopleSelectors:
         return L("discover_people.screen_title_texts")
 
     # === Surface proof: at least one recommendation row rendered ===
-    # NB (regle AGENTS "preuve de surface specifique") : `row_recommended_user_username`
+    # NB (preuve de surface specifique) : `row_recommended_user_username`
     # On its own it is too broad, since it also appears in the suggestions tail of a
     # followers list. The proof used is the row CONTAINER plus its action button, OUTSIDE a
     # follow list: the tail Instagram appends to a following list renders the same container
