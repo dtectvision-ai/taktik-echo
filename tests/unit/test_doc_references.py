@@ -12,7 +12,10 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-CITING = {".cfg", ".j2", ".md", ".py", ".sh", ".toml", ".yaml", ".yml"}
+CITING = {
+    *(".cfg", ".j2", ".md", ".py", ".service", ".sh", ".tf", ".tfvars"),
+    *(".toml", ".yaml", ".yml"),
+}
 CITATION = re.compile(r"(?<![\w./<>*{}$-])([\w.-][\w./-]*\.md)\b(?:#([\w-]+))?")
 LINK = re.compile(r"\]\(<?([^)>\s#]*)(?:#([^)>\s]+))?>?\)")
 #: Files of other repositories and of the pinned checkouts, which this one cannot check.
@@ -100,8 +103,13 @@ def hidden_instructions(root, names):
         capture_output=True,
         text=True,
     )
-    # Rules of one clone (.git/info/exclude) and of one person are not the repository's.
-    return [line for line in checked.stdout.splitlines() if ".gitignore:" in line]
+    # Rules of one clone (.git/info/exclude) and of one person (an absolute path) are not
+    # the repository's.
+    return [
+        line
+        for line in checked.stdout.splitlines()
+        if re.match(r"(?!/)[^:]*\.gitignore:", line)
+    ]
 
 
 #: Names that code writes or reads somewhere else than in this repository.
@@ -147,3 +155,15 @@ def test_finds_a_rule_that_hides_a_skill(tmp_path):
     (tmp_path / ".gitignore").write_text(".claude/\n")
 
     assert hidden_instructions(tmp_path, [".claude/skills/verify/SKILL.md"])
+
+
+def test_leaves_out_a_rule_of_one_person(tmp_path):
+    repository, personal = tmp_path / "repository", tmp_path / ".gitignore"
+    subprocess.run(["git", "init", "-q", str(repository)], check=True)
+    personal.write_text(".claude/\n")
+    subprocess.run(
+        ["git", "-C", str(repository), "config", "core.excludesFile", str(personal)],
+        check=True,
+    )
+
+    assert hidden_instructions(repository, []) == []

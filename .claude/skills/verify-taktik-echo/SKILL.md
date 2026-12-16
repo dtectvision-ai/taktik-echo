@@ -182,6 +182,6 @@ Each helper's `--help` has more examples.
 
 ## Related verification in this repo
 
-- For offline fixture replays, run `python -m pytest -m proof`. See `docs/proof-tests.md` for optional local traces.
+- For offline fixture replays, run `python -m pytest -m proof`. Set `TAKTIK_PROOF_TRACES` to a folder outside the tree to save each flow as JSON.
 - `scripts/lab/facebook_capture.py` is the Facebook-specific capture session this harness's lifecycle mirrors.
 - After the app or the map changes, keep `features/` honest with `/pstack:maintain-verification-skill`.

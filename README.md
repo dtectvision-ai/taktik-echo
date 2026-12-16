@@ -28,7 +28,6 @@ Upstream updates are merged from `masterFuf/taktik-bot` into this fork's `main`.
 
 Use the same Phone object throughout a session. Preserve device reservations, persona and device locks, deadlines, uncertainty handling, and cleanup.
 The workspace's `phone_interaction.Phone` import is a compatibility reexport of this implementation.
-See the [browsing guide](https://github.com/Deadecho1/taktik-echo/blob/main/docs/verified-browsing.md).
 
 ## X browsing status
 
