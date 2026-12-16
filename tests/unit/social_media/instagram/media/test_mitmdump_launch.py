@@ -61,7 +61,7 @@ def test_no_mitmdump_anywhere_is_a_failed_start_that_says_why(monkeypatch, error
     assert any("mitmdump not found" in line for line in errors)
 
 
-@pytest.mark.real_time
+@pytest.mark.real_time("It waits on a real mitmdump process.")
 def test_a_mitmdump_that_dies_at_start_is_a_failed_start_with_its_exit_code_and_error(monkeypatch, errors):
     # Dies after 1.5 s: longer than the one second the launch used to wait, like the silent `-m` form.
     dying = "import sys, time; time.sleep(1.5); sys.stderr.write('Error: address already in use'); sys.exit(3)"
@@ -87,7 +87,7 @@ def test_a_taken_port_is_a_failed_start(errors):
     assert any(f"port {port} is already taken" in line for line in errors)
 
 
-@pytest.mark.real_time
+@pytest.mark.real_time("It waits on a real mitmdump process.")
 def test_a_listening_mitmdump_is_started_and_its_first_lines_are_read(monkeypatch):
     # Writes an addon line before it opens its port, as the addon may, then serves until stopped.
     capture = json.dumps({"type": "cdn_capture", "image_type": "post", "size": 2048})

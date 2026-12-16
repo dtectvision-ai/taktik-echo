@@ -13,14 +13,14 @@
           "android": "13",
           "screen": "1080 × 2340",
           "navigation": "gesture",
-          "evidence": "Live runs on the phone and 443 screen fixtures."
+          "evidence": "Live runs on the phone and captured screens read offline in tests."
         },
         {
           "phone": "Galaxy A06",
           "android": "16 (One UI)",
           "screen": "720 × 1600",
           "navigation": "three-button",
-          "evidence": "94 captured screens read offline in tests; no live run yet."
+          "evidence": "Captured screens read offline in tests; no live run yet."
         }
       ]
     }

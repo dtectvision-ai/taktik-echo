@@ -76,5 +76,5 @@ Phones the screen reading is tested on:
 
 | Phone | Android | Screen | Navigation | Evidence |
 |---|---|---|---|---|
-| Pixel 4a | 13 | 1080 × 2340 | gesture | Live runs on the phone and 443 screen fixtures. |
-| Galaxy A06 | 16 (One UI) | 720 × 1600 | three-button | 94 captured screens read offline in tests; no live run yet. |
+| Pixel 4a | 13 | 1080 × 2340 | gesture | Live runs on the phone and captured screens read offline in tests. |
+| Galaxy A06 | 16 (One UI) | 720 × 1600 | three-button | Captured screens read offline in tests; no live run yet. |

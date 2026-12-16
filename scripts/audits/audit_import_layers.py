@@ -1,6 +1,6 @@
 """Layer boundaries of the engine: who may import whom.
 
-The layers of `taktik/core` (AGENTS.md, "Taxonomie cible"), from the bottom: `shared` the technical
+The layers of `taktik/core`, from the bottom: `shared` the technical
 primitives and `database` the persistence; the transverse families `kernel` (the workflow registry,
 the handler contract, plans and the workflow manifest), `contract` (the bot/app contract), `ai`,
 `compat` and `clone`; then `social_media/<platform>`, the business code of one platform. `bridges/`
@@ -21,6 +21,8 @@ imports what it may not:
   that is in fact specific to one platform lives under that platform.
 - `core-no-host`: nothing under `taktik.core` imports `bridges` or the CLI. The host injects its
   notifier, IPC or AI service; the core stays usable without the desktop app.
+- `no-consumer-import`: nothing here imports a program that uses this library (`CONSUMERS`). It has its own
+  release and pins a commit of this one.
 - `database-no-upper-layer`: `database` imports no platform, no `compat` nor `clone`, no host
   (no Android workflow, selector, clone branch or bridge logic in the persistence).
 - `sql-in-database`: `sqlite3` and `sqlalchemy` are imported under `taktik.core.database` only,
@@ -32,13 +34,15 @@ imports what it may not:
   `workflows/`: a workflow composes actions, never the other way round. It holds for every platform: the
   platforms whose inside is not filed yet (`PLATFORMS_NOT_FILED` of `audit_tree_layout.py`) were exempt until
   tree lot 11, an exemption that covered no import (neither has an `actions/` folder).
+- `ui-no-services`: inside a platform, `ui/` (the selectors and the screen readers) imports none of its
+  `services/`: a service reads a screen through `ui/`, never the other way round.
 - `bridges-independent`: a bridge imports no other bridge. A bridge is a folder of `bridges/<platform>/`
   (its entry and its support) or a tool of `bridges/tools/` (the Cartography Lab, the schema gate); what the
   bridges share lives in `bridges/common/`, and what the bridges of one platform share in its `common/`: any
   bridge may import those. Code two bridges need lives in the core or in a `common/`. The imports of today are
   named in `EXCEPTIONS`, a ratchet: none is added.
-- `known-core-families`: `taktik/core` holds only the families above; a new root family documents
-  its owner in AGENTS.md first, then joins the contracts here.
+- `known-core-families`: `taktik/core` holds only the families above; a new root family is
+  added to `CORE_FAMILIES` and joins the contracts here.
 - `import-resolves`: every import of our own packages (`taktik`, `bridges`) names a module that
   exists, in `taktik`, `bridges`, `scripts` and `tests/unit`: a file or a package holding Python
   files (a folder left with its caches only is not one), and for `from x import y`, `y` is a
@@ -53,7 +57,7 @@ imports what it may not:
 - `no-private-module-import`: in `taktik` and `bridges`, a private module (a part of its dotted name starts
   with one underscore, `phone_interaction._session`) is imported only from inside the package that holds it,
   its subpackages included. Outside it, the package's `__init__.py` is the public path.
-- `no-facade-import`: a name is imported from its module (AGENTS.md), not through a package whose
+- `no-facade-import`: a name is imported from its module, not through a package whose
   `__init__.py` only re-exports it (`from taktik.core.social_media.tiktok import TikTokManager`: the owner is
   `...tiktok.manager`). A submodule imported from its package is not one. Neither is a name the package
   publishes, one it re-exports from its own private modules, to a file outside it (`from
@@ -115,7 +119,7 @@ DEEP_RELATIVE = Ratchet(
 FACADE_IMPORTS = Ratchet(
     label="Facade imports",
     noun="import(s) of a name through a package that re-exports it",
-    remedy="Import the name from its module (AGENTS.md: a name is imported from its module).",
+    remedy="Import the name from its module.",
     command="python scripts/audits/audit_import_layers.py",
     baseline=CORE / "scripts" / "audits" / "audit_import_layers_facade_baseline.json",
 )
@@ -126,6 +130,8 @@ TRANSVERSE_FAMILIES = frozenset({"ai", "clone", "compat", "contract", "kernel"})
 CORE_FAMILIES = frozenset({"database", "shared", PLATFORMS}) | TRANSVERSE_FAMILIES
 TRANSVERSE = TRANSVERSE_FAMILIES | {"core", "taktik"}
 HOSTS = frozenset({"bridges", "cli"})
+#: The packages of the programs that pin this library: Persona Engine, Echoseek and its classifier.
+CONSUMERS = frozenset({"persona_engine", "query_persona_pipeline", "post_query_classifier"})
 SQL_DRIVERS = frozenset({"sqlite3", "sqlalchemy"})
 #: A provider platform -> the platforms that may import it (`platforms-independent`). Gmail receives
 #: the verification codes that TikTok's signup and YouTube's login read.
@@ -176,6 +182,13 @@ def actions_import_workflows(importer: str, imported: str) -> bool:
             and source[1] == "actions" and target[1] == "workflows")
 
 
+def ui_imports_services(importer: str, imported: str) -> bool:
+    """`ui-no-services`: a module of a platform's `ui/` names a module of its `services/`."""
+    source, target = platform_part(importer), platform_part(imported)
+    return (source is not None and target is not None and source[0] == target[0]
+            and source[1] == "ui" and target[1] == "services")
+
+
 def bridge_of(name: str) -> str | None:
     """The bridge a dotted name belongs to: `bridges.instagram.dm.bridge` -> `bridges.instagram.dm`,
     `bridges.tools.lab.events` -> `bridges.tools.lab`; None for what the bridges share (`bridges.common`, the
@@ -216,6 +229,8 @@ CONTRACTS = (
              lambda src, dst: src in TRANSVERSE and (is_platform(dst) or dst == PLATFORMS)),
     Contract("core-no-host", "the core never imports a host (`bridges`, the CLI)",
              lambda src, dst: in_core(src) and dst in HOSTS),
+    Contract("no-consumer-import", "the library never imports a program that uses it",
+             lambda src, dst: dst in CONSUMERS),
     Contract("database-no-upper-layer", "`database` imports no platform, `compat`, `clone` nor host",
              lambda src, dst: src == "database" and (is_platform(dst) or dst in {PLATFORMS, "compat", "clone"} | HOSTS)),
     Contract("sql-in-database", "a SQL driver is imported under `taktik.core.database` only",
@@ -224,6 +239,8 @@ CONTRACTS = (
              lambda src, dst: src == "cli" and dst == "bridges"),
     Contract("actions-no-workflows", "a platform's actions never import its workflows",
              actions_import_workflows, on_names=True),
+    Contract("ui-no-services", "a platform's screen readers never import its services",
+             ui_imports_services, on_names=True),
     Contract("bridges-independent", "a bridge never imports another bridge, only what the bridges share",
              bridge_imports_bridge, on_names=True),
 )
@@ -522,8 +539,8 @@ def check(modules: Mapping[str, SourceModule],
             continue
         own = family(module.name)
         if module.name.startswith("taktik.core.") and not in_core(own):
-            failures.append(f"{path}: `taktik/core/{own}` is not a known family of the core. Document its "
-                            f"owner in AGENTS.md (Taxonomie cible), then add it to CORE_FAMILIES.")
+            failures.append(f"{path}: `taktik/core/{own}` is not a known family of the core. Add it to "
+                            f"CORE_FAMILIES, with the contracts that say what it may import.")
         for contract, hits in crossings(module).items():
             counted[(contract, path)] = hits
 
@@ -645,9 +662,15 @@ def self_test_cases(modules: Mapping[str, SourceModule]) -> dict[str, Callable[[
             "taktik/core/social_media/instagram/fake.py", "from bridges.common.ipc import IPC\n",
             "(core-no-host)"),
         "the core imports the CLI": fake("taktik/core/kernel/fake.py", "import taktik.cli.main\n", "(core-no-host)"),
+        "a platform imports a consumer": fake(
+            "taktik/core/social_media/reddit/fake.py", "def f():\n    import persona_engine.session\n",
+            "(no-consumer-import)"),
         "database imports compat": fake(
             "taktik/core/database/fake.py", "from taktik.core.compat.selectors import setup\n",
             "(database-no-upper-layer)"),
+        "a screen reader imports a service of its platform": fake(
+            "taktik/core/social_media/reddit/ui/fake.py",
+            "from taktik.core.social_media.reddit.services.browsing import navigation\n", "(ui-no-services)"),
         "a SQL driver in a platform": fake(
             "taktik/core/social_media/tiktok/fake.py", "import sqlite3\n", "(sql-in-database)"),
         "a SQL driver in a bridge": fake("bridges/common/fake.py", "from sqlalchemy import text\n", "(sql-in-database)"),
