@@ -25,6 +25,9 @@ _EVERYWHERE = {
     "fa6465ab4a53ecff1bb586e0cbeee43e520e5b0bde9a11e5e0d6cd61ca342f73",
     "b1c1a4b336761961d59e2a900247a0a70ed1aba1d12e1849364f7420ba33e3b3",
     "95b92868858b53bd92fd0f537f22050bb581a8a061586845bf21a3627cd2ba25",
+    # Accounts signed in on the phones the device skills drive.
+    "f973fa9a74461ccc7551d715f2f523c3a13dda7b7b0d419788886c7accd21bf9",
+    "b11876b1c703fe824e350bd60e14928fb20e7480922d03c981822802b2c2ce53",
 }
 
 #: Guarded in the tests. Some still appear in code comments.
@@ -50,6 +53,8 @@ _DEVICE_SERIALS = {
     "40fa4a45937a602209ae6c361c0292a8f760a9f12a2243ffc1d64a9721dd5aca",
     "2da4bf6d01c040dfe23dda2c934b9ae9f0c3e9b96e514ba0c32818b9360a9932",
     "9b09c0ce3107c5b02a6c625076958bac3f307422751be40cca2b5882917677e6",
+    "9e0d4a69af7a73314fb384981d577fe73f4ff0b3a1ee9c8295882370f05cd2b6",
+    "523caadf273eda7502ddc2f90911eca0fa0a162790c8b7821d12245d3a4b6339",
 }
 
 _WORD = re.compile(r"[a-z0-9._]+")
@@ -57,6 +62,12 @@ _WORD = re.compile(r"[a-z0-9._]+")
 _SERIAL_WORD = re.compile(r"[a-z0-9]+")
 _TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".txt", ".xml", ".toml", ".cfg", ".ini", ".spec"}
 _SKIPPED_DIRS = {"__pycache__", ".pytest_cache", ".git", "build", "dist", "debug_ui"}
+#: What agents read and run. Their evidence and worktrees hold real accounts and stay untracked.
+_AGENT_FILES = [
+    *(_CORE / ".claude" / name for name in ("skills", "ticket.json")),
+    _CORE / "AGENTS.md",
+    _CORE / "CLAUDE.md",
+]
 
 
 def _source_files(root: pathlib.Path):
@@ -89,11 +100,12 @@ def test_no_guarded_handle_in_the_tests():
 
 
 def test_no_handle_guarded_everywhere_in_the_sources():
-    roots = [_CORE / name for name in ("taktik", "bridges", "scripts")]
-    assert _hits(roots, _EVERYWHERE) == []
+    roots = [_CORE / name for name in ("taktik", "bridges", "scripts", "docs")]
+    assert _hits([*roots, *_AGENT_FILES], _EVERYWHERE) == []
 
 
 def test_no_real_phone_serial_anywhere():
-    roots = [_CORE / name for name in ("taktik", "bridges", "scripts", "tests", ".github")]
+    roots = [_CORE / name for name in ("taktik", "bridges", "scripts", "docs", "tests", ".github")]
+    roots += _AGENT_FILES
     roots += [path for path in _CORE.iterdir() if path.is_file() and path.suffix in _TEXT_SUFFIXES]
     assert _hits(roots, _DEVICE_SERIALS, word=_SERIAL_WORD) == []
