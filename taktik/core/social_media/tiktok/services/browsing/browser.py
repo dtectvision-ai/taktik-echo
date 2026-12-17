@@ -245,6 +245,7 @@ class TikTok(NativeAppBrowser):
                 # A video still loading shows its cover, as a result cell does, so only
                 # the results page leaving tells that a post opened. It can stay under an
                 # open ad, and a tap on its cells would then land on the ad's buttons.
+                post_in_front = []
                 for attempt in range(12):
                     root = self.snapshot()
                     post_in_front = nodes(root, catalogs()[0].described_creator_avatar)
@@ -321,10 +322,13 @@ class TikTok(NativeAppBrowser):
     def _results(self, root, selectors):
         """The results on screen, ads last."""
         area = (0, 0, self.width, self.height)
-        labels = [bounds(label) for label in nodes(root, catalogs()[4].ad_label, area)]
+        labels = [
+            required_bounds(label)
+            for label in nodes(root, catalogs()[4].ad_label, area)
+        ]
 
         def is_ad(result):
-            left, top, right, bottom = bounds(result)
+            left, top, right, bottom = required_bounds(result)
             return any(
                 left <= label[0] and top <= label[1] and label[2] <= right and label[3] <= bottom
                 for label in labels
