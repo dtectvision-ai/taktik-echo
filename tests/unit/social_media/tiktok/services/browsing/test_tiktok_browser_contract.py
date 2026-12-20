@@ -5,6 +5,7 @@ browser reads engagement state from English labels only, so these captures cover
 capability checks, and no completed like.
 """
 
+from itertools import pairwise
 from unittest.mock import Mock
 
 import pytest
@@ -246,3 +247,154 @@ def test_search_waits_for_the_results_page_after_submitting(on_47_0_3, monkeypat
     browser.transition("search", "air strikes")
 
     assert browser.workflow == "search"
+
+
+def searching_phone(screens, screen, monkeypatch):
+    """Screens of one live search on the 1440x3216 phone that reported VERIFAI-240."""
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    return CapturedScreenPhone(
+        {name: capture(f"tt4703_en_{fixture}") for name, fixture in screens.items()},
+        screen,
+        size=(1440, 3216),
+        package="com.zhiliaoapp.musically",
+        selector_platforms=("tiktok",),
+    )
+
+
+def test_home_reached_by_the_last_back_press_counts_as_reached(on_47_0_3, monkeypatch):
+    """Back first closed an overlay on the ad, so leaving the search took five presses."""
+    screen = searching_phone(
+        {
+            "ad under an overlay": "search_ad_opened",
+            "ad": "search_ad_opened",
+            "results": "search_results_ad_second",
+            "search page with keyboard": "search_page_recent",
+            "search page": "search_page_recent",
+            "home": "home",
+        },
+        "ad under an overlay",
+        monkeypatch,
+    )
+    order = list(screen.screens)
+    screen.after_back = dict(pairwise(order))
+
+    TikTok(screen.phone, {"search"}).go_tab("home_tab")
+
+    assert screen.screen == "home"
+    assert screen.inputs == [("press", "back")] * 5
+
+
+def test_home_out_of_reach_is_reported(on_47_0_3, monkeypatch):
+    screen = searching_phone({"ad": "search_ad_opened"}, "ad", monkeypatch)
+
+    with pytest.raises(PlatformError):
+        TikTok(screen.phone, {"search"}).go_tab("home_tab")
+
+
+def test_search_opens_a_normal_result_rather_than_an_ad(on_47_0_3, monkeypatch):
+    """The first result plays, which hides its cover, so the ad is the first cell found."""
+    screen = searching_phone(
+        {"results": "search_results_ad_second", "post": "search_ad_opened"},
+        "results",
+        monkeypatch,
+    )
+    opened = []
+
+    def tap(x, y):
+        if y > 544:  # Below the tabs, the tap lands on a result.
+            opened.append((x, y))
+            screen.screen = "post"
+
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "garden planning")
+
+    ((x, y),) = opened
+    assert not (728 <= x <= 1424 and 544 <= y <= 1994), "the tap landed on the ad"
+
+
+def test_a_post_still_covering_the_results_page_counts_as_opened(
+    on_47_0_3, monkeypatch
+):
+    """TikTok keeps the results page under an opening post, longest under an ad."""
+    screen = searching_phone(
+        {"results": "search_results_ad_second", "post": "search_post_over_results"},
+        "results",
+        monkeypatch,
+    )
+    opened = []
+
+    def tap(x, y):
+        if y > 544:
+            opened.append((x, y))
+            screen.screen = "post"
+
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "garden planning")
+
+    assert browser.workflow == "search"
+    assert len(opened) == 1
+
+
+def test_search_never_taps_a_result_under_an_opening_post(on_47_0_3, monkeypatch):
+    """The results page's cells still match there, over the post's Like button."""
+    screen = searching_phone(
+        {
+            "results": "search_results_ad_second",
+            "opening": "search_post_over_result_cells",
+            "post": "search_ad_opened",
+        },
+        "results",
+        monkeypatch,
+    )
+    opened = []
+    reads_until_opened = iter([False] * 8)
+    show = screen.dump_hierarchy
+
+    def dump_hierarchy():
+        if screen.screen == "opening" and next(reads_until_opened, True):
+            screen.screen = "post"
+        return show()
+
+    def tap(x, y):
+        if y > 544:
+            opened.append((x, y))
+            screen.screen = "opening"
+
+    screen.dump_hierarchy = dump_hierarchy
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "garden planning")
+
+    assert screen.screen == "post"
+    assert len(opened) == 1
+
+
+def test_search_taps_again_when_the_first_tap_opens_nothing(on_47_0_3, monkeypatch):
+    screen = searching_phone(
+        {"results": "search_results_ad_second", "post": "search_ad_opened"},
+        "results",
+        monkeypatch,
+    )
+    opened = []
+
+    def tap(x, y):
+        if y > 544:
+            opened.append((x, y))
+            if len(opened) == 2:
+                screen.screen = "post"
+
+    screen.click = tap
+    browser = TikTok(screen.phone, {"search"})
+    monkeypatch.setattr(browser, "_search_results", lambda query: None)
+
+    browser.transition("search", "garden planning")
+
+    assert len(opened) == 2

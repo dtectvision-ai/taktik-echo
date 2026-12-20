@@ -63,15 +63,16 @@ class TikTok(NativeAppBrowser):
         )
 
         selectors = getattr(NAVIGATION_SELECTORS, name)
-        for _ in range(5):
+        for presses_left in range(5, -1, -1):
             choices = nodes(self.snapshot(), selectors, (0, 0, self.width, self.height))
             if len(choices) == 1:
                 if choices[0].get("selected") != "true":
                     self.tap(choices[0])
                     self.sleep(0.5)
                 return
-            self.phone.command("back").require()
-            self.sleep(0.4)
+            if presses_left:
+                self.phone.command("back").require()
+                self.sleep(0.4)
         raise PlatformError("Cannot reach the TikTok navigation tab.")
 
     def _one(self, root, selectors):
@@ -241,20 +242,25 @@ class TikTok(NativeAppBrowser):
                 if not self._open_result(selectors, empty=SEARCH_SELECTORS.no_results):
                     self.workflow = workflow
                     return
-                # A video still loading shows its cover, as a result cell does, so
-                # only the results page tells whether the post opened.
-                for _ in range(6):
+                # A video still loading shows its cover, as a result cell does, so only
+                # the results page leaving tells that a post opened. It can stay under an
+                # open ad, and a tap on its cells would then land on the ad's buttons.
+                post_in_front = []
+                for attempt in range(12):
                     root = self.snapshot()
+                    post_in_front = nodes(root, catalogs()[0].described_creator_avatar)
                     if not nodes(root, SEARCH_SELECTORS.results_page):
                         break
+                    if attempt == 5 and not post_in_front:
+                        for result in self._results(root, selectors)[:1]:
+                            self.tap(result)
                     self.sleep(0.4)
                 else:
-                    self._open_result(selectors)
+                    if not post_in_front:
+                        raise PlatformError(
+                            "TikTok did not open a post from search results."
+                        )
                 root = self.snapshot()
-                if nodes(root, SEARCH_SELECTORS.results_page):
-                    raise PlatformError(
-                        "TikTok did not open a post from search results."
-                    )
                 if not excluded_content(root, self.width, self.height):
                     self._read(root)
             elif workflow == "profile":
@@ -313,11 +319,28 @@ class TikTok(NativeAppBrowser):
             ),
         ).require()
 
+    def _results(self, root, selectors):
+        """The results on screen, ads last."""
+        area = (0, 0, self.width, self.height)
+        labels = [
+            required_bounds(label)
+            for label in nodes(root, catalogs()[4].ad_label, area)
+        ]
+
+        def is_ad(result):
+            left, top, right, bottom = required_bounds(result)
+            return any(
+                left <= label[0] and top <= label[1] and label[2] <= right and label[3] <= bottom
+                for label in labels
+            )
+
+        return sorted(nodes(root, selectors, area), key=is_ad)
+
     def _open_result(self, selectors, empty=()):
         """Open the first result, or answer False when the empty selectors match."""
         for _ in range(8):
             root = self.snapshot()
-            results = nodes(root, selectors, (0, 0, self.width, self.height))
+            results = self._results(root, selectors)
             if results:
                 self.tap(results[0])
                 self._prime_photo()
