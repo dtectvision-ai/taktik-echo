@@ -83,6 +83,15 @@ class VideoMediaSelectors:
         '//android.view.View[@content-desc="Vid\u00e9o"]',
     ])
 
+    #: The bare touch layer on the For You player, behind the post controls.
+    feed_touch_surface: list[str] = field(default_factory=lambda: [
+        (
+            f"//{resource_id_step('widget_container')}/{resource_id_step('j5l')}"
+            '[self::android.widget.FrameLayout and not(*) and @text="" and @content-desc=""'
+            ' and @clickable="true" and @scrollable="false"]'
+        ),
+    ])
+
     player_view: List[str] = field(default_factory=lambda: [*resource_ids("player_view")])
 
 

@@ -9,7 +9,13 @@ from decimal import Decimal, InvalidOperation
 from loguru import logger
 
 from taktik.core.shared.browsing import PlatformError
-from taktik.core.shared.ui.geometry import bounds, nodes, required_bounds, text_of
+from taktik.core.shared.ui.geometry import (
+    bounds,
+    intersection,
+    nodes,
+    required_bounds,
+    text_of,
+)
 from taktik.core.shared.ui.post_time import tiktok_post_time_utc
 
 UTC = timezone.utc
@@ -58,7 +64,11 @@ class PhotoLayout:
     slide_index: int | None = None
     slide_count: int | None = None
 
-    def swipe_bounds(self, fallback):
+    def swipe_bounds(self, fallback, *, feed_container=None):
+        if not self.images and not self.controls and feed_container is not None:
+            region = _clear_feed_region(feed_container)
+            if region is not None:
+                return region
         rect = self.images[0] if len(self.images) == 1 else fallback
         if rect and len(self.images) <= 1:
             left, top, right, bottom = rect
@@ -79,6 +89,70 @@ class PhotoLayout:
         raise PlatformError(
             "Cannot locate a safe swipe area for this TikTok photo layout."
         )
+
+
+def _clear_feed_region(container):
+    """A photo badge can appear on a regular For You player without a carousel."""
+    root = container.getroottree().getroot()
+    _, _, media, _, state = catalogs()
+    pagers = nodes(root, state.for_you_pager)
+    players = nodes(root, media.player_view)
+    area = required_bounds(container)
+    if (
+        len(pagers) != 1
+        or len(players) != 1
+        or set(every_node(root, media.video_container, None)) != {container}
+        or required_bounds(pagers[0]) != area
+        or pagers[0] not in container.iterancestors()
+        or pagers[0] not in players[0].iterancestors()
+        or any(
+            item.get("visible-to-user") == "false"
+            for item in (container, pagers[0], players[0])
+        )
+        or nodes(root, media.photo_pager)
+        or nodes(root, media.photo_controls)
+    ):
+        return None
+
+    # Stay under the feed tabs, above the lower controls and left of the rail.
+    left, top, right, bottom = area
+    width, height = right - left, bottom - top
+    lane = (
+        left + width // 4,
+        top + height // 5,
+        left + width * 2 // 3,
+        top + height * 9 // 20,
+    )
+    if intersection(lane, required_bounds(players[0])) != lane:
+        return None
+
+    # The feed itself and its full-size touch surface receive the swipe.
+    surfaces = {container, *container.iterancestors()}
+    touch_layers = nodes(root, media.feed_touch_surface)
+    if len(touch_layers) > 1:
+        return None
+    if touch_layers:
+        layer = touch_layers[0]
+        if required_bounds(layer) != area or pagers[0] not in layer.iterancestors():
+            return None
+        surfaces.add(layer)
+    for node in root.iter():
+        if node in surfaces:
+            continue
+        interactive = any(
+            node.get(key) == "true"
+            for key in ("clickable", "long-clickable", "scrollable", "checkable")
+        )
+        if interactive or text_of(node) or node.tag in {
+            "android.widget.Button",
+            "android.widget.ImageView",
+            "android.widget.SeekBar",
+            "android.widget.EditText",
+        }:
+            box = bounds(node)
+            if box is None or intersection(lane, box):
+                return None
+    return lane
 
 
 def every_node(root, selectors, area):
