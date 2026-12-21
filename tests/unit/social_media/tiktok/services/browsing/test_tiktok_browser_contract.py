@@ -7,6 +7,7 @@ capability checks, and no completed like.
 
 from itertools import pairwise
 from unittest.mock import Mock
+from xml.etree import ElementTree as ET
 
 import pytest
 from unit.paths import CORE
@@ -398,3 +399,104 @@ def test_search_taps_again_when_the_first_tap_opens_nothing(on_47_0_3, monkeypat
     browser.transition("search", "garden planning")
 
     assert len(opened) == 2
+
+
+def photo_marker(label="Photo"):
+    # Replay the reported media area and absence of image and pagination bounds
+    # on a captured For You player.
+    root = ET.fromstring(
+        capture("tt4693_en_for_you_video").replace("[1080,2208]", "[1080,2139]")
+    )
+    post = root.find(".//*[@resource-id='com.zhiliaoapp.musically:id/view_rootview']")
+    ET.SubElement(post, "node", text=label, bounds="[90,1750][250,1800]")
+    return root
+
+
+def add_touch_layer(root):
+    widgets = root.find(
+        ".//*[@resource-id='com.zhiliaoapp.musically:id/widget_container']"
+    )
+    return ET.SubElement(
+        widgets,
+        "node",
+        {
+            "class": "android.widget.FrameLayout",
+            "resource-id": "com.zhiliaoapp.musically:id/j5l",
+            "bounds": "[0,0][1080,2139]",
+            "text": "",
+            "content-desc": "",
+            "clickable": "true",
+            "scrollable": "false",
+        },
+    )
+
+
+@pytest.mark.parametrize("label", ["Photo", "1/3"])
+@pytest.mark.parametrize("touch_layer", [True, False])
+def test_photo_marker_with_clear_feed_advances_up(feed, browser, label, touch_layer):
+    root = photo_marker(label)
+    if touch_layer:
+        add_touch_layer(root)
+    feed.screens["post"] = ET.tostring(root, encoding="unicode")
+    browser.advance()
+    [(action, (x1, y1, x2, y2))] = feed.inputs
+    assert action == "swipe"
+    # Both endpoints clear the top tabs, bottom controls and right action rail.
+    assert 284 < y2 < y1 < 1006
+    assert 0 < x1 < 864 and 0 < x2 < 864
+
+
+@pytest.mark.parametrize(
+    "obstruction",
+    [
+        {"clickable": "true"},
+        {"scrollable": "true"},
+        {"class": "android.widget.SeekBar"},
+        {"text": "Dialog"},
+    ],
+)
+def test_photo_marker_does_not_allow_swiping_an_overlay(feed, browser, obstruction):
+    root = photo_marker()
+    ET.SubElement(root, "node", obstruction, bounds="[200,600][800,900]")
+    feed.screens["post"] = ET.tostring(root, encoding="unicode")
+    with pytest.raises(PlatformError, match="safe swipe area"):
+        browser.advance()
+    assert feed.inputs == []
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "missing_feed_pager",
+        "duplicate_player",
+        "partial_player",
+        "duplicate_surface",
+        "unknown_surface",
+        "carousel",
+        "search",
+    ],
+)
+def test_photo_marker_needs_one_verified_feed_player(feed, browser, problem):
+    root = photo_marker()
+    player = root.find(".//*[@resource-id='com.zhiliaoapp.musically:id/player_view']")
+    if problem == "missing_feed_pager":
+        wrapper = ".//*[@resource-id='com.zhiliaoapp.musically:id/view_pager_layout_wrapper']"
+        root.find(wrapper).set("resource-id", "")
+    elif problem == "duplicate_player":
+        root.append(player)
+    elif problem == "partial_player":
+        player.set("bounds", "[0,800][1080,1800]")
+    elif problem == "duplicate_surface":
+        add_touch_layer(root)
+        add_touch_layer(root)
+    elif problem == "unknown_surface":
+        add_touch_layer(root).set("resource-id", "com.zhiliaoapp.musically:id/other")
+    elif problem == "carousel":
+        pager = ET.SubElement(player, "node", bounds="[0,284][1080,1924]")
+        pager.set("resource-id", "com.zhiliaoapp.musically:id/r_y")
+    else:
+        browser.workflow = "search"
+    feed.screens["post"] = ET.tostring(root, encoding="unicode")
+    with pytest.raises(PlatformError, match="safe swipe area"):
+        browser.advance()
+    assert feed.inputs == []

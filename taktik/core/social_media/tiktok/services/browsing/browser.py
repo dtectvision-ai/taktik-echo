@@ -633,9 +633,18 @@ class TikTok(NativeAppBrowser):
                 else unlabeled_for_you_card_bounds(root, self.width, self.height)
             )
             layout = photo_layout(root, fallback or area)
-            left, top, right, bottom = (
-                layout.swipe_bounds(fallback) if layout.detected else fallback or area
-            )
+            swipe = fallback or area
+            if layout.detected:
+                feed = (
+                    self.workflow == "for_you"
+                    and len(containers) == 1
+                    and swipe[:3] == (0, 0, self.width)
+                    and swipe[3] > self.height // 2
+                )
+                swipe = layout.swipe_bounds(
+                    fallback, feed_container=containers[0] if feed else None
+                )
+            left, top, right, bottom = swipe
             # Keep the stroke above photo controls and clear of the action rail.
             region = (left, top, min(right, self.width * 0.8), bottom)
             self.phone.gesture("page", "up", region).require()
