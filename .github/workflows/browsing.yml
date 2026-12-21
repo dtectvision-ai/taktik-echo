@@ -2,6 +2,7 @@ name: Browsing compatibility
 
 on:
   pull_request:
+    branches-ignore: [dev]
   push:
     branches: [main, feature/x-platform, feature/facebook-platform, integration/reddit]
   workflow_dispatch:
