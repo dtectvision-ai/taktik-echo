@@ -2267,6 +2267,17 @@ def _detail_of(screen):
     return screen.detail
 
 
+def _validate_search(query, result_tab):
+    if (
+        not isinstance(query, str)
+        or not query.strip()
+        or any(category(c) in {"Cc", "Zl", "Zp"} for c in query)
+        or not isinstance(result_tab, str)
+        or result_tab not in SEARCH_TABS
+    ):
+        raise ValueError("X search requires a single-line query and top/latest tab.")
+
+
 class X:
     name = "x"
 
@@ -2405,7 +2416,15 @@ class X:
 
         return reach_home(self, screen)
 
-    def start(self, username, timeline="for_you", *, query=None, result_tab="top"):
+    def start(
+        self,
+        username,
+        timeline="for_you",
+        *,
+        query=None,
+        result_tab="top",
+        choose_search=None,
+    ):
         """Verify the drawer account, then open a Home timeline or exact search."""
         with self._operation():
             self._invalidate()
@@ -2415,15 +2434,9 @@ class X:
                     "A valid X handle and for_you/following/search workflow are required."
                 )
             if timeline == "search":
-                if (
-                    not isinstance(query, str)
-                    or not query.strip()
-                    or any(category(c) in {"Cc", "Zl", "Zp"} for c in query)
-                    or result_tab not in SEARCH_TABS
-                ):
-                    raise ValueError(
-                        "X search requires a single-line query and top/latest tab."
-                    )
+                if choose_search is not None:
+                    raise ValueError("A deferred X search requires a Home timeline.")
+                _validate_search(query, result_tab)
             elif query is not None or result_tab != "top":
                 raise ValueError("Only X search accepts a query or result tab.")
             self._expected, self.timeline = handle.lower(), timeline
@@ -2438,6 +2451,20 @@ class X:
             self._close_drawer(drawer)
             screen = self._wait_for(lambda s: s.kind == "home", "return to X Home")
             screen = self._reach_home(screen)
+            if choose_search is not None:
+                plan = choose_search()
+                if plan is not None:
+                    if not isinstance(plan, tuple) or len(plan) != 2:
+                        raise ValueError("Expected an X search (query, tab) pair.")
+                    query, result_tab = plan
+                    _validate_search(query, result_tab)
+                    self.timeline = timeline = "search"
+                    self.query, self.result_tab = query, result_tab
+                # Planning can take long enough for the Home controls to change.
+                screen = self._wait_for(
+                    lambda s: s.kind == "home", "X Home after planning"
+                )
+                screen = self._reach_home(screen)
             if timeline == "search":
                 screen = self._search(screen)
             else:
