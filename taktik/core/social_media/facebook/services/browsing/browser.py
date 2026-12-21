@@ -218,12 +218,27 @@ class FacebookBrowser(PlatformBrowser):
 
     def _act(self, action, observation):
         self._require_action(action)
+        if (
+            action == "watch"
+            and self.workflow == "search"
+            and self.search_tab == "reels"
+        ):
+            return self.watch_search_reel(observation)
         operation = self._operations().get(action)
         if operation is None:
             self._current(observation)
             return ActionResult()
         result = operation(observation)
         return result if isinstance(result, ActionResult) else ActionResult()
+
+    def watch_search_reel(self, observation, *, seconds=0):
+        """Watch the selected search tile and verify the return before advancing."""
+        from .search_playback import watch
+
+        self._require_action("watch")
+        self._current(observation)
+        self._invoke(watch, self.browser, seconds)
+        return ActionResult()
 
     def _operations(self):
         """Registered actions with an operation of their own; each guards its post."""
