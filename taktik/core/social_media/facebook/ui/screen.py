@@ -542,6 +542,40 @@ def _try_home(facts):
     return _feed_reading(facts, "home", _between_chrome(facts))
 
 
+def _try_search_player(facts):
+    # Opened search results have a Back button instead of the Reels tab strip.
+    if (
+        not {"Back", "Find related reels", "Tap to show video controls"}
+        <= facts.targets
+    ):
+        return None
+    cards = facts.window.xpath(
+        './/*[@class="android.widget.Button" and starts-with(@content-desc, "Reel by ")]'
+    )
+    if len(cards) != 1 or facts.overlays:
+        return None
+    card = cards[0]
+    author = text_of(card).removeprefix("Reel by ")
+    caption = text_of(card.getparent())
+    players = card.xpath('.//*[@content-desc="Tap to show video controls"]')
+    if (
+        not author
+        or not caption
+        or len(players) != 1
+        or len(players[0])
+        or players[0].get("class") != "android.widget.FrameLayout"
+        or not any(c.label == caption for c in facts.controls)
+    ):
+        return None
+    control = [c for c in facts.controls if c.label == "Tap to show video controls"]
+    if len(control) != 1 or control[0].bounds != intersection(
+        required_bounds(players[0]), facts.viewport
+    ):
+        return None
+    player = Post(author, caption, control[0].bounds, kind="search_player")
+    return _reading(facts, "search_player", posts=(player,))
+
+
 def _try_reels(facts):
     if not (facts.selected == ["Reels"] and "Reels" in facts.labels):
         return None
@@ -653,6 +687,7 @@ _SCREEN_KINDS = (
     _try_search_results,
     _try_search_entry,
     _try_home,
+    _try_search_player,
     _try_reels,
     _try_detail,
     _try_media_viewer,

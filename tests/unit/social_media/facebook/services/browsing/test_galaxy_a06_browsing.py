@@ -498,3 +498,107 @@ def test_a_post_whose_header_changes_from_below_stops_advance(a06, index, change
         browser.advance()
     assert len(distances) == index
     assert not browser.browsing_valid
+
+
+@pytest.fixture
+def reel_visit(search):
+    browser = FacebookBrowser(search.phone, {"search"})
+    browser.start(ACCOUNT, "search", "astronomy", search_tab="reels")
+    grid = search.screen
+    player = "galaxy-a06/search-reel-opened"
+    source = browser.browser.observe()
+    search.transitions[grid, source.scroll_surface.label] = player
+    search.returns[player] = grid
+    search.taps.clear()
+    return browser, browser.observe()
+
+
+@pytest.mark.parametrize("seconds", [0, 6])
+def test_watch_selected_search_reel_and_return(search, reel_visit, seconds):
+    from PIL import Image
+
+    browser, item = reel_visit
+    colors = iter(("black", "white", "black"))
+
+    def frame():
+        assert search.screen.endswith("search-reel-opened")
+        return Image.new("RGB", SIZE, next(colors))
+
+    search.screenshot = frame
+    start = search.now
+    if seconds:
+        browser.watch_search_reel(item, seconds=seconds)
+    else:
+        browser.act("watch", item)
+    assert search.now - start >= 1 + seconds
+    assert len(search.taps) == 1
+    assert browser.observe().identity == item.identity
+    browser.advance()
+    assert browser.observe().identity != item.identity
+
+
+def test_watch_static_search_reel_does_not_succeed(search, reel_visit):
+    from taktik.core.shared.phone_interaction import Status
+
+    browser, item = reel_visit
+    with pytest.raises(InteractionError, match="motion") as error:
+        browser.act("watch", item)
+    assert error.value.result.status == Status.UNSUPPORTED
+    assert browser.browsing_valid
+    assert browser.observe().identity == item.identity
+    assert search.screen.endswith("search-results-reels")
+    assert len(search.taps) == 1
+
+
+@pytest.mark.parametrize("wrong_author", [True, False])
+def test_wrong_search_reel_refused(search, reel_visit, wrong_author):
+    browser, item = reel_visit
+    player = "galaxy-a06/search-reel-opened"
+    search.screens[player] = xml(player).replace(
+        item.author_display_name if wrong_author else item.caption[:15],
+        "Another creator",
+    )
+    with pytest.raises(InteractionError, match="attribute"):
+        browser.act("watch", item)
+    assert len(search.taps) == 1
+    assert not browser.browsing_valid
+
+
+def test_search_reel_refuses_changed_return_grid(search, reel_visit):
+    from PIL import Image
+
+    browser, item = reel_visit
+    grid = search.screen
+    colors = iter(("black", "white", "black"))
+
+    def frame():
+        search.screens[grid] = xml(grid).replace(item.author_display_name, "Changed")
+        return Image.new("RGB", SIZE, next(colors))
+
+    search.screenshot = frame
+    with pytest.raises(InteractionError, match="occurrence changed"):
+        browser.act("watch", item)
+    assert not browser.browsing_valid
+    assert len(search.taps) == 1
+
+
+def test_skipping_search_reel_leaves_grid_alone(search, reel_visit):
+    browser, item = reel_visit
+    browser.act("skip", item)
+    assert not search.taps
+    assert browser.observe().identity == item.identity
+
+
+def test_second_search_tile_cannot_use_first_reel_playback(search, reel_visit):
+    from taktik.core.shared.phone_interaction import Status
+
+    browser, first = reel_visit
+    browser.advance()
+    second = browser.observe()
+    assert second.author_display_name != first.author_display_name
+    label = browser.browser.observe().scroll_surface.label
+    search.transitions[search.screen, label] = "galaxy-a06/search-reel-opened"
+    with pytest.raises(InteractionError, match="attribute") as error:
+        browser.act("watch", second)
+    assert error.value.result.status == Status.UNCERTAIN
+    assert search.taps == [label]
