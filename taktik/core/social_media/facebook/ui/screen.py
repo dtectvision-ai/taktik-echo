@@ -559,15 +559,27 @@ def _try_search_player(facts):
         return None
     card = cards[0]
     author = text_of(card).removeprefix("Reel by ")
-    caption = text_of(card.getparent())
+    # The player wrapper can include a separate title above the caption.
+    wrapper = card.getparent()
+    description = text_of(wrapper)
+    captions = [
+        label
+        for button in wrapper.xpath(
+            './/*[@class="android.widget.Button" and @clickable="true"]'
+        )
+        if (label := text_of(button))
+        and (description == label or description.endswith("\n" + label))
+        and any(c.label == label for c in facts.controls)
+    ]
+    if len(captions) != 1:
+        return None
+    caption = captions[0]
     players = card.xpath('.//*[@content-desc="Tap to show video controls"]')
     if (
         not author
-        or not caption
         or len(players) != 1
         or len(players[0])
         or players[0].get("class") != "android.widget.FrameLayout"
-        or not any(c.label == caption for c in facts.controls)
     ):
         return None
     control = [c for c in facts.controls if c.label == "Tap to show video controls"]

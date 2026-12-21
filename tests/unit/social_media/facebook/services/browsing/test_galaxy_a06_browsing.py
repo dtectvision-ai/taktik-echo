@@ -513,6 +513,15 @@ def reel_visit(search):
     return browser, browser.observe()
 
 
+def test_search_player_uses_caption_button_below_separate_title():
+    player = xml("galaxy-a06/search-reel-opened")
+    titled = player.replace("Travel across", "Separate title&#10;Travel across", 1)
+    original = read_screen(player, SIZE)
+    assert read_screen(titled, SIZE).posts == original.posts
+    unrelated = titled.replace("Separate title&#10;", "Different ")
+    assert read_screen(unrelated, SIZE).kind != "search_player"
+
+
 def test_search_player_with_profile_shortcut_and_no_related_reels_bar():
     player = xml("galaxy-a06/search-reel-opened")
     shortcut = player.replace("Find related reels", "Navigate to your Reels profile")
