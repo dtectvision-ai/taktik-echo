@@ -513,6 +513,14 @@ def reel_visit(search):
     return browser, browser.observe()
 
 
+def test_search_player_with_profile_shortcut_and_no_related_reels_bar():
+    player = xml("galaxy-a06/search-reel-opened")
+    shortcut = player.replace("Find related reels", "Navigate to your Reels profile")
+    assert read_screen(shortcut, SIZE).kind == "search_player"
+    missing = shortcut.replace("Navigate to your Reels profile", "More")
+    assert read_screen(missing, SIZE).kind != "search_player"
+
+
 @pytest.mark.parametrize("seconds", [0, 6])
 def test_watch_selected_search_reel_and_return(search, reel_visit, seconds):
     from PIL import Image

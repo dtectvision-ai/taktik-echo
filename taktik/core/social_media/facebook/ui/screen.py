@@ -544,8 +544,11 @@ def _try_home(facts):
 
 def _try_search_player(facts):
     # Opened search results have a Back button instead of the Reels tab strip.
+    if not {"Back", "Tap to show video controls"} <= facts.targets:
+        return None
     if (
-        not {"Back", "Find related reels", "Tap to show video controls"}
+        "Find related reels" not in facts.targets
+        and not {"Search", "Navigate to your Reels profile", "Add a comment"}
         <= facts.targets
     ):
         return None
