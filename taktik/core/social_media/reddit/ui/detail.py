@@ -15,6 +15,8 @@ from taktik.core.social_media.reddit.ui.labels import (
 HEADER = "post_header_info"
 METADATA = "post_metadata"
 TITLE = "post_title"
+THUMBNAIL_SECTION = "post_unit_title_thumbnail_section"
+THUMBNAIL_TITLE = "post_unit_title_thumbnail_title"
 FLAIR = "flair_text_item"
 BODY = "formatted_fbp_body"
 AD = "conversation_screen_ad"
@@ -100,7 +102,7 @@ def read_detail(column):
     found = DETAIL_HEADER.fullmatch(header) if header else None
     rows = thread_rows(column)
     return Detail(
-        title=text_of(first(column, TITLE)),
+        title=detail_title(column),
         author=found["author"] if found else None,
         community=found["community"] if found else None,
         age=found["age"] if found else None,
@@ -111,6 +113,24 @@ def read_detail(column):
         author_target=author_line(column) if found else None,
         community_target=community_icon(column) if found else None,
     )
+
+
+def detail_title(column):
+    """Reddit can draw the title alongside a thumbnail instead of above the body."""
+    titles = list(column.iterfind(f".//node[@resource-id='{TITLE}']"))
+    titles.extend(
+        column.iterfind(
+            ".//node[@resource-id='post_content']"
+            f"/node[@resource-id='{THUMBNAIL_SECTION}']"
+            f"/node[@resource-id='{THUMBNAIL_TITLE}']"
+        )
+    )
+    if len(titles) != 1:
+        return None
+    title = titles[0]
+    if title.get("resource-id") == THUMBNAIL_TITLE:
+        return text_of(title) or title.get("content-desc") or None
+    return text_of(title)
 
 
 def first(scope, resource_id):

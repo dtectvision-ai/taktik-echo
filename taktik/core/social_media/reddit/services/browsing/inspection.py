@@ -92,13 +92,25 @@ def open_detail(app, screen, item):
     if target is None:
         raise Refusal("Reddit does not show the title that opens the post detail.")
     app._press(target)
-    return app._settled(
-        lambda s: (
-            s.kind == "media_viewer"
-            or (s.kind == "post_detail" and s.detail.title is not None)
-        ),
-        "the Reddit post detail",
-    )
+    previous = None
+
+    def ready(current):
+        nonlocal previous
+        if current.kind != "post_detail":
+            previous = None
+            return current.kind == "media_viewer"
+        detail = current.detail
+        if detail.title:
+            return True
+        # A fully rendered but unidentifiable detail can be left safely. Give
+        # an arriving title another read before refusing the inspection.
+        settled = detail == previous
+        previous = detail
+        return settled and bool(
+            detail.community and (detail.paragraphs or detail.body_ended)
+        )
+
+    return app._settled(ready, "the Reddit post detail")
 
 
 def detail_of(screen, post):
@@ -106,6 +118,8 @@ def detail_of(screen, post):
     if screen.kind != "post_detail":
         raise Refusal("Reddit opens the media viewer for this post, not its detail.")
     detail = screen.detail
+    if not detail.title:
+        raise Refusal("Reddit shows no unique title for this post detail.")
     if not names_post(detail, post):
         raise RedditError("Reddit opened the detail of another post.")
     return detail
@@ -118,7 +132,11 @@ def names_post(detail, post):
     return (
         (detail.community or "").casefold() == post.community.casefold()
         and (not post.author or detail.author == post.author)
-        and shown.startswith(detail.title)
+        and (
+            shown.startswith(detail.title)
+            if post.body or post.split_ambiguous
+            else post.title == detail.title
+        )
     )
 
 
