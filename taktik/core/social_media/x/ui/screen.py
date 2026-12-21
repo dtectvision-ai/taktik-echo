@@ -3691,6 +3691,54 @@ def _search_empty(scope, query, viewport, overlays):
     )
 
 
+def _rating_prompt(window, area):
+    """Recognize only X's standalone, unanswered five-star question."""
+    if window.get("class") != "android.widget.FrameLayout" or len(window) != 1:
+        return False
+    panel = window
+    while len(panel) == 1:
+        panel = panel[0]
+    if len(panel) != 2:
+        return False
+    question, options = panel
+    if (
+        question.get("text") != "Are you enjoying using X so far?"
+        or question.get("class") != "android.widget.TextView"
+        or len(question)
+        or options.get("class") != "android.view.View"
+        or len(options) != 5
+        or _rect(window) == area
+    ):
+        return False
+    for node in window.iter():
+        if (
+            node.get("enabled") != "true"
+            or node.get("visible-to-user") != "true"
+            or node.get("selected") != "false"
+            or node.get("checked") != "false"
+            or node.get("long-clickable") != "false"
+            or node.get("scrollable") != "false"
+            or (node is not question and node.get("text"))
+        ):
+            return False
+        if node.getparent() is not options and (
+            node.get("content-desc")
+            or node.get("clickable") != "false"
+            or node.get("checkable") != "false"
+        ):
+            return False
+    labels = ("1 star", "2 stars", "3 stars", "4 stars", "5 stars")
+    return all(
+        not len(option)
+        and option.get("class") == "android.widget.RadioButton"
+        and option.get("content-desc") == label
+        and option.get("checkable") == "true"
+        and option.get("clickable") == "true"
+        and _visibility(option, area).visible_bounds is not None
+        for option, label in zip(options, labels, strict=True)
+    ) and _visibility(question, area).unobscured
+
+
 def _read(root, area):
     from .drawer import tip_bounds
     from .links import empty_system_window, read_clipboard
@@ -3763,6 +3811,17 @@ def _read(root, area):
     external = (*keyboard, *system_bars, *navigation_bars, *clipboard_overlays, *tips)
     if len(clipboard_overlays) > 1:
         raise _Unsupported("Ambiguous clipboard receipts.")
+    if _rating_prompt(window, area):
+        if (
+            keyboard
+            or clipboard_overlays
+            or tip is not None
+            or len(system_bars) > 1
+            or any(bar[:3] != area[:3] or bar[3] > area[3] * 0.1 for bar in system_bars)
+            or any(_intersect(_rect(window), cover) for cover in external)
+        ):
+            raise _Unsupported("Unexpected overlay on the X rating prompt.")
+        return Screen("unsupported", reason="X app rating prompt.", waiting_for="rating")
     screen = replace(
         _read_window(window, area, external, keyboard, system_bars),
         clipboard_text=receipts[0] if receipts else None,

@@ -2283,6 +2283,7 @@ class X:
         self._motion_shift = None
         self.navigation_gaps = []
         self._resumable = None
+        self._rating_back_sent = False
 
     def _invalidate(self, error=None):
         # Nested operations see one failure several times; the first holds the
@@ -2330,6 +2331,28 @@ class X:
                 else "X is not the foreground app.",
             )
 
+    def _browsing_snapshot(self):
+        """Handle the rating interruption only at verified navigation boundaries.
+
+        The caller must still prove the requested context and post continuity.
+        Keep the guard across failed reads, invalidation and launch retries.
+        """
+        screen = self._snapshot()
+        if screen.waiting_for == "rating":
+            if self._rating_back_sent:
+                raise XError("X rating prompt persisted after Back.")
+            if self._snapshot().waiting_for != "rating":
+                raise XError("X rating prompt changed before dismissal.")
+            self._rating_back_sent = True
+            self.phone.command("back").require()
+            self.phone.wait(0.3, purpose="readiness")
+            screen = self._snapshot()
+            if screen.kind == "unsupported":
+                raise XError("Cannot verify X after dismissing the rating prompt.")
+        if screen.kind != "unsupported":
+            self._rating_back_sent = False
+        return screen
+
     def _read_screen(self):
         size = self.phone.read("size")
         xml = self.phone.read("hierarchy")
@@ -2357,7 +2380,7 @@ class X:
     def _wait_for(self, predicate, description, *, interval=0.3):
         attempt = 1
         while True:
-            screen = self._snapshot()
+            screen = self._browsing_snapshot()
             if screen.kind == "drawer":
                 self._verify_account(screen)
             if predicate(screen):
@@ -2631,7 +2654,7 @@ class X:
     def _advance_snapshot(self, before, pending):
         for attempt in range(ADVANCE_READ_ATTEMPTS):
             last = attempt == ADVANCE_READ_ATTEMPTS - 1
-            screen = self._snapshot()
+            screen = self._browsing_snapshot()
             if self.timeline == "search" or screen.waiting_for != "home_composer":
                 try:
                     result = self._advance_alignment(before, screen, pending)
@@ -2865,7 +2888,7 @@ class X:
 
         with self._operation():
             before = self._require_started()
-            screen = wait_for_clipboard_dismissal(self, self._snapshot())
+            screen = wait_for_clipboard_dismissal(self, self._browsing_snapshot())
             self._check_timeline(screen, before)
             if before.empty and screen.empty:
                 return self._select(screen, None)
