@@ -1,5 +1,4 @@
-"""The browsing workflow runs the Reddit tests and lints the Reddit code on every pull request and
-on every push to the Reddit integration branch."""
+"""Release and integration checks for Reddit browsing."""
 
 import pytest
 import yaml
@@ -105,5 +104,5 @@ def test_ruff_checks_and_formats_the_reddit_code(command):
 def test_a_push_to_the_reddit_integration_branch_runs_the_workflow():
     # YAML reads the key `on` as true.
     triggers = workflow()[True]
-    assert "pull_request" in triggers
+    assert triggers["pull_request"] == {"branches-ignore": ["dev"]}
     assert INTEGRATION_BRANCH in triggers["push"]["branches"]
