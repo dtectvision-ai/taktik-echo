@@ -102,8 +102,6 @@ def read_report(report: Mapping, root: Path) -> Reading:
             line = diagnostic["range"]["start"]["line"] + 1
             reading.environment.append(f"{path}:{line} {message}")
             continue
-        if path.endswith("/facebook/ui/suggestions.py"):
-            print(path, diagnostic.get("range"), rule, diagnostic["message"])
         counts[path] += 1
         rules[rule] += 1
     reading.counts = dict(counts)

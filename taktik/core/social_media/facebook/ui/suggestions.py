@@ -9,14 +9,14 @@ from taktik.core.shared.ui.geometry import (
 
 from .constants import PACKAGE
 from .feed_modules import evidence, named, native
-from .models import Control, NavigationModule
+from .models import Control, NavigationModule, Rect
 from .nodes import exposed, uncovered_part, visible
 
 GRID = "androidx.recyclerview.widget.RecyclerView"
 TITLES = {"Suggested Pages for you", "People you may know", "Suggested for you"}
 
 
-def profile_surfaces(grid, viewport, overlays):
+def profile_surfaces(grid, viewport: Rect, overlays):
     result = []
     for card in grid:
         pictures = [
