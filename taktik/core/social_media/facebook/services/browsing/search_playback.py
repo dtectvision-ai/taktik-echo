@@ -43,12 +43,25 @@ def _visit(app, source, target, seconds):
     opened = app._wait_settled(
         lambda s: s.kind == "search_player", "opened search Reel"
     )
+    refusal = _verify_playback(app, source, opened, seconds)
+    # A recognized player can be closed even when its caption or author
+    # cannot prove playback. Never skip until the same tile is back in place.
+    app._back()
+    app._wait(
+        lambda s: s.kind == "search_results" and app._matches_context(s),
+        "original search",
+    )
+    app.observe()
+    return refusal
+
+
+def _verify_playback(app, source, opened, seconds):
     (player,) = opened.posts
     if (
         not _matches(source, player)
         or sum(_matches(post, player) for post in app._screen.posts) != 1
     ):
-        raise FacebookError("Cannot attribute the player to the selected search Reel.")
+        return "Cannot attribute the player to the selected search Reel."
 
     def verify():
         current = app._snapshot()
@@ -73,13 +86,7 @@ def _visit(app, source, target, seconds):
         app.phone.wait(chunk, purpose="viewing")
         verify()
         seconds -= chunk
-    app._back()
-    app._wait(
-        lambda s: s.kind == "search_results" and app._matches_context(s),
-        "original search",
-    )
-    app.observe()  # Recheck the original source key and position before advancing.
-    return moving
+    return None if moving else "Search Reel motion was not confirmed."
 
 
 def watch(app, seconds):
@@ -118,7 +125,7 @@ def watch(app, seconds):
             raise FacebookError.unsupported("Search Reel tap is ambiguous.")
         app.guard.check()
         try:
-            moving = _visit(app, source, target, seconds)
+            refusal = _visit(app, source, target, seconds)
             app.guard.check()
         except Exception as error:
             message = f"Facebook search Reel visit unconfirmed. {error}"
@@ -127,5 +134,5 @@ def watch(app, seconds):
             ) from error
     # The input outcome is known and the original item is back in front.
     # Decline credit without invalidating the verified browsing session.
-    if not moving:
-        raise FacebookError.unsupported("Search Reel motion was not confirmed.")
+    if refusal is not None:
+        raise FacebookError.unsupported(refusal)

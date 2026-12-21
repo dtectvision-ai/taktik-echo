@@ -16,7 +16,7 @@ from unit.social_media.facebook.ui.test_galaxy_a06_screens import (
 
 from taktik.core.shared.behavior.gesture_primitives import _minimum_controlled_travel
 from taktik.core.shared.input import taktik_keyboard as keyboard
-from taktik.core.shared.phone_interaction import InteractionError
+from taktik.core.shared.phone_interaction import InteractionError, Status
 from taktik.core.social_media.facebook.services.browsing import FacebookBrowser
 from taktik.core.social_media.facebook.services.browsing.engagement import settled_menu
 from taktik.core.social_media.facebook.services.browsing.navigation import motion
@@ -555,8 +555,6 @@ def test_watch_selected_search_reel_and_return(search, reel_visit, seconds):
 
 
 def test_watch_static_search_reel_does_not_succeed(search, reel_visit):
-    from taktik.core.shared.phone_interaction import Status
-
     browser, item = reel_visit
     with pytest.raises(InteractionError, match="motion") as error:
         browser.act("watch", item)
@@ -575,9 +573,51 @@ def test_wrong_search_reel_refused(search, reel_visit, wrong_author):
         item.author_display_name if wrong_author else item.caption[:15],
         "Another creator",
     )
-    with pytest.raises(InteractionError, match="attribute"):
-        browser.act("watch", item)
+    search.screenshot = lambda: pytest.fail("An unattributed player cannot be sampled.")
+    with pytest.raises(InteractionError, match="attribute") as error:
+        browser.watch_search_reel(item, seconds=6)
+    assert error.value.result.status == Status.UNSUPPORTED
     assert len(search.taps) == 1
+    assert browser.browsing_valid
+    assert browser.observe().identity == item.identity
+    browser.advance()
+    assert browser.observe().identity != item.identity
+
+
+@pytest.mark.parametrize("change", ["source", "position", "query", "tab"])
+def test_unattributed_player_cannot_resume_on_changed_grid(search, reel_visit, change):
+    browser, item = reel_visit
+    player = "galaxy-a06/search-reel-opened"
+    search.screens[player] = xml(player).replace(item.caption[:15], "Other caption")
+    grid = xml(search.screen)
+    if change == "source":
+        grid = grid.replace(item.author_display_name, "Other creator")
+    elif change == "position":
+        grid = grid.replace("[8,225][356,844]", "[8,226][356,845]")
+        moved = read_screen(grid, SIZE).posts[0]
+        source = browser.browser.observe()
+        assert moved.content_key == source.content_key and moved.bounds != source.bounds
+    elif change == "query":
+        grid = grid.replace("astronomy", "chemistry")
+    else:
+        grid = xml("galaxy-a06/search-results-default")
+    search.returns[player] = "different-grid"
+    search.screens["different-grid"] = grid
+    with pytest.raises(InteractionError, match="unconfirmed") as error:
+        browser.act("watch", item)
+    assert search.screen == "different-grid"
+    assert error.value.result.status == Status.UNCERTAIN
+    assert not browser.browsing_valid
+
+
+def test_unrecognized_screen_does_not_receive_back(search, reel_visit):
+    browser, item = reel_visit
+    player = "galaxy-a06/search-reel-opened"
+    search.screens[player] = xml("galaxy-a06/home-top")
+    with pytest.raises(InteractionError, match="opened search Reel") as error:
+        browser.act("watch", item)
+    assert search.screen == player
+    assert error.value.result.status == Status.UNCERTAIN
     assert not browser.browsing_valid
 
 
@@ -607,8 +647,6 @@ def test_skipping_search_reel_leaves_grid_alone(search, reel_visit):
 
 
 def test_second_search_tile_cannot_use_first_reel_playback(search, reel_visit):
-    from taktik.core.shared.phone_interaction import Status
-
     browser, first = reel_visit
     browser.advance()
     second = browser.observe()
@@ -617,5 +655,7 @@ def test_second_search_tile_cannot_use_first_reel_playback(search, reel_visit):
     search.transitions[search.screen, label] = "galaxy-a06/search-reel-opened"
     with pytest.raises(InteractionError, match="attribute") as error:
         browser.act("watch", second)
-    assert error.value.result.status == Status.UNCERTAIN
+    assert error.value.result.status == Status.UNSUPPORTED
     assert search.taps == [label]
+    assert browser.browsing_valid
+    assert browser.observe().identity == second.identity
