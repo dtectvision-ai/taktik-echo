@@ -163,7 +163,10 @@ class XBrowser(PlatformBrowser):
         self._expanded_source_key = None
         self._post_link = None
 
-    def start(self, account, workflow, target="", *, search_tab="top"):
+    def start(
+        self, account, workflow, target="", *, search_tab="top", choose_search=None
+    ):
+        """After verifying Home, choose_search may return (query, tab) or None to stay."""
         if search_tab not in {"top", "latest"} or (
             workflow != "search" and search_tab != "top"
         ):
@@ -174,7 +177,14 @@ class XBrowser(PlatformBrowser):
             raise ValueError(
                 "X requires an enabled workflow; only search accepts a target."
             )
-        if workflow == "search":
+        if choose_search is not None:
+            if workflow == "search" or "search" not in self.enabled:
+                raise ValueError("A deferred X search requires both a feed and search.")
+            self.browser.start(account, workflow, choose_search=choose_search)
+            workflow = self.browser.timeline
+            target = self.browser.query or ""
+            search_tab = self.browser.result_tab
+        elif workflow == "search":
             self.browser.start(account, workflow, query=target, result_tab=search_tab)
         else:
             self.browser.start(account, workflow)

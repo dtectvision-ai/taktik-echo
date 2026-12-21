@@ -188,6 +188,82 @@ def test_account_verified_search_types_and_verifies_exact_results(tab, author):
     assert not any(event[0] == "gesture" for event in replay.events)
 
 
+def test_startup_chooses_search_once_after_verifying_account_and_returning_home():
+    replay = SearchReplay()
+    browser = XBrowser(replay.phone, {"for_you", "search"})
+
+    def choose():
+        assert replay.events[-1] == ("tap", "Close navigation menu")
+        assert read_screen(replay.xml, SIZE).kind == "home"
+        replay.events.append(("choose",))
+        return "astronomy", "latest"
+
+    browser.start("fixture_owner", "for_you", choose_search=choose)
+    assert replay.events.count(("tap", "Show navigation drawer")) == 1
+    assert replay.events.count(("choose",)) == 1
+    assert (browser.workflow, browser.target, browser.search_tab) == (
+        "search",
+        "astronomy",
+        "latest",
+    )
+    assert browser.observe().username == "dragonfiinch"
+    browser.recover()
+    assert replay.events.count(("choose",)) == 1
+    assert browser.observe().username == "dragonfiinch"
+
+
+def test_blocked_startup_does_not_plan_and_expired_retry_stays_in_feed():
+    replay = SearchReplay()
+    browser = XBrowser(replay.phone, {"for_you", "search"})
+
+    def choose():
+        replay.events.append(("choose",))
+
+    for _ in range(2):
+        replay.xml = document("for-you")
+        with pytest.raises(XError, match="active X handle"):
+            browser.start("different_owner", "for_you", choose_search=choose)
+    assert ("choose",) not in replay.events
+    replay.xml = document("for-you")
+    browser.start("fixture_owner", "for_you", choose_search=choose)
+    assert replay.events.count(("choose",)) == 1
+    assert ("tap", "Explore") not in replay.events
+    assert browser.observe().workflow == "for_you"
+    assert browser.target == "" and browser.search_tab == "top"
+
+
+def test_startup_refuses_to_use_stale_home_controls_after_planning():
+    replay = SearchReplay()
+    browser = XBrowser(replay.phone, {"for_you", "search"})
+
+    def choose():
+        replay.xml = document("explore")
+        return "astronomy", "top"
+
+    with pytest.raises(XError, match="Home"):
+        browser.start("fixture_owner", "for_you", choose_search=choose)
+    assert not browser.browsing_valid
+    assert ("tap", "Explore") not in replay.events
+
+
+@pytest.mark.parametrize("plan", ["astronomy", ("", "top"), ("astronomy", "other")])
+def test_invalid_startup_plan_cannot_open_search(plan):
+    replay = SearchReplay()
+    browser = XBrowser(replay.phone, {"for_you", "search"})
+    with pytest.raises(ValueError, match="X search"):
+        browser.start("fixture_owner", "for_you", choose_search=lambda: plan)
+    assert not browser.browsing_valid
+    assert ("tap", "Explore") not in replay.events
+
+
+def test_startup_planner_cannot_enable_search():
+    replay = SearchReplay()
+    browser = XBrowser(replay.phone, {"for_you"})
+    with pytest.raises(ValueError, match="feed and search"):
+        browser.start("fixture_owner", "for_you", choose_search=lambda: ("x", "top"))
+    assert not replay.events
+
+
 def test_search_requires_matching_account_before_typing():
     replay = SearchReplay()
     app = X(replay.phone)
