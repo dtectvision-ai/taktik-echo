@@ -147,6 +147,26 @@ def test_unrelated_activity_or_unconfirmed_return_is_not_a_dialog(xml, owner):
         read_dialog(HostedDialog(xml, owner), "app")
 
 
+PERMISSION = """<node package="provider" class="android.widget.FrameLayout" bounds="[0,0][400,800]">
+<node class="android.widget.LinearLayout" clickable="true" resource-id="provider:id/grant_dialog" bounds="[10,260][390,562]">
+<node text="Allow Sample to send you notifications?" bounds="[50,340][350,390]"/>
+<node class="android.widget.Button" clickable="true" text="Allow" resource-id="provider:id/permission_allow_button" bounds="[50,415][350,468]"/>
+<node class="android.widget.Button" clickable="true" text="{refusal}" resource-id="provider:id/permission_deny_button" bounds="[50,472][350,525]"/>
+</node></node>"""
+
+
+@pytest.mark.parametrize("refusal", ["Don’t allow", "Don't allow", "Deny"])
+def test_android_permission_prompt_can_be_declined(refusal):
+    dialog = read_dialog(HostedDialog(PERMISSION.format(refusal=refusal)), "app")
+    assert [control.text for control in dialog.controls] == ["Allow", refusal]
+
+
+@pytest.mark.parametrize("label", ["Allow", "While using the app", "Don't allow and enable alerts"])
+def test_permission_prompt_without_a_refusal_is_not_touched(label):
+    with pytest.raises(InteractionError):
+        read_dialog(HostedDialog(PERMISSION.format(refusal=label)), "app")
+
+
 def test_explicit_dismissal_layer_handles_tall_choice_sheets():
     rows = "".join(
         f'<node clickable="true" bounds="[0,{120 + i * 50}][400,{170 + i * 50}]" text="Option {i}"/>'
