@@ -113,6 +113,17 @@ def test_full_width_drawer_requires_visible_native_account_and_structure(change)
     assert read_screen(etree.tostring(root), SIZE).kind == "unsupported"
 
 
+def test_full_width_drawer_accepts_an_account_with_one_follower():
+    root = document()
+    label = root.xpath('.//*[@text="Followers"]')[0]
+    label.getprevious().set("text", "1")
+    label.set("text", "Follower")
+    screen = read_screen(etree.tostring(root), SIZE)
+    assert screen.kind == "drawer", screen.reason
+    assert screen.active_account == "@fixture_user"
+    assert screen.drawer_back
+
+
 def test_search_keyboard_keeps_native_buttons_outside_x_controls():
     xml = FIXTURE.with_name("android-buttons-search.xml").read_text()
     screen = read_screen(xml, SIZE)
