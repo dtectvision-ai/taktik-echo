@@ -630,10 +630,10 @@ def _refuse_an_agents_full_run(count):
     if not any(os.environ.get(name) for name in _AGENT_VARIABLES):
         return
     pytest.exit(
-        f"{count} tests selected: an agent runs at most {AGENT_LOCAL_TEST_LIMIT} on this machine and "
-        "the full suite in CI (tests/unit/conftest.py). Run the tests of the area you changed "
-        "(python -m pytest tests/unit/<area>), then push the branch and read the Tests workflow: "
-        "gh pr checks --watch, or gh workflow run tests.yml --ref <branch> and gh run watch.",
+        f"{count} tests selected: an agent runs at most {AGENT_LOCAL_TEST_LIMIT} on this machine "
+        "(tests/unit/conftest.py). Name the test files your change can affect "
+        "(python -m pytest tests/unit/<area>/test_<name>.py). The full suite runs in CI by itself "
+        "on pull requests into main. Never start it there yourself.",
         returncode=pytest.ExitCode.USAGE_ERROR,
     )
 

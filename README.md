@@ -63,7 +63,7 @@ Android device operations require the appropriate local tools, USB authorization
 
 Target `dev` for routine changes. Run only the affected test files locally, naming each file explicitly.
 Use at most 10 files and four workers per run. Never run the full suite locally.
-The [Tests workflow](.github/workflows/tests.yml) runs the full suite for pull requests targeting `main` and pushes to `main`. You can also start it manually on GitHub.
+The [Tests workflow](.github/workflows/tests.yml) runs the full suite for pull requests targeting `main` and pushes to `main`. Only a person starts it for other work, never a coding agent.
 The [Browsing compatibility workflow](.github/workflows/browsing.yml) runs for the same events.
 
 Use captured XML with its recorded screen dimensions, parser records, and replays through the Phone interface for implementation diagnostics.
