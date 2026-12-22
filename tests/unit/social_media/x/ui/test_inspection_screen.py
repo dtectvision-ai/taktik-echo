@@ -114,6 +114,8 @@ def test_gallery_uses_ancestor_clipping_to_crop_image_without_controls():
     [
         "handle",
         "covered_handle",
+        "second_caption",
+        "misplaced_caption",
         "back",
         "foreign_package",
         "keyboard",
@@ -128,6 +130,13 @@ def test_malformed_or_obscured_gallery_is_unsupported(mutation):
     elif mutation == "covered_handle":
         root.xpath('.//*[@text="@NASA"]')[0].getparent().set(
             "bounds", "[193,1677][795,1750]"
+        )
+    elif mutation == "second_caption":
+        caption = root.xpath('.//*[starts-with(@text, "Let\'s talk about Voyager")]')[0]
+        caption.addnext(copy.deepcopy(caption))
+    elif mutation == "misplaced_caption":
+        root.xpath('.//*[starts-with(@text, "Let\'s talk about Voyager")]')[0].set(
+            "bounds", "[44,1400][1036,1498]"
         )
     elif mutation == "back":
         root.xpath('.//*[@content-desc="Back"]')[0].set("enabled", "false")

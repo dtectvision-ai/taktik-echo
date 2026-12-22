@@ -493,6 +493,52 @@ def test_search_restarts_from_gallery_and_reverifies_account():
     assert replay.events.count(("tap", "inspection Back")) == 1
 
 
+def without_text(name):
+    # X omits the text node, and a post's media then follows its header directly.
+    root = etree.fromstring(document(name).encode())
+    [text] = root.xpath('.//*[starts-with(@text, "Let\'s talk about Voyager")]')
+    if name != "image-gallery":
+        following = list(text.itersiblings())
+        raised = bounds(following[0])[1] - bounds(text)[1]
+        for node in (n for sibling in following for n in sibling.iter()):
+            left, top, right, bottom = bounds(node)
+            node.set("bounds", f"[{left},{top - raised}][{right},{bottom - raised}]")
+    text.getparent().remove(text)
+    return etree.tostring(root, encoding="unicode")
+
+
+def test_photo_without_text_is_inspected_and_returns_to_its_post():
+    replay = InspectionReplay(image=True)
+    replay.results = replay.latest = without_text("image-source")
+    replay.restored = without_text("image-return")
+    replay.gallery = without_text("image-gallery")
+    app = X(replay.phone)
+    query = "from:NASA filter:images -filter:replies"
+    source = app.start("fixture_owner", "search", query=query, result_tab="latest")
+    assert source.body is None
+    report = app.inspect_media()
+    assert report.view == "gallery" and len(report.frames) == 1
+    assert report.source_key == source.content_key
+    assert app.observe().content_key == source.content_key
+
+
+def test_restart_leaves_a_gallery_without_a_caption():
+    replay, app = started(image=True)
+    replay.xml = without_text("image-gallery")
+    assert app.recover().observable
+    assert app.verified_account == "@fixture_owner"
+    assert replay.events.count(("tap", "inspection Back")) == 1
+
+
+def test_missing_caption_never_verifies_a_post_with_text():
+    replay, app = started(image=True)
+    replay.gallery = without_text("image-gallery")
+    with pytest.raises(XError, match="does not verify the selected post"):
+        app.inspect_media()
+    assert replay.capture_count == 0
+    assert app.recover().observable
+
+
 def covered_image():
     root = etree.fromstring(document("image-gallery").encode())
     root.xpath('.//*[@content-desc="More options"]')[0].set(

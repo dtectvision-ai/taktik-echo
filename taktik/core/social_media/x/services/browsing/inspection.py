@@ -267,11 +267,12 @@ def _frame(phone, crop):
 
 def _gallery_matches(screen, source, media):
     gallery = screen.gallery
+    caption = gallery.caption.text if gallery and gallery.caption else None
     if (
         screen.kind != "media"
         or gallery is None
         or gallery.author.lower() != source.author.lower()
-        or gallery.caption.text != source.body
+        or caption != source.body
         or gallery.description != media.description.removeprefix("Image: ")
     ):
         raise XError("The X media gallery does not verify the selected post and image.")
