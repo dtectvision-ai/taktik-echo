@@ -1,6 +1,7 @@
 """Pure evidence and safe targets for temporary X inspection surfaces."""
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 from taktik.core.shared.ui.geometry import free_regions
 
@@ -50,7 +51,8 @@ class Detail:
 class Gallery:
     author: str
     display_name: str
-    caption: TextSpan
+    # X shows no caption when the post has no text.
+    caption: TextSpan | None
     description: str
     crop: Rect | None
     # The native node retains text beyond the gallery's visibly shortened caption.
@@ -277,9 +279,8 @@ def read_gallery(scope, area, overlays):
     if bottom.getparent().getparent() is not chrome:
         raise _Unsupported("Unrecognized gallery controls.")
     target = back_target(scope, area, overlays)
-    caption = _one(
-        chrome.xpath('./node[@class="android.widget.TextView"]'), "gallery caption"
-    )
+    captions = chrome.xpath('./node[@class="android.widget.TextView"]')
+    caption = _one(captions, "gallery caption") if captions else None
     handles = [
         n
         for n in chrome.xpath('./node/node/node[@class="android.widget.TextView"]')
@@ -292,12 +293,11 @@ def read_gallery(scope, area, overlays):
     )
     if not all(
         _visibility(n, area, (*overlays, *_control_covers(chrome, n))).unobscured
-        for n in (name, handle, caption)
+        for n in (name, handle, *captions)
     ):
         raise _Unsupported("Gallery identity is obscured.")
-    if not (
-        _rect(header)[3] <= _rect(caption)[1] < _rect(caption)[3] <= _rect(actions)[1]
-    ):
+    rows = [_rect(n) for n in (header, *captions, actions)]
+    if any(above[3] > below[1] for above, below in pairwise(rows)):
         raise _Unsupported("Unrecognized gallery caption placement.")
     media_host = _one([n for n in scope if n is not chrome], "gallery media host")
     image = _one(
@@ -313,7 +313,7 @@ def read_gallery(scope, area, overlays):
     safe_crop = max(
         free_regions(
             crop,
-            tuple(_rect(n) for n in (*controls, caption, header, actions, bottom)),
+            tuple(_rect(n) for n in (*controls, *captions, header, actions, bottom)),
             1,
         ),
         key=lambda r: (r[2] - r[0]) * (r[3] - r[1]),
@@ -327,7 +327,9 @@ def read_gallery(scope, area, overlays):
         gallery=Gallery(
             handle.get("text"),
             name.get("text"),
-            TextSpan(caption.get("text"), _visibility(caption, area, overlays)),
+            None
+            if caption is None
+            else TextSpan(caption.get("text"), _visibility(caption, area, overlays)),
             image.get("content-desc"),
             safe_crop,
             partial=safe_crop != crop,
