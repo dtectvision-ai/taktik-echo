@@ -283,3 +283,30 @@ def test_tesseract_cli_receives_png_and_tsv_arguments(monkeypatch):
     assert kwargs["input"].startswith(b"\x89PNG")
     assert kwargs["timeout"] == 2.5
     assert result == "tsv"
+
+
+def test_words_keeps_boxes_and_text_in_one_pass(monkeypatch):
+    calls = _patch(
+        monkeypatch,
+        [
+            {
+                "left": 9,
+                "top": 11,
+                "width": 23,
+                "height": 18,
+                "text": "Later",
+                "conf": 95,
+            },
+            {
+                "left": 52,
+                "top": 11,
+                "width": 28,
+                "height": 18,
+                "text": "Allow",
+                "conf": 20,
+            },
+        ],
+    )
+    words = OcrService.words(Image.new("RGB", (90, 60)), timeout_seconds=2)
+    assert [(word.text, word.bbox) for word in words] == [("Later", (9, 11, 32, 29))]
+    assert len(calls) == 1
