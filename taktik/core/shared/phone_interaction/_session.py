@@ -6,13 +6,16 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
-from typing import TypeVar, cast
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from taktik.core.shared.behavior.session_state import BehaviorSessionState
 from taktik.core.shared.device.app_inspection import ForegroundApp
 from taktik.core.shared.telemetry.sink import emit_step
 
 from ._reads import ReadsByKind
+
+if TYPE_CHECKING:
+    from ._tasks import TaskActivity
 
 _Value = TypeVar("_Value")
 
@@ -201,6 +204,10 @@ class Phone(ReadsByKind):
     def foreground_app(self) -> ForegroundApp:
         """The app that owns the focused activity."""
         return self._require("read_app", self._backend.foreground_app)
+
+    def foreground_task(self) -> tuple["TaskActivity", ...]:
+        """The focused task in top-to-bottom order, verified on display 0."""
+        return self._require("read_task", self._backend.foreground_task)
 
     def command(self, name, value=None):
         """Android back/home/enter, launch, stop, or a package-scoped VIEW intent.

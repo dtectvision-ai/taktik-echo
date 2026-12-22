@@ -127,6 +127,11 @@ class TaktikDevice(ReadsByKind):
         except Exception as error:
             raise _uncertain("app read", error) from error
 
+    def foreground_task(self):
+        from ._tasks import foreground_task
+
+        return foreground_task(self)
+
     def command(self, name, value):
         if name == "home":
             return self._press_home()
