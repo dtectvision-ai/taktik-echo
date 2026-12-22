@@ -114,6 +114,11 @@ class OcrService:
                 return resolved
 
         cls._tesseract_cmd = shutil.which(exe_name)
+        if not cls._tesseract_cmd and sys.platform == "linux":
+            # A self-contained per-user install also works for service workers
+            # without a login shell or a system-wide tesseract package.
+            local = os.path.expanduser("~/.local/share/taktik-echo/tesseract/tesseract")
+            cls._tesseract_cmd = shutil.which(local)
         cls._resolved = True
         if cls._tesseract_cmd:
             logger.debug(f"OCR: using tesseract at {cls._tesseract_cmd}")
@@ -230,6 +235,37 @@ class OcrService:
         requires an exact token match (else substring). Returns ``[]`` if OCR is
         unavailable or nothing matches.
         """
+        wanted = [queries] if isinstance(queries, str) else list(queries)
+        wanted = [w.strip().lower() for w in wanted if w and w.strip()]
+        if not wanted:
+            return []
+
+        matches = []
+        for word in cls.words(
+            image,
+            region=region,
+            min_confidence=min_confidence,
+            lang=lang,
+            timeout_seconds=timeout_seconds,
+        ):
+            token = word.text.strip(_TRIM).lower()
+            if token and (
+                token in wanted if whole_word else any(w in token for w in wanted)
+            ):
+                matches.append(word)
+        return matches
+
+    @classmethod
+    def words(
+        cls,
+        image: ImageInput,
+        *,
+        region: Region | None = None,
+        min_confidence: float = 40.0,
+        lang: str | None = None,
+        timeout_seconds: float = 5.0,
+    ) -> list[TextMatch]:
+        """Read all words and their full-image bounds in a single OCR pass."""
         command = cls._resolve_tesseract_cmd()
         if command is None:
             if not cls._unavailable_warned:
@@ -258,11 +294,6 @@ class OcrService:
                 return []
             ox, oy = x1, y1
 
-        wanted = [queries] if isinstance(queries, str) else list(queries)
-        wanted = [w.strip().lower() for w in wanted if w and w.strip()]
-        if not wanted:
-            return []
-
         try:
             tsv = cls._image_to_tsv(
                 command,
@@ -282,17 +313,13 @@ class OcrService:
             io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE
         ):
             raw = row.get("text") or ""
-            token = (raw or "").strip().strip(_TRIM).lower()
-            if not token:
+            if not raw.strip():
                 continue
             try:
                 conf = float(row.get("conf") or -1)
             except (TypeError, ValueError):
                 conf = -1.0
             if conf < min_confidence:
-                continue
-            hit = token in wanted if whole_word else any(w in token for w in wanted)
-            if not hit:
                 continue
             matches.append(
                 TextMatch(
@@ -324,35 +351,15 @@ class OcrService:
         Returns "" when OCR is unavailable or nothing is legible: an empty read is a normal
         outcome here, never an error.
         """
-        command = cls._resolve_tesseract_cmd()
-        if command is None:
-            return ""
-        img = cls._load(image)
-        if img is None:
-            return ""
-        try:
-            tsv = cls._image_to_tsv(
-                command, img, lang=lang, timeout_seconds=timeout_seconds
+        return " ".join(
+            word.text
+            for word in cls.words(
+                image,
+                min_confidence=min_confidence,
+                lang=lang,
+                timeout_seconds=timeout_seconds,
             )
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            logger.debug(f"OCR read_text failed: {exc}")
-            return ""
-
-        words: list[str] = []
-        for row in csv.DictReader(
-            io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE
-        ):
-            raw = (row.get("text") or "").strip()
-            if not raw:
-                continue
-            try:
-                conf = float(row.get("conf") or -1)
-            except (TypeError, ValueError):
-                conf = -1.0
-            if conf < min_confidence:
-                continue
-            words.append(raw)
-        return " ".join(words)
+        )
 
 
 __all__ = ["OcrService", "TextMatch"]
