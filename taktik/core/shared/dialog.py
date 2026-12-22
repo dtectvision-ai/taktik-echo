@@ -20,6 +20,8 @@ _BLOCK = re.compile(
 
 def dismissal_label(text):
     """Accessibility labels often describe the target of a close button."""
+    if text.strip().lower().replace("’", "'") in {"don't allow", "deny"}:
+        return True
     if re.search(
         r"\b(?:and|then|also|allow|enable|agree|install|buy|subscribe|accept|grant)\b",
         text,

@@ -161,7 +161,9 @@ def test_android_permission_prompt_can_be_declined(refusal):
     assert [control.text for control in dialog.controls] == ["Allow", refusal]
 
 
-@pytest.mark.parametrize("label", ["Allow", "While using the app", "Don't allow and enable alerts"])
+@pytest.mark.parametrize(
+    "label", ["Allow", "While using the app", "Don't allow and enable alerts"]
+)
 def test_permission_prompt_without_a_refusal_is_not_touched(label):
     with pytest.raises(InteractionError):
         read_dialog(HostedDialog(PERMISSION.format(refusal=label)), "app")
