@@ -9,6 +9,7 @@ from unit.social_media.x.services.browsing.test_inspection_visits import (
     InspectionReplay,
 )
 from unit.social_media.x.ui.drawer.test_tip_startup import RawStartup
+from unit.social_media.x.ui.test_inspection_screen import restricted_replies
 from unit.social_media.x.ui.test_main_detail import document
 
 from taktik.core.shared.device.app_inspection import WINDOW_DISPLAYS_COMMAND
@@ -63,6 +64,33 @@ def test_thread_inspection_verifies_main_content_and_returns_to_source_occurrenc
     assert app.observe().content_key == source.content_key
     assert report.detail.main_post not in report.posts and not report.complete
     assert replay.native_reads >= 2
+
+
+@pytest.mark.parametrize("whole_thread_visible", [False, True])
+def test_thread_with_limited_replies_is_read_and_returns_to_its_post(
+    whole_thread_visible,
+):
+    replay, app = started()
+    source = app.observe()
+    replay.detail, replay.native = (
+        restricted_replies(xml, whole_thread_visible=whole_thread_visible)
+        for xml in (replay.detail, replay.native)
+    )
+    report = app.inspect_thread(max_scrolls=0)
+    assert report.main_verified and report.main_text == source.body
+    assert app.observe().content_key == source.content_key
+
+
+@pytest.mark.parametrize("whole_thread_visible", [False, True])
+def test_restart_leaves_a_thread_with_limited_replies(whole_thread_visible):
+    replay, app = started()
+    replay.xml, replay.native = (
+        restricted_replies(xml, whole_thread_visible=whole_thread_visible)
+        for xml in (replay.detail, replay.native)
+    )
+    assert app.recover().observable
+    assert app.verified_account == "@fixture_owner"
+    assert replay.events.count(("tap", "inspection Back")) == 1
 
 
 @pytest.mark.parametrize("field", ["author", "body", "media", "context"])

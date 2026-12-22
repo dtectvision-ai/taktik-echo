@@ -81,6 +81,63 @@ def test_details_keep_main_content_unavailable_and_parse_other_posts_separately(
         assert screen.observable_posts[0].author == "@kinda_busy"
 
 
+def restricted_replies(xml, *, whole_thread_visible=False):
+    """Match X's detail when its author limits replies: a notice and no composer.
+
+    X also stops marking the list scrollable while the whole thread fits.
+    """
+    root = etree.fromstring(xml.encode())
+    [field] = root.xpath('.//*[@resource-id="post-detail-reply-text-field"]')
+    [scope] = root.xpath('.//*[@resource-id="PostDetail"]')
+    [listing] = scope.xpath('./node[@scrollable="true"]')
+    [composer] = [n for n in scope if field in n.iter()]
+    scope.remove(composer)
+    if whole_thread_visible:
+        [timestamp] = [n for n in listing if n.get("text", "").endswith(" Views")]
+        listing.set("scrollable", "false")
+        for node in list(listing)[listing.index(timestamp) + 6 :]:
+            listing.remove(node)
+        left, _, right, bottom = bounds(listing[-1])
+        notice = copy.deepcopy(timestamp)
+        notice.set("text", "Only some accounts can reply.")
+        notice.set("bounds", f"[{left},{bottom + 9}][{right},{bottom + 58}]")
+        listing.append(notice)
+    return etree.tostring(root, encoding="unicode")
+
+
+@pytest.mark.parametrize("whole_thread_visible", [False, True])
+def test_detail_without_a_reply_composer_keeps_its_content_and_back(
+    whole_thread_visible,
+):
+    xml = restricted_replies(
+        document("text-detail"), whole_thread_visible=whole_thread_visible
+    )
+    screen = read_screen(xml, SIZE)
+    assert screen.kind == "detail", screen.reason
+    assert screen.content_viewport == (0, 312, 1080, 2340)
+    assert screen.detail.timestamp.text.startswith("11:49 PM")
+    assert [t.label for t in screen.controls] == ["Back"]
+
+
+def test_detail_without_a_reply_composer_ends_above_android_navigation():
+    xml = (FIXTURES.parent / "detail/missing-header-ordinary.xml").read_text()
+    screen = read_screen(restricted_replies(xml), (1440, 3216))
+    assert screen.kind == "detail", screen.reason
+    assert screen.content_viewport == (0, 160, 1440, 3040)
+
+
+@pytest.mark.parametrize("problem", ["unfamiliar", "duplicate"])
+def test_detail_with_an_unrecognized_text_field_is_unsupported(problem):
+    root = etree.fromstring(document("text-detail").encode())
+    [field] = root.xpath('.//*[@resource-id="post-detail-reply-text-field"]')
+    if problem == "unfamiliar":
+        field.set("resource-id", "")
+    else:
+        field.addnext(copy.deepcopy(field))
+    screen = read_screen(etree.tostring(root), SIZE)
+    assert screen.kind == "unsupported" and screen.detail is None
+
+
 def test_native_detail_movement_survives_header_collapse():
     before = read_screen(document("image-detail"), SIZE)
     after = read_screen(document("image-detail-scrolled"), SIZE)
