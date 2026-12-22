@@ -104,42 +104,71 @@ class Dialog:
         )
 
 
-def _isolated_sheet(window, panel, size):
-    """Compose can expose just the sheet under a stack of full-screen wrappers."""
-    width, height = size
-    l, t, r, b = bounds(panel)
-    if (
-        not len(panel)
-        or r - l < width * 0.9
-        or t < 0.2 * height
-        or b < 0.85 * height
-        or panel.get("class", "").split(".")[-1]
-        not in {"View", "ViewGroup", "FrameLayout", "LinearLayout"}
-    ):
-        return False
-    children = set(panel.iter())
+def _open_drawer(node):
+    """An app can keep its page inside a DrawerLayout. Only an open drawer adds a child."""
+    return (
+        node.get("class", "").endswith("DrawerLayout")
+        and sum(child.get("visible-to-user") != "false" for child in node) > 1
+    )
+
+
+def _isolated(window, panel, size):
+    """The panel holds everything a person could read or tap in its window.
+
+    Apps draw their own cards and sheets under full-screen wrappers that carry no dialog name.
+    """
+    x, y, r, b = bounds(panel)
+    inner = set(panel.iter())
     buttons = 0
     for n in window.iter():
         if n.get("visible-to-user") == "false":
             continue
-        if n in children:
-            buttons += n.get("clickable") == "true"
-        elif label(n) or n.get("clickable") == "true":
-            if _backdrop(n, size, t):
+        tappable = n.get("clickable") == "true"
+        if n in inner:
+            buttons += tappable
+        elif label(n) or tappable:
+            left, top, right, bottom = bounds(n)
+            behind = left <= x and top <= y and right >= r and bottom >= b
+            # An unlabelled surface behind the panel is a scrim, not content.
+            if _backdrop(n, size, y) or (behind and not label(n)):
                 continue
-            # An unlabeled scrim behind a sheet is structural evidence only.
-            x1, y1, x2, y2 = bounds(n)
-            if (
-                label(n)
-                or len(n)
-                or x1 != 0
-                or x2 != width
-                or y1 > height * 0.1
-                or y2 < height * 0.9
-                or not n.get("class", "").endswith(".View")
-            ):
-                return False
+            return False
     return 1 <= buttons <= 8
+
+
+def _described(node):
+    """TalkBack hears these roles on panels whose id and class say nothing."""
+    return len(node) > 0 and label(node).casefold() in {
+        "dialog",
+        "alert",
+        "alert dialog",
+        "popup",
+        "pop-up",
+        "bottom sheet",
+    }
+
+
+def _full_screen_prompt(window):
+    """A whole-window offer. Ordinary pages have Close or Cancel, but nothing to decline."""
+    buttons = [
+        " ".join(filter(None, map(label, n.iter()))).casefold().replace("’", "'")
+        for n in window.iter()
+        if n.get("clickable") == "true" and n.get("visible-to-user") != "false"
+    ]
+    return len(buttons) <= 6 and any(
+        text.strip(" .!")
+        in {
+            "not now",
+            "no thanks",
+            "no, thanks",
+            "maybe later",
+            "remind me later",
+            "skip",
+            "skip for now",
+            "don't allow",
+        }
+        for text in buttons
+    )
 
 
 def _backdrop(n, size, sheet_top):
@@ -215,16 +244,21 @@ def read_dialog(phone, package, *, screen_reader=None):
     if not task:
         # Normal navigation belongs to the browser even when verification
         # failed. Classify this same snapshot before considering a model.
+        # Reddit names its prompts, but no workflow waits on one after a failure.
         if screen_reader is not None and screen_reader(xml, size).kind not in {
             "unknown",
             "unsupported",
             "missing_window",
+            "sheet",
+            "share_nudge",
+            "age_gate",
         }:
             return None
         if any(
             label(n).casefold()
             in {"close drawer", "close navigation menu", "close menu", "dismiss menu"}
-            or n.get("class", "").endswith(("DrawerLayout", "PopupMenu"))
+            or n.get("class", "").endswith("PopupMenu")
+            or _open_drawer(n)
             for win in windows
             for n in win.iter()
         ):
@@ -264,12 +298,21 @@ def read_dialog(phone, package, *, screen_reader=None):
                 and (x > 0 and r < width or y > height * 0.18 and b > height * 0.8)
             )
             if (
-                (paired or named or floating or _isolated_sheet(window, node, size))
+                (
+                    paired
+                    or named
+                    or floating
+                    or _described(node)
+                    or _isolated(window, node, size)
+                )
                 and node.get("visible-to-user") != "false"
                 and not kind.endswith(("button", "textview"))
             ):
                 candidates.append((node, floating))
                 break
+        else:
+            if not task and _full_screen_prompt(window):
+                candidates.append((window, False))
     if len(candidates) > 1:
         raise InteractionError("Ambiguous dialog windows.")
     if not candidates:
