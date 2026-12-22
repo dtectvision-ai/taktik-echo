@@ -513,8 +513,6 @@ def _drawer(root, area, overlays):
             or _rect(header)[::2] != area[::2]
             or not _visibility(surface, area, overlays).unobscured
             or len(_desc(header, "More options")) != 1
-            or len(header.xpath('.//*[@text="Following"]')) != 1
-            or len(header.xpath('.//*[@text="Followers" or @text="Follower"]')) != 1
             or len(menu.xpath('.//*[@text="Settings and privacy"]')) != 1
         ):
             raise _Unsupported("Unrecognized full-width X account drawer.")

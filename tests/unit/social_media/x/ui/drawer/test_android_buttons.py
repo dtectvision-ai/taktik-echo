@@ -107,17 +107,22 @@ def test_full_width_drawer_requires_visible_native_account_and_structure(change)
     elif change == "handle":
         handle.set("text", "Not an account")
     elif change == "header":
-        header.xpath('.//*[@text="Followers"]')[0].set("text", "Unknown")
+        header.xpath('.//*[@content-desc="More options"]')[0].set(
+            "content-desc", "Unknown"
+        )
     else:
         root[-1].set("bounds", "[0,0][1440,900]")
     assert read_screen(etree.tostring(root), SIZE).kind == "unsupported"
 
 
-def test_full_width_drawer_accepts_an_account_with_one_follower():
+@pytest.mark.parametrize(
+    "following, followers",
+    [("Following", "Follower"), ("Following", "Followers"), ("Renamed", "Renamed")],
+)
+def test_full_width_drawer_does_not_depend_on_follow_labels(following, followers):
     root = document()
-    label = root.xpath('.//*[@text="Followers"]')[0]
-    label.getprevious().set("text", "1")
-    label.set("text", "Follower")
+    root.xpath('.//*[@text="Following"]')[0].set("text", following)
+    root.xpath('.//*[@text="Followers"]')[0].set("text", followers)
     screen = read_screen(etree.tostring(root), SIZE)
     assert screen.kind == "drawer", screen.reason
     assert screen.active_account == "@fixture_user"
