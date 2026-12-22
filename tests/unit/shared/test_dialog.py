@@ -156,3 +156,48 @@ def test_explicit_dismissal_layer_handles_tall_choice_sheets():
     assert dialog.box == (0, 90, 400, 800)
     assert dialog.outside == (88, 57, 112, 81)
     assert read_dialog(Reader(xml.replace("Close sheet", "Open link")), "app") is None
+
+
+@pytest.mark.parametrize("name", ["drawer.xml", "android-buttons-drawer.xml"])
+def test_verified_drawers_belong_to_the_workflow(name):
+    from pathlib import Path
+
+    from taktik.core.social_media.x.services.browsing.browser import XBrowser
+
+    xml = (
+        Path(__file__).parents[1] / "social_media/x/fixtures/startup" / name
+    ).read_text()
+    package = "com.twitter.android"
+    size = (1440, 3216) if name.startswith("android") else (1080, 2340)
+    reader = SimpleNamespace(
+        foreground_app=lambda: SimpleNamespace(package=package),
+        read=lambda what: xml if what == "hierarchy" else size,
+    )
+    assert XBrowser.screen_reader(xml, size).kind == "drawer"
+    assert read_dialog(reader, package, screen_reader=XBrowser.screen_reader) is None
+
+
+def test_recognized_workflow_wins_over_dialog_geometry():
+    assert (
+        read_dialog(
+            Reader(WINDOW),
+            "app",
+            screen_reader=lambda *_: SimpleNamespace(kind="post_menu"),
+        )
+        is None
+    )
+    assert (
+        read_dialog(
+            Reader(WINDOW),
+            "app",
+            screen_reader=lambda *_: SimpleNamespace(kind="unsupported"),
+        )
+        is not None
+    )
+
+
+@pytest.mark.parametrize(
+    "name", ["Close drawer", "Close navigation menu", "Close menu"]
+)
+def test_navigation_is_never_a_generic_prompt(name):
+    assert read_dialog(Reader(WINDOW.replace("Later", name)), "app") is None

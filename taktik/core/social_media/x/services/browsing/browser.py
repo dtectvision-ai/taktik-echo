@@ -4,6 +4,7 @@ import re
 
 from taktik.core.shared.browsing import ActionResult, FeedEmpty, PostObservation
 from taktik.core.shared.platform_browser import PlatformBrowser
+from taktik.core.social_media.x.ui.screen import read_screen
 
 from .engagement import available_actions
 from .navigation import X, XError
@@ -137,6 +138,7 @@ def _related_post(post):
 
 class XBrowser(PlatformBrowser):
     name = "x"
+    screen_reader = staticmethod(read_screen)
     display_name = "X"
     unavailable_workflows = "X supports for_you, following, and search browsing."
     error_type = XError

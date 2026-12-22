@@ -165,12 +165,10 @@ def _backdrop(n, size, sheet_top):
             "dismiss bottom sheet",
             "close dialog",
             "dismiss dialog",
-            "close menu",
             "close popup",
             "dismiss popup",
             "close modal",
             "dismiss modal",
-            "close drawer",
             "close panel",
             "dismiss panel",
             "tap to dismiss",
@@ -179,7 +177,7 @@ def _backdrop(n, size, sheet_top):
     )
 
 
-def read_dialog(phone, package):
+def read_dialog(phone, package, *, screen_reader=None):
     expected = package
     task = ()
     foreground = phone.foreground_app()
@@ -214,6 +212,23 @@ def read_dialog(phone, package):
                 bottom > height * 0.1 and top < height * 0.9
             ):
                 raise InteractionError("Another window is covering the app.")
+    if not task:
+        # Normal navigation belongs to the browser even when verification
+        # failed. Classify this same snapshot before considering a model.
+        if screen_reader is not None and screen_reader(xml, size).kind not in {
+            "unknown",
+            "unsupported",
+            "missing_window",
+        }:
+            return None
+        if any(
+            label(n).casefold()
+            in {"close drawer", "close navigation menu", "close menu", "dismiss menu"}
+            or n.get("class", "").endswith(("DrawerLayout", "PopupMenu"))
+            for win in windows
+            for n in win.iter()
+        ):
+            return None
     candidates = []
     for window in windows:
         # A labelled dismissal surface ending at the panel is stronger
