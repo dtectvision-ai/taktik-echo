@@ -3976,13 +3976,21 @@ def _read_window(window, area, external, keyboard, system_bars):
         if kind == "detail":
             from .inspection import back_target
 
-            field = _one(
-                scope.xpath('.//*[@resource-id="post-detail-reply-text-field"]'),
-                "reply composer",
-            )
-            composer = field.getparent()
-            overlays.append(_rect(composer))
-            bottom = _rect(composer)[1]
+            fields = scope.xpath('.//*[@class="android.widget.EditText"]')
+            if fields:
+                field = _one(fields, "reply composer")
+                if field.get("resource-id") != "post-detail-reply-text-field":
+                    raise _Unsupported("Unrecognized reply composer.")
+                composer = field.getparent()
+                overlays.append(_rect(composer))
+                bottom = _rect(composer)[1]
+            else:
+                # X shows no composer when the author limits who can reply. Its
+                # notice scrolls with the thread, so it cannot be required here.
+                bottom = min(
+                    (r[1] for r in external if r[1] > area[1] and r[3] == area[3]),
+                    default=bottom,
+                )
             if collapsed:
                 bar = _one(system_bars, "collapsed detail status bar")
                 if bar[:3] != area[:3] or bar[3] > area[3] * 0.1:

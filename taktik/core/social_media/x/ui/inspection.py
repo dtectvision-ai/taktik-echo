@@ -181,14 +181,10 @@ def read_profile(scope, viewport, overlays, handle):
 
 
 def read_detail(scope, viewport, overlays):
-    listing = _one(scope.xpath('./node[@scrollable="true"]'), "detail list")
-    timestamps = [
-        n
-        for n in listing
-        if n.get("class") == "android.widget.TextView"
-        and " • " in n.get("text", "")
-        and n.get("text", "").endswith(" Views")
-    ]
+    from .detail import detail_list, is_timestamp, main_header_visible, read_main
+
+    listing = detail_list(scope)
+    timestamps = [n for n in listing if is_timestamp(n)]
     if len(timestamps) > 1:
         raise _Unsupported("Ambiguous main-post timestamp.")
     timestamp = timestamps[0] if timestamps else None
@@ -207,8 +203,6 @@ def read_detail(scope, viewport, overlays):
             if visibility.unobscured:
                 return TextSpan(node.get("text"), visibility)
         return None
-
-    from .detail import main_header_visible, read_main
 
     reason = (
         "Main post unavailable: the inspected detail layout omits its author and body."
