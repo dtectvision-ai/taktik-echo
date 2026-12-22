@@ -29,6 +29,23 @@ from .screen import (
 )
 
 
+def detail_list(scope):
+    lists = scope.xpath('./node[@scrollable="true"]')
+    if not lists:
+        # X does not mark the list scrollable while the whole thread fits.
+        lists = [n for n in scope if any(is_timestamp(child) for child in n)]
+    return _one(lists, "detail list")
+
+
+def is_timestamp(node):
+    text = node.get("text", "")
+    return (
+        node.get("class") == "android.widget.TextView"
+        and " • " in text
+        and text.endswith(" Views")
+    )
+
+
 def combine_hierarchies(ordinary, native):
     """Keep ordinary reply nodes when both reads show the same thread position.
 
@@ -57,7 +74,7 @@ def combine_hierarchies(ordinary, native):
     )
     lists, cuts, signatures = [], [], []
     for scope in scopes:
-        listing = _one(scope[0].xpath('./node[@scrollable="true"]'), "detail list")
+        listing = detail_list(scope[0])
         markers = [n for n in listing if n.xpath('./node[@text="View quotes"]')]
         if not markers:
             return fallback
