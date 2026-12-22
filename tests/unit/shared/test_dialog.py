@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -32,7 +33,7 @@ def test_floating_window_control_and_blank_backdrop():
 
 def test_embedded_dialog_has_no_safe_outside():
     xml = '<node package="app" bounds="[0,0][400,800]">' + WINDOW + "</node>"
-    assert read_dialog(Reader(xml), "app") is None
+    assert read_dialog(Reader(xml), "app").outside is None
     named = xml.replace("class=", 'resource-id="app:id/promo_dialog" class=')
     assert read_dialog(Reader(named), "app").outside is None
 
@@ -71,7 +72,7 @@ def test_unnamed_bottom_sheet_requires_an_isolated_panel():
         '<node class="android.view.View" bounds="[0,440]',
         '<node text="A feed post" bounds="[0,100][400,330]"/><node class="android.view.View" bounds="[0,440]',
     )
-    assert read_dialog(Reader(feed), "app") is None
+    assert read_dialog(Reader(feed.replace("Not now", "Open")), "app") is None
 
 
 def test_adjacent_dismiss_layer_is_not_a_feed_or_a_random_background():
@@ -82,7 +83,8 @@ def test_adjacent_dismiss_layer_is_not_a_feed_or_a_random_background():
     sheet = read_dialog(Reader(xml), "app")
     assert sheet.outside == (188, 228, 212, 252)
     assert sheet.dismiss_layer
-    assert read_dialog(Reader(xml.replace("Close sheet", "Open link")), "app") is None
+    page = xml.replace("Close sheet", "Open link").replace("Not now", "Open")
+    assert read_dialog(Reader(page), "app") is None
 
 
 class HostedDialog(Reader):
@@ -134,6 +136,10 @@ def test_hosted_sheet_is_scoped_to_current_task():
             "app",
         ),
         ('<node package="provider" bounds="[0,0][400,800]"/>', "app"),
+        (
+            '<node package="provider" bounds="[0,0][400,800]"><node clickable="true" text="Not now" bounds="[40,60][360,780]"/></node>',
+            "app",
+        ),
     ],
 )
 def test_unrelated_activity_or_unconfirmed_return_is_not_a_dialog(xml, owner):
@@ -160,8 +166,6 @@ def test_explicit_dismissal_layer_handles_tall_choice_sheets():
 
 @pytest.mark.parametrize("name", ["drawer.xml", "android-buttons-drawer.xml"])
 def test_verified_drawers_belong_to_the_workflow(name):
-    from pathlib import Path
-
     from taktik.core.social_media.x.services.browsing.browser import XBrowser
 
     xml = (
@@ -201,3 +205,98 @@ def test_recognized_workflow_wins_over_dialog_geometry():
 )
 def test_navigation_is_never_a_generic_prompt(name):
     assert read_dialog(Reader(WINDOW.replace("Later", name)), "app") is None
+
+
+SCREENS = Path(__file__).parents[1] / "social_media"
+
+
+def captured(name, package, size, **options):
+    xml = (SCREENS / name).read_text(encoding="utf-8")
+    reader = SimpleNamespace(
+        foreground_app=lambda: SimpleNamespace(package=package),
+        read=lambda what: xml if what == "hierarchy" else size,
+    )
+    return read_dialog(reader, package, **options)
+
+
+def test_centred_card_in_a_full_screen_window_is_a_dialog():
+    dialog = captured(
+        "tiktok/fixtures/tt4703_en_facebook_access_prompt.xml",
+        "com.zhiliaoapp.musically",
+        (1080, 2340),
+    )
+    assert dialog.box == (155, 844, 925, 1565)
+    assert [control.text for control in dialog.controls] == ["OK", "Don’t allow"]
+    assert dialog.outside is None
+
+
+@pytest.mark.parametrize(
+    ("name", "size", "dismissal"),
+    [
+        ("engage-alerts-sheet.xml", (720, 1600), "Not now"),
+        ("engage-welcome-sheet.xml", (720, 1600), "Got it"),
+        ("visit-birthday-prompt.xml", (720, 1600), "Close"),
+        ("prompts/upvote-share.xml", (1080, 2340), "Close sheet"),
+    ],
+)
+def test_reddit_prompts_reach_recovery_inside_its_permanent_drawer_layout(
+    name, size, dismissal
+):
+    from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
+
+    dialog = captured(
+        f"reddit/fixtures/{name}",
+        "com.reddit.frontpage",
+        size,
+        screen_reader=RedditBrowser.screen_reader,
+    )
+    assert dismissal in [control.text for control in dialog.controls]
+
+
+@pytest.mark.parametrize(
+    "name", ["home.xml", "thread-1.xml", "community-menu.xml", "post-menu.xml"]
+)
+def test_reddit_pages_and_menus_stay_with_the_workflow(name):
+    from taktik.core.social_media.reddit.services.browsing.browser import RedditBrowser
+
+    assert (
+        captured(
+            f"reddit/fixtures/{name}",
+            "com.reddit.frontpage",
+            (720, 1600),
+            screen_reader=RedditBrowser.screen_reader,
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "tt4703_en_home.xml",
+        "tt4703_fr_for_you_video.xml",
+        "tt4703_fr_own_profile_not_recommended.xml",
+        "tt4703_en_search_results_grid.xml",
+        "tt4703_en_search_no_results.xml",
+    ],
+)
+def test_ordinary_tiktok_pages_are_not_dialogs(name):
+    assert (
+        captured(f"tiktok/fixtures/{name}", "com.zhiliaoapp.musically", (1080, 2340))
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("label", "found"), [("Not now", True), ("Skip", True), ("Close", False)]
+)
+def test_full_screen_offer_needs_something_to_decline(label, found):
+    xml = f"""<node package="app" bounds="[0,0][400,800]">
+    <node text="Find your friends" bounds="[40,60][360,120]"/>
+    <node clickable="true" text="Continue" bounds="[40,640][360,700]"/>
+    <node clickable="true" text="{label}" bounds="[40,720][360,780]"/>
+    </node>"""
+    dialog = read_dialog(Reader(xml), "app")
+    assert (dialog is not None) == found
+    if found:
+        assert dialog.outside is None
