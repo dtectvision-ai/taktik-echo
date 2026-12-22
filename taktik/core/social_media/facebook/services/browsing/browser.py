@@ -7,6 +7,7 @@ from taktik.core.shared.browsing import ActionResult, FeedEmpty, PostObservation
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.social_media.facebook.services.browsing.version import FacebookError
 from taktik.core.social_media.facebook.ui.account import FacebookAccount
+from taktik.core.social_media.facebook.ui.screen import read_screen
 
 from .engagement import available_actions
 from .navigation import Facebook
@@ -18,6 +19,7 @@ class AnotherPost(FacebookError):
 
 class FacebookBrowser(PlatformBrowser):
     name = "facebook"
+    screen_reader = staticmethod(read_screen)
     display_name = "Facebook"
     unavailable_workflows = "Facebook supports Home, search and Reels."
     error_type = FacebookError

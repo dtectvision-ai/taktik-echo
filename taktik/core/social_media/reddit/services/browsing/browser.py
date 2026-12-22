@@ -24,6 +24,7 @@ from taktik.core.social_media.reddit.services.browsing.version import (
     RedditError,
     Refusal,
 )
+from taktik.core.social_media.reddit.ui.screen import read_screen
 
 INSPECTION_SCROLLS = 4
 THREAD_POSTS = 10
@@ -33,6 +34,7 @@ MAX_FRAMES = 10
 
 class RedditBrowser(PlatformBrowser):
     name = "reddit"
+    screen_reader = staticmethod(read_screen)
     display_name = "Reddit"
     unavailable_workflows = "Reddit supports Home, Search and Subreddit."
     error_type = RedditError

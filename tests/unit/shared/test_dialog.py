@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 
 from taktik.core.shared.dialog import read_dialog
-from taktik.core.shared.phone_interaction import InteractionError
+from taktik.core.shared.phone_interaction import InteractionError, TaskActivity
 
 
 class Reader:
@@ -80,6 +80,124 @@ def test_adjacent_dismiss_layer_is_not_a_feed_or_a_random_background():
         '<node clickable="true" content-desc="Close sheet" bounds="[0,0][400,440]"/><node class="android.view.View" bounds="[0,440]',
     )
     sheet = read_dialog(Reader(xml), "app")
-    assert sheet.outside == (188, 148, 212, 172)
+    assert sheet.outside == (188, 228, 212, 252)
     assert sheet.dismiss_layer
     assert read_dialog(Reader(xml.replace("Close sheet", "Open link")), "app") is None
+
+
+class HostedDialog(Reader):
+    def __init__(self, xml, owner="app"):
+        super().__init__(xml)
+        self.stack = (
+            TaskActivity("provider", "provider.Prompt", 1, 0, "a"),
+            TaskActivity(owner, "host.Main", 1, 0, "b"),
+        )
+
+    def foreground_app(self):
+        return self.stack[0]
+
+    def foreground_task(self):
+        return self.stack
+
+
+HOSTED = """<node package="provider" class="android.widget.FrameLayout" bounds="[0,0][400,800]">
+<node class="android.view.View" clickable="true" bounds="[0,40][400,760]"/>
+<node class="android.widget.FrameLayout" bounds="[0,380][400,760]">
+<node text="Contains ads. In-app purchases"/>
+<node clickable="true" content-desc="Dismiss service dialogue" bounds="[340,380][400,440]"/>
+<node clickable="true" text="Continue" bounds="[200,680][380,740]"/>
+</node></node>"""
+
+
+def test_hosted_sheet_is_scoped_to_current_task():
+    phone = HostedDialog(HOSTED)
+    dialog = read_dialog(phone, "app")
+    assert dialog.box == (0, 380, 400, 760)
+    assert dialog.task == phone.stack
+    assert dialog.outside is None
+    assert dialog.controls[0].text == "Dismiss service dialogue"
+    phone.stack = (phone.stack[0], TaskActivity("app", "host.Main", 1, 0, "c"))
+    with pytest.raises(InteractionError):
+        dialog.image(phone, "app")
+
+
+@pytest.mark.parametrize(
+    ("xml", "owner"),
+    [
+        (HOSTED, "other"),
+        (HOSTED.replace("In-app purchases", "Password"), "app"),
+        (HOSTED.replace("Dismiss service dialogue", "Download"), "app"),
+        (
+            HOSTED.replace(
+                "Dismiss service dialogue", "Close and enable alerts dialog"
+            ),
+            "app",
+        ),
+        ('<node package="provider" bounds="[0,0][400,800]"/>', "app"),
+    ],
+)
+def test_unrelated_activity_or_unconfirmed_return_is_not_a_dialog(xml, owner):
+    with pytest.raises(InteractionError):
+        read_dialog(HostedDialog(xml, owner), "app")
+
+
+def test_explicit_dismissal_layer_handles_tall_choice_sheets():
+    rows = "".join(
+        f'<node clickable="true" bounds="[0,{120 + i * 50}][400,{170 + i * 50}]" text="Option {i}"/>'
+        for i in range(10)
+    )
+    xml = f"""<node package="com.android.systemui" bounds="[0,0][400,48]"/>
+    <node package="app" bounds="[0,0][400,800]">
+    <node clickable="true" content-desc="Close sheet" bounds="[0,0][400,90]"/>
+    <node class="android.view.View" bounds="[0,90][400,800]">
+    <node clickable="true" bounds="[160,65][240,120]"/>{rows}
+    </node></node>"""
+    dialog = read_dialog(Reader(xml), "app")
+    assert dialog.box == (0, 90, 400, 800)
+    assert dialog.outside == (88, 57, 112, 81)
+    assert read_dialog(Reader(xml.replace("Close sheet", "Open link")), "app") is None
+
+
+@pytest.mark.parametrize("name", ["drawer.xml", "android-buttons-drawer.xml"])
+def test_verified_drawers_belong_to_the_workflow(name):
+    from pathlib import Path
+
+    from taktik.core.social_media.x.services.browsing.browser import XBrowser
+
+    xml = (
+        Path(__file__).parents[1] / "social_media/x/fixtures/startup" / name
+    ).read_text()
+    package = "com.twitter.android"
+    size = (1440, 3216) if name.startswith("android") else (1080, 2340)
+    reader = SimpleNamespace(
+        foreground_app=lambda: SimpleNamespace(package=package),
+        read=lambda what: xml if what == "hierarchy" else size,
+    )
+    assert XBrowser.screen_reader(xml, size).kind == "drawer"
+    assert read_dialog(reader, package, screen_reader=XBrowser.screen_reader) is None
+
+
+def test_recognized_workflow_wins_over_dialog_geometry():
+    assert (
+        read_dialog(
+            Reader(WINDOW),
+            "app",
+            screen_reader=lambda *_: SimpleNamespace(kind="post_menu"),
+        )
+        is None
+    )
+    assert (
+        read_dialog(
+            Reader(WINDOW),
+            "app",
+            screen_reader=lambda *_: SimpleNamespace(kind="unsupported"),
+        )
+        is not None
+    )
+
+
+@pytest.mark.parametrize(
+    "name", ["Close drawer", "Close navigation menu", "Close menu"]
+)
+def test_navigation_is_never_a_generic_prompt(name):
+    assert read_dialog(Reader(WINDOW.replace("Later", name)), "app") is None

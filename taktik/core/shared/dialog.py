@@ -6,16 +6,41 @@ from dataclasses import dataclass
 
 from PIL import ImageChops, ImageStat
 
-from .phone_interaction import InteractionError, read_in_front
+from .phone_interaction import InteractionError, TaskActivity, read_in_front
 
 Box = tuple[int, int, int, int]
 _PANEL = re.compile(
     r"(?:^|[_./:])(?:dialog|popup|modal|bottom_sheet|bottomsheet|alertdialog|parentpanel)(?:[_./:]|$)"
 )
 _BLOCK = re.compile(
-    r"password|passcode|sign in|log in|login|verify your|verification code|two.factor|captcha|security check|confirm your identity|suspicious activity|delete account|log out|sign out|purchase|payment|subscription",
+    r"password|passcode|sign in|log in|login|verify your|verification code|two.factor|captcha|security check|confirm your identity|suspicious activity|delete account|log out|sign out|\bpurchase\b|payment|subscription",
     re.IGNORECASE,
 )
+
+
+def dismissal_label(text):
+    """Accessibility labels often describe the target of a close button."""
+    if re.search(
+        r"\b(?:and|then|also|allow|enable|agree|install|buy|subscribe|accept|grant)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return False
+    return bool(
+        re.fullmatch(
+            r"(?:close|dismiss)(?: [\w-]+){0,4} (?:dialog(?:ue)?|pop[ -]?up|sheet|prompt|modal|overlay|window|banner|panel)",
+            text.strip().lower().rstrip("."),
+        )
+    ) or text.strip().lower() in {
+        "close",
+        "dismiss",
+        "cancel",
+        "not now",
+        "later",
+        "no thanks",
+        "close button",
+        "×",
+    }
 
 
 def protected(text):
@@ -51,9 +76,15 @@ class Dialog:
     outside: Box | None
     size: tuple[int, int]
     dismiss_layer: bool = False
+    task: tuple[TaskActivity, ...] = ()
 
     def image(self, phone, package):
-        image = read_in_front(phone, package, lambda: phone.read("screenshot"))
+        owner = self.task[0].package if self.task else package
+        if self.task and phone.foreground_task() != self.task:
+            raise InteractionError("The dialog task changed.")
+        image = read_in_front(phone, owner, lambda: phone.read("screenshot"))
+        if self.task and phone.foreground_task() != self.task:
+            raise InteractionError("The dialog task changed during capture.")
         if image.size != self.size:
             raise InteractionError("Dialog display changed size.")
         return image.convert("RGB")
@@ -93,8 +124,21 @@ def _isolated_sheet(window, panel, size):
             continue
         if n in children:
             buttons += n.get("clickable") == "true"
-        elif (label(n) or n.get("clickable") == "true") and not _backdrop(n, size, t):
-            return False
+        elif label(n) or n.get("clickable") == "true":
+            if _backdrop(n, size, t):
+                continue
+            # An unlabeled scrim behind a sheet is structural evidence only.
+            x1, y1, x2, y2 = bounds(n)
+            if (
+                label(n)
+                or len(n)
+                or x1 != 0
+                or x2 != width
+                or y1 > height * 0.1
+                or y2 < height * 0.9
+                or not n.get("class", "").endswith(".View")
+            ):
+                return False
     return 1 <= buttons <= 8
 
 
@@ -121,12 +165,10 @@ def _backdrop(n, size, sheet_top):
             "dismiss bottom sheet",
             "close dialog",
             "dismiss dialog",
-            "close menu",
             "close popup",
             "dismiss popup",
             "close modal",
             "dismiss modal",
-            "close drawer",
             "close panel",
             "dismiss panel",
             "tap to dismiss",
@@ -135,8 +177,24 @@ def _backdrop(n, size, sheet_top):
     )
 
 
-def read_dialog(phone, package):
+def read_dialog(phone, package, *, screen_reader=None):
+    expected = package
+    task = ()
+    foreground = phone.foreground_app()
+    if foreground.package != expected:
+        # A system or provider dialog may be launched in the browsing app's
+        # own task. Never inspect a separate task or the provider's full UI.
+        task = phone.foreground_task()
+        if (
+            len(task) < 2
+            or task[0].package != foreground.package
+            or task[1].package != expected
+        ):
+            raise InteractionError("No dialog directly above the expected app.")
+        package = task[0].package
     xml, size = read_in_front(phone, package)
+    if task and phone.foreground_task() != task:
+        raise InteractionError("The dialog task changed during inspection.")
     try:
         root = ET.fromstring(xml)
     except ET.ParseError as exc:
@@ -154,15 +212,46 @@ def read_dialog(phone, package):
                 bottom > height * 0.1 and top < height * 0.9
             ):
                 raise InteractionError("Another window is covering the app.")
+    if not task:
+        # Normal navigation belongs to the browser even when verification
+        # failed. Classify this same snapshot before considering a model.
+        if screen_reader is not None and screen_reader(xml, size).kind not in {
+            "unknown",
+            "unsupported",
+            "missing_window",
+        }:
+            return None
+        if any(
+            label(n).casefold()
+            in {"close drawer", "close navigation menu", "close menu", "dismiss menu"}
+            or n.get("class", "").endswith(("DrawerLayout", "PopupMenu"))
+            for win in windows
+            for n in win.iter()
+        ):
+            return None
     candidates = []
     for window in windows:
+        # A labelled dismissal surface ending at the panel is stronger
+        # evidence than typical sheet height or the number of choices.
+        edges = {
+            bounds(n)[3]
+            for n in window.iter()
+            if _backdrop(n, size, bounds(n)[3]) and 0 < bounds(n)[3] < height * 0.9
+        }
         for node in window.iter():
             box = bounds(node)
             x, y, r, b = box
+            paired = (
+                y in edges
+                and x == 0
+                and r == width
+                and b >= 0.85 * height
+                and len(node) > 0
+            )
             if (
                 not inside(box, screen)
                 or r - x < width * 0.45
-                or not 0.08 * height <= b - y <= 0.87 * height
+                or (not paired and not 0.08 * height <= b - y <= 0.87 * height)
             ):
                 continue
             kind = node.get("class", "").lower()
@@ -175,7 +264,7 @@ def read_dialog(phone, package):
                 and (x > 0 and r < width or y > height * 0.18 and b > height * 0.8)
             )
             if (
-                (named or floating or _isolated_sheet(window, node, size))
+                (paired or named or floating or _isolated_sheet(window, node, size))
                 and node.get("visible-to-user") != "false"
                 and not kind.endswith(("button", "textview"))
             ):
@@ -184,6 +273,8 @@ def read_dialog(phone, package):
     if len(candidates) > 1:
         raise InteractionError("Ambiguous dialog windows.")
     if not candidates:
+        if task:
+            raise InteractionError("External activity has no bounded dialog.")
         return None
     panel, floating = candidates[0]
     box = bounds(panel)
@@ -215,12 +306,47 @@ def read_dialog(phone, package):
         )
     # Never tap exposed feed content. An explicit dismissal layer shields
     # the app even when its dimmed backdrop has a moving image behind it.
-    scrim = any(_backdrop(n, size, box[1]) for n in windows[0].iter() if n not in nodes)
+    layers = [
+        n for n in windows[0].iter() if n not in nodes and _backdrop(n, size, box[1])
+    ]
+    scrim = len(layers) == 1
     outside = None
-    if (floating or scrim) and len(windows) == 1:
+    if task and not (scrim or any(dismissal_label(c.text) for c in controls)):
+        raise InteractionError("External dialog has no explicit dismissal.")
+    if scrim and len(windows) == 1:
+        # Stay inside the actual dismissal layer, below system bars and
+        # clear of any overlapping drag handle or other clickable target.
+        above = max(
+            [bounds(layers[0])[1], height // 20]
+            + [
+                bounds(n)[3]
+                for n in root
+                if n.get("package") != package and bounds(n)[3] <= height * 0.1
+            ]
+        )
+        obstacles = [
+            bounds(n)
+            for n in windows[0].iter()
+            if n is not layers[0] and n.get("clickable") == "true"
+        ]
+        for cx in (width // 2, width // 4, 3 * width // 4):
+            cy = (above + box[1]) // 2
+            area = (cx - 12, cy - 12, cx + 12, cy + 12)
+            if (
+                area[1] > above
+                and area[3] < box[1]
+                and inside(area, bounds(layers[0]))
+                and not any(
+                    l < area[2] and r > area[0] and t < area[3] and b > area[1]
+                    for l, t, r, b in obstacles
+                )
+            ):
+                outside = area
+                break
+    elif floating and not task and len(windows) == 1:
         cx = width // 2
         for cy in (height // 5, height * 4 // 5):
-            if cy + 24 < box[1] or (not scrim and cy - 24 > box[3]):
+            if cy + 24 < box[1] or cy - 24 > box[3]:
                 outside = (cx - 12, cy - 12, cx + 12, cy + 12)
                 break
-    return Dialog(box, text, tuple(controls), outside, size, scrim)
+    return Dialog(box, text, tuple(controls), outside, size, scrim, task)

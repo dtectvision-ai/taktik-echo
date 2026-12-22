@@ -17,6 +17,7 @@ from ._session import (
     SessionExpired,
     Status,
 )
+from ._tasks import TaskActivity
 
 __all__ = [
     "AppInfo",
@@ -29,6 +30,7 @@ __all__ = [
     "Result",
     "SessionExpired",
     "Status",
+    "TaskActivity",
     "TextField",
     "read_in_front",
     "resolve_field",
