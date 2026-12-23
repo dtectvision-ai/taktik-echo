@@ -3109,6 +3109,13 @@
       "synthetic_variant": false,
       "anonymized": true,
       "evidence": "Live Home start that landed on a tall shared post whose outer header sits under the Home toolbar; frame 0 is the start screen and frame 1 follows the first framing gesture, after which the outer header and commentary have left the hierarchy and only the embedded post, preview, Buy bar and action bar remain above the next post; the browser refused that move. Names, authored text, URLs, prices, clocks, battery, wifi and notification labels anonymized; tree, geometry and non-text attributes unchanged."
+    },
+    "search-reels-rtl-authors.xml": {
+      "sha256": "1bc4073fbc550ca7f72510ec14b2a4d0f1d5c1b3559c590a5e80a51b5ec54ffe",
+      "source_sha256": "ef09a7a13065974b4ac9a1dc525cb0cc724ab81d0de39e43d1dcfcb2989c7bd6",
+      "synthetic_variant": false,
+      "anonymized": true,
+      "evidence": "Live Reels search on a Pixel 4a, 2026-12-23: every author on screen has a right-to-left name, which the tile label wraps in direction marks and the visible name does not."
     }
   }
 }

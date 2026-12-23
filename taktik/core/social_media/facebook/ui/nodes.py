@@ -2,6 +2,7 @@
 
 from lxml import etree
 
+from taktik.core.shared.text import without_direction_marks
 from taktik.core.shared.ui.geometry import (
     UNBOUNDED,
     bounds,
@@ -19,6 +20,12 @@ from .models import Control, Span
 
 
 def parse(xml):
+    """The dump's tree, its labels without direction marks, or None when it is not a hierarchy.
+
+    Facebook wraps a right-to-left name in marks inside a label ("Reel by <marks>name<marks>,…")
+    and shows the same name bare, so no reader could match the two. An edit field keeps its marks:
+    it holds what was typed, which Search compares with its query.
+    """
     try:
         root = etree.fromstring(
             xml.encode() if isinstance(xml, str) else xml,
@@ -28,6 +35,11 @@ def parse(xml):
         return None
     if root.tag != "hierarchy" or root.getroottree().docinfo.doctype:
         return None
+    for node in root.iter("node"):
+        if node.get("class") != "android.widget.EditText":
+            for attribute in ("text", "content-desc"):
+                if value := node.get(attribute):
+                    node.set(attribute, without_direction_marks(value))
     return root
 
 

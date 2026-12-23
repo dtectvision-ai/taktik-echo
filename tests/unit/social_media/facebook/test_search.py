@@ -321,6 +321,25 @@ def test_verified_creators_remain_separate_observable_search_results(search):
     assert replay.restored
 
 
+def test_search_opens_when_every_author_has_a_right_to_left_name(search):
+    replay, browser = search
+    replay.screens["search-reels"] = xml("search-reels-rtl-authors")
+    browser.start(ACCOUNT, "search", "astronomy", search_tab="reels")
+    results = [browser.observe()]
+    for _ in range(3):
+        browser.advance()
+        results.append(browser.observe())
+    assert [r.author_display_name for r in results] == [
+        "מקור בדיקה",
+        "מקור בדיקה",
+        "יוצר בדיקה",
+        "ערוץ בדיקה 99",
+    ]
+    assert len({r.source_key for r in results}) == 4
+    replay.phone.close().require()
+    assert replay.restored
+
+
 def test_search_selects_taktik_keyboard_before_opening_the_focused_search_field(
     search, monkeypatch
 ):

@@ -500,8 +500,7 @@ def test_a_post_whose_header_changes_from_below_stops_advance(a06, index, change
     assert not browser.browsing_valid
 
 
-@pytest.fixture
-def reel_visit(search):
+def visiting_reel(search):
     browser = FacebookBrowser(search.phone, {"search"})
     browser.start(ACCOUNT, "search", "astronomy", search_tab="reels")
     grid = search.screen
@@ -511,6 +510,11 @@ def reel_visit(search):
     search.returns[player] = grid
     search.taps.clear()
     return browser, browser.observe()
+
+
+@pytest.fixture
+def reel_visit(search):
+    return visiting_reel(search)
 
 
 def test_search_player_uses_caption_button_below_separate_title():
@@ -552,6 +556,20 @@ def test_watch_selected_search_reel_and_return(search, reel_visit, seconds):
     assert browser.observe().identity == item.identity
     browser.advance()
     assert browser.observe().identity != item.identity
+
+
+def test_watch_a_search_reel_whose_preview_is_cut_inside_a_letter(search):
+    """Facebook cuts a preview at a byte, and draws "?" for the part left of a Hebrew letter."""
+    from PIL import Image
+
+    grid = "galaxy-a06/search-results-reels"
+    search.screens[grid] = xml(grid).replace("…", "?…")
+    browser, item = visiting_reel(search)
+    assert item.caption.replace("\u2060", "").strip().endswith("?…")
+    colors = iter(("black", "white", "black"))
+    search.screenshot = lambda: Image.new("RGB", SIZE, next(colors))
+    browser.act("watch", item)
+    assert browser.observe().identity == item.identity
 
 
 def test_watch_static_search_reel_does_not_succeed(search, reel_visit):
