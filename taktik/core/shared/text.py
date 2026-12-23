@@ -432,11 +432,19 @@ def fold_case_and_accents(text: Optional[str]) -> str:
     return "".join(char for char in folded if not unicodedata.combining(char))
 
 
-#: What an app writes into a shown text to lay it out, and nobody types: the direction marks
-#: (LRM, RLM), embeddings and overrides, the isolates TikTok wraps every name in, the word joiner
-#: that letter-spaces its dates, and the byte-order mark.
-_LAYOUT_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
-                                       "\u2066\u2067\u2068\u2069\u2060\ufeff"), None)
+#: The invisible marks an app writes into a text to lay out its direction: the marks (LRM, RLM),
+#: the embeddings and overrides, and the isolates TikTok wraps every name in.
+_DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+                                          "\u2066\u2067\u2068\u2069"), None)
+
+#: What an app writes into a shown text to lay it out, and nobody types: the direction marks, the
+#: word joiner that letter-spaces TikTok's dates, and the byte-order mark.
+_LAYOUT_MARKS = {**_DIRECTION_MARKS, **dict.fromkeys(map(ord, "\u2060\ufeff"))}
+
+
+def without_direction_marks(text: str) -> str:
+    """The text without the marks that only lay out its direction, everything else kept."""
+    return text.translate(_DIRECTION_MARKS)
 
 
 def clean_shown_text(text: Optional[str]) -> str:
