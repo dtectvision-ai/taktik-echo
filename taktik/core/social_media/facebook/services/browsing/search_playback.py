@@ -14,7 +14,8 @@ def _matches(source, player):
     caption = " ".join((source.caption or "").replace("\u2060", "").split())
     actual = " ".join((player.caption or "").split())
     if caption.endswith("…"):
-        prefix = caption[:-1].strip()
+        # A preview is cut at a byte: a letter cut in half shows as "?" before the ellipsis.
+        prefix = caption[:-1].strip().rstrip("?")
         return bool(prefix) and actual.startswith(prefix)
     return bool(caption) and actual == caption
 
