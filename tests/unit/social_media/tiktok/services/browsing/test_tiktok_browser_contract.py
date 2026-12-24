@@ -292,6 +292,70 @@ def test_home_out_of_reach_is_reported(on_47_0_3, monkeypatch):
         TikTok(screen.phone, {"search"}).go_tab("home_tab")
 
 
+def profile_before_covered_home(covered_reads, monkeypatch):
+    """The Home tap opens a feed whose top bar a banner hides for `covered_reads` reads."""
+    monkeypatch.setattr("taktik.core.shared.device.facade.time.sleep", lambda _: None)
+    screen = CapturedScreenPhone(
+        {
+            "profile": capture("tt4703_fr_own_profile_not_recommended"),
+            "covered": capture("tt4703_fr_draft_banner_for_you"),
+            "home": capture("tt4703_fr_home"),
+        },
+        "profile",
+        size=(1080, 2400),
+        package="com.zhiliaoapp.musically",
+        selector_platforms=("tiktok",),
+    )
+    screen.after_tap = {"profile": "covered"}
+    show = screen.dump_hierarchy
+
+    def dump_hierarchy():
+        nonlocal covered_reads
+        if screen.screen == "covered":
+            if not covered_reads:
+                screen.screen = "home"
+            covered_reads -= 1
+        return show()
+
+    screen.dump_hierarchy = dump_hierarchy
+    return screen
+
+
+def test_for_you_opens_once_its_late_tab_appears(on_47_0_3, monkeypatch):
+    screen = profile_before_covered_home(2, monkeypatch)
+
+    TikTok(screen.phone, {"for_you"}).transition("for_you")
+
+    assert screen.screen == "home"
+
+
+def test_for_you_reports_a_tab_that_never_appears(on_47_0_3, monkeypatch):
+    screen = profile_before_covered_home(float("inf"), monkeypatch)
+
+    with pytest.raises(PlatformError):
+        TikTok(screen.phone, {"for_you"}).transition("for_you")
+
+
+def test_search_taps_its_button_once_it_appears_late(on_47_0_3, monkeypatch):
+    """The phone stays on Home after the tap, so the search ends at its missing field."""
+    screen = profile_before_covered_home(2, monkeypatch)
+
+    with pytest.raises(PlatformError):
+        TikTok(screen.phone, {"search"}).transition("search", "air strikes")
+
+    _, x, y = screen.inputs[-1]
+    assert 933 <= x <= 1080 and 134 <= y <= 281
+
+
+def test_search_taps_nothing_while_its_button_never_appears(on_47_0_3, monkeypatch):
+    screen = profile_before_covered_home(float("inf"), monkeypatch)
+
+    with pytest.raises(PlatformError):
+        TikTok(screen.phone, {"search"}).transition("search", "air strikes")
+
+    assert len(screen.inputs) == 1  # Only the Home tab.
+
+
 def test_search_opens_a_normal_result_rather_than_an_ad(on_47_0_3, monkeypatch):
     """The first result plays, which hides its cover, so the ad is the first cell found."""
     screen = searching_phone(
