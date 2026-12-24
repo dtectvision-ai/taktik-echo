@@ -7,7 +7,7 @@ from taktik.core.shared.browsing import PlatformError
 from taktik.core.shared.device.snapshot import ScreenSnapshot
 from taktik.core.shared.platform_browser import PlatformBrowser
 from taktik.core.shared.post_urls import post_link_in
-from taktik.core.shared.ui.geometry import bounds
+from taktik.core.shared.ui.geometry import bounds, nodes
 
 LAUNCH_READS = 10
 FRAME_BOX = (1024, 1024)
@@ -139,6 +139,15 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
             for node in root.iter()
             if node.get("package") == self.package and bounds(node)
         )
+
+    def _await_one(self, selectors):
+        """Find one control on the screen a navigation tap is still opening."""
+        for _ in range(6):
+            choices = nodes(self.snapshot(), selectors, (0, 0, self.width, self.height))
+            if len(choices) == 1:
+                return choices[0]
+            self.sleep(0.4)
+        raise PlatformError(f"The {self.display_name} control is missing or ambiguous.")
 
     def tap(self, node):
         self.phone.tap(bounds(node)).require()

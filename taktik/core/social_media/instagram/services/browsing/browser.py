@@ -149,8 +149,9 @@ class SearchWorkflow(GridWorkflow):
             )
         app.go_tab("search_tab")
         app.tap_control(NAVIGATION_SELECTORS.search_screen_bar)
+        field = app._await_one(NAVIGATION_SELECTORS.search_field)
         app.phone.enter_text(
-            f"{PACKAGE}:id/action_bar_search_edit_text", target, submit="enter"
+            field.get("resource-id"), target, submit="enter"
         ).require()
         app.sleep(1.5)
         self.open_next(app)
