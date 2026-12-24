@@ -30,8 +30,9 @@ class RunningInstagram(CapturedScreenPhone):
         return super().shell(args, **kwargs)
 
 
-@pytest.mark.parametrize("workflow", ["explore", "search"])
-def test_no_back_is_pressed_on_the_home_feed_android_opened(workflow):
+@pytest.fixture
+def instagram():
+    """Instagram on Explore, and the phone that runs it."""
     device = RunningInstagram(
         {
             name: (FIXTURES / f"ig447_fr_{name}.xml").read_text(encoding="utf-8")
@@ -42,11 +43,33 @@ def test_no_back_is_pressed_on_the_home_feed_android_opened(workflow):
         package=PACKAGE,
         selector_platforms=("instagram",),
     )
-    browser = Instagram(device.phone, {workflow}, scroll=Mock())
+    browser = Instagram(
+        device.phone, {"home", "reels", "explore", "search"}, scroll=Mock()
+    )
     browser.launch()
-    browser.workflow = workflow
+    return browser, device
+
+
+@pytest.mark.parametrize("caption_open", [False, True])
+@pytest.mark.parametrize("workflow", ["home", "reels", "explore", "search"])
+def test_the_home_feed_android_opened_is_left_untouched(
+    instagram, workflow, caption_open
+):
+    browser, device = instagram
+    browser.workflow, browser.caption_open = workflow, caption_open
 
     device.process, device.screen = "15964", "home_feed"
     with pytest.raises(PlatformError, match="Instagram closed during the session."):
         browser.advance()
+    assert device.inputs == []
+    browser.scroll.scroll_feed_to_next_post.assert_not_called()
+
+
+def test_no_back_closes_a_caption_that_closed_with_the_app(instagram):
+    browser, device = instagram
+    browser.caption_open = True
+
+    device.process, device.screen = "15964", "home_feed"
+    with pytest.raises(PlatformError, match="Instagram closed during the session."):
+        browser.close_caption()
     assert device.inputs == []

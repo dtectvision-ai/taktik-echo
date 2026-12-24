@@ -71,7 +71,7 @@ class TikTok(NativeAppBrowser):
                     self.sleep(0.5)
                 return
             if presses_left:
-                self.phone.command("back").require()
+                self.press_back()
                 self.sleep(0.4)
         raise PlatformError("Cannot reach the TikTok navigation tab.")
 
@@ -601,7 +601,7 @@ class TikTok(NativeAppBrowser):
                 if len(collapse) == 1:
                     self.tap(collapse[0])
                 else:
-                    self.phone.command("back").require()
+                    self.press_back()
                     self.sleep(0.4)
             except PlatformError:
                 raise
@@ -713,7 +713,7 @@ class TikTok(NativeAppBrowser):
         finally:
             with self.phone.cleanup():
                 for attempt in range(3):
-                    self.phone.command("back").require()
+                    self.press_back()
                     self.sleep(0.5)
                     try:
                         self.observed_view(observation)
@@ -732,7 +732,7 @@ class TikTok(NativeAppBrowser):
             sheet = self._one(root, share.sheet_indicator)
             choices = nodes(root, share.not_interested_button, bounds(sheet))
             if not choices:
-                self.phone.command("back").require()
+                self.press_back()
                 self.sleep(0.4)
                 view = self.observed_view(observation)
                 left, top, right, bottom = view.crop
@@ -775,7 +775,7 @@ class TikTok(NativeAppBrowser):
         finally:
             with self.phone.cleanup():
                 if sheet_open and nodes(self.snapshot(), share.sheet_indicator):
-                    self.phone.command("back").require()
+                    self.press_back()
                     self.sleep(0.4)
 
     def act(self, action, observation):

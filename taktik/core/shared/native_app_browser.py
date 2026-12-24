@@ -108,6 +108,11 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
             self.phone.record_app_exit(self.package, self._process)
         raise PlatformError(f"{self.display_name} closed during the session.")
 
+    def press_back(self):
+        """Press Back, but not in an app that closed: Back leaves the screen Android opened it on."""
+        self._require_same_process()
+        self.phone.command("back").require()
+
     def snapshot(self):
         """The root of the app's screen hierarchy."""
         try:
