@@ -225,7 +225,7 @@ class TikTok(NativeAppBrowser):
         try:
             if workflow == "for_you":
                 self.go_tab("home_tab")
-                tab = self._one(self.snapshot(), NAVIGATION_SELECTORS.for_you_tab)
+                tab = self._await_one(NAVIGATION_SELECTORS.for_you_tab)
                 if tab.get("selected") != "true":
                     self.tap(tab)
             elif workflow == "search":
@@ -303,8 +303,7 @@ class TikTok(NativeAppBrowser):
         if not query.strip():
             raise PlatformError("Search needs a nonempty query.")
         self.go_tab("home_tab")
-        search = NAVIGATION_SELECTORS.search_button
-        self.tap(self._one(self.snapshot(), search))
+        self.tap(self._await_one(NAVIGATION_SELECTORS.search_button))
         field = self._await_one(SEARCH_SELECTORS.search_input)
         resource_id = field.get("resource-id")
         if not resource_id:
