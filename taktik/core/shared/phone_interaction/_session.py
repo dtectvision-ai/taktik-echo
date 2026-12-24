@@ -220,6 +220,18 @@ class Phone(ReadsByKind):
         """Read current-user installation and version metadata without launching."""
         return self._run("app_info", lambda: self._backend.app_info(package)).require()
 
+    def app_process(self, package) -> str | None:
+        """The ID of the app's process, or None while it has none.
+
+        A different ID means that the app closed and started again.
+        """
+        return self._require("read_process", lambda: self._backend.app_process(package))
+
+    def record_app_exit(self, package, process):
+        """Write to the diagnostics how Android says that process of the app ended."""
+        ended = self._run("read_exit", lambda: self._backend.app_exit(package, process))
+        self._emit("app_closed", package=package, detail=ended.value or "")
+
     def tap(self, target, *, exclude=(), kind="tap"):
         """Tap bounded geometry; kind is tap, immediate, long_press, or double_tap."""
         return self._run(kind, lambda: self._backend.tap(target, exclude, kind))

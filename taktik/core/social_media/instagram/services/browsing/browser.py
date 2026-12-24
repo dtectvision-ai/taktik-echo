@@ -258,12 +258,7 @@ class Instagram(NativeAppBrowser):
         )
 
     def start(self, account, workflow, target=""):
-        self.launch()
-        self.go_tab("profile_tab")
-        if self._profile_handle().casefold() != account.casefold():
-            raise PlatformError(
-                "The active Instagram username does not match the configured account mapping."
-            )
+        self._open_account(account)
         self.transition(workflow, target)
 
     def transition(self, workflow, target=""):
@@ -278,7 +273,7 @@ class Instagram(NativeAppBrowser):
             raise PlatformError(
                 f"Workflow navigation failed ({type(error).__name__})."
             ) from error
-        self.workflow = workflow
+        self.workflow, self.target = workflow, target
         self.expanded = False
 
     def _view(self):

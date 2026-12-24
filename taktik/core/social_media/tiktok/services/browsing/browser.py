@@ -200,12 +200,7 @@ class TikTok(NativeAppBrowser):
 
     def start(self, account, workflow, target=""):
         try:
-            self.launch()
-            self.go_tab("profile_tab")
-            if self._profile_handle().casefold() != account.casefold():
-                raise PlatformError(
-                    "The active TikTok handle does not match the configured account mapping."
-                )
+            self._open_account(account)
             self.transition(workflow, target)
         except PlatformError:
             raise
@@ -240,7 +235,7 @@ class TikTok(NativeAppBrowser):
                     + SEARCH_SELECTORS.video_result_container
                 )
                 if not self._open_result(selectors, empty=SEARCH_SELECTORS.no_results):
-                    self.workflow = workflow
+                    self.workflow, self.target = workflow, target
                     return
                 # A video still loading shows its cover, as a result cell does, so only
                 # the results page leaving tells that a post opened. It can stay under an
@@ -283,7 +278,7 @@ class TikTok(NativeAppBrowser):
                 self._open_profile_post()
             else:
                 raise PlatformError("Unavailable TikTok workflow.")
-            self.workflow = workflow
+            self.workflow, self.target = workflow, target
             self._prime_photo()
         except PlatformError:
             raise
@@ -379,9 +374,9 @@ class TikTok(NativeAppBrowser):
         if "profile" not in self.enabled:
             raise PlatformError("The profile workflow is disabled.")
         try:
-            self._open_author(observation)
+            handle = self._open_author(observation)
             self._open_profile_post()
-            self.workflow = "profile"
+            self.workflow, self.target = "profile", handle
         except PlatformError:
             raise
         except Exception as error:

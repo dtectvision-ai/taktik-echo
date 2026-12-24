@@ -51,3 +51,16 @@ def app_info(backend, package):
     ):
         raise InteractionError("Application version metadata is unreadable.")
     return AppInfo(package, True, names[0], int(codes[0]))
+
+
+def app_exit(backend, package, process):
+    """Android's record of how the process ended, on one line, or None where it kept none.
+
+    Android 11 and later keep the last records of each app, as
+    `reason=4 (APP CRASH(EXCEPTION)) ... pss=1.9GB rss=1.7GB description=crash`.
+    """
+    records = backend.shell(["dumpsys", "activity", "exit-info", package])
+    record = re.search(
+        rf"\bpid={re.escape(process)} .*?\b(reason=.*?) state=", records, re.DOTALL
+    )
+    return " ".join(record[1].split()) if record else None
