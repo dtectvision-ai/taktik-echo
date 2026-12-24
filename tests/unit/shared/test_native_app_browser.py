@@ -1,9 +1,11 @@
 """The steps every browser of a native Android app shares: launch, screen reads, taps and frames.
 
 The screens are real dumps, anonymized: a TikTok For You video (1080x2400), and the launcher's home.
+The exit record is the one a Pixel 4a on Android 13 kept of an app that crashed out of memory.
 """
 
 import io
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -36,9 +38,43 @@ SCREENS = {
 }
 
 
+EXIT_RECORD = """\
+  package: com.zhiliaoapp.musically
+    Historical Process Exit for uid=10256
+        ApplicationExitInfo #0:
+          timestamp=2026-12-24 15:02:25.894 pid=101 realUid=10256 packageUid=10256 definingUid=10256 user=0
+          process=com.zhiliaoapp.musically reason=4 (APP CRASH(EXCEPTION)) subreason=0 (UNKNOWN) status=0
+          importance=100 pss=1.9GB rss=1.7GB description=crash state=empty trace=null
+"""
+
+
 class LaunchingPhone(CapturedScreenPhone):
+    """Its app runs as process 101, and as the next one each time it opens after closing."""
+
+    process = last_process = 101
+
     def app_start(self, package, activity=None):
         self.inputs.append(("launch", package))
+        if self.process is None:
+            self.open_app()
+
+    def open_app(self):
+        self.process = self.last_process = self.last_process + 1
+        self.screen = "app"
+
+    def close_app(self):
+        self.process, self.screen = None, "launcher"
+
+    def shell(self, args, **kwargs):
+        if args == ["pidof", PACKAGE]:
+            running = self.process is not None
+            return SimpleNamespace(
+                output=f"{self.process}\n" if running else "",
+                exit_code=int(not running),
+            )
+        if args == ["dumpsys", "activity", "exit-info", PACKAGE]:
+            return SimpleNamespace(output=EXIT_RECORD, exit_code=0)
+        return super().shell(args, **kwargs)
 
 
 class SampleError(InteractionError):
@@ -69,10 +105,11 @@ class SampleApp(NativeAppBrowser):
         self.caption_open = False
 
     def start(self, account, workflow, target=""):
-        pass
+        self._open_account(account)
+        self.transition(workflow, target)
 
     def transition(self, workflow, target=""):
-        pass
+        self.workflow, self.target = workflow, target
 
     def observe(self, frame_count=1, interval=1.0, previous=None):
         pass
@@ -147,6 +184,85 @@ def test_launch_gives_up_after_its_reads_when_the_app_never_shows(device, app):
     with pytest.raises(PlatformError, match="Sample is not the foreground app."):
         app.launch()
     assert device.reads == LAUNCH_READS
+
+
+@pytest.fixture
+def browsing(device, app):
+    """The app, browsing a search as its verified account."""
+    app.start("Sample.User", "search", "elections")
+    return app
+
+
+@pytest.mark.parametrize("reopened", [False, True])
+def test_an_app_that_closed_is_refused_even_after_android_opens_it_again(
+    device, browsing, reopened
+):
+    assert browsing.browsing_valid
+    device.close_app()
+    if reopened:
+        device.open_app()
+
+    with pytest.raises(PlatformError, match="Sample closed during the session."):
+        browsing.snapshot()
+    assert not browsing.browsing_valid
+
+
+def test_the_diagnostics_say_once_how_the_app_closed(device, browsing):
+    diagnostics = []
+    device.phone.configure(diagnostic=diagnostics.append)
+    device.close_app()
+    for _ in range(2):
+        with pytest.raises(PlatformError):
+            browsing.snapshot()
+
+    closed = [event for event in diagnostics if event["action"] == "app_closed"]
+    assert closed == [
+        {
+            "event": "phone_interaction",
+            "action": "app_closed",
+            "package": PACKAGE,
+            "detail": "reason=4 (APP CRASH(EXCEPTION)) subreason=0 (UNKNOWN) status=0 "
+            "importance=100 pss=1.9GB rss=1.7GB description=crash",
+        }
+    ]
+
+
+def test_recovery_checks_the_account_again_and_returns_to_the_same_search(
+    device, browsing
+):
+    device.close_app()
+    with pytest.raises(PlatformError):
+        browsing.snapshot()
+    browsing.tabs.clear()
+    browsing.caption_open = True
+
+    browsing.recover()
+
+    assert device.inputs == [("launch", PACKAGE)] * 2
+    assert browsing.tabs == ["profile_tab"]
+    assert (browsing.workflow, browsing.target) == ("search", "elections")
+    assert browsing.browsing_valid
+    # The caption closed with the app: pressing Back to close it could leave the app.
+    assert not browsing.caption_open
+
+
+def test_browsing_is_valid_only_while_the_app_is_in_front(device, browsing):
+    device.screen = "launcher"
+    assert not browsing.browsing_valid
+    device.screen = "app"
+    assert browsing.browsing_valid
+
+
+def test_another_account_is_refused(app):
+    with pytest.raises(PlatformError, match="does not match"):
+        app.start("another.user", "feed")
+    assert not app.browsing_valid
+
+
+def test_recovery_needs_an_account_verified_before(device, app):
+    with pytest.raises(PlatformError, match="verify its account first"):
+        app.recover()
+    assert device.inputs == []
 
 
 def test_the_current_account_is_read_from_the_profile_tab(device, app):

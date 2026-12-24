@@ -19,17 +19,25 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
     It reads the app's screen only while the app is in the foreground, and it opens the logged-in
     account's profile from the app's `profile_tab`.
 
+    An app can close while it is browsed, and Android can open it again on its main screen. Every
+    screen read is then refused until `start` or `recover` has checked the account again.
+
     Evidence capture (`browsing_evidence.capture_evidence`) copies the observed post's link through
     the app's share sheet, so only a native app browser declares the hooks it calls.
     """
 
     package: str
     display_name: str
+    workflow: str
     share_sheet_resource_ids: tuple[str, ...] = ()
 
     def __init__(self, phone, enabled_workflows):
         super().__init__(phone, enabled_workflows)
         self.width, self.height = phone.read("size")
+        self.target = ""
+        self.verified_account = None
+        self._expected = None
+        self._process = None
         self.expanded = False
         self.caption_open = False
 
@@ -43,17 +51,67 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
         self.go_tab("profile_tab")
         return self._profile_handle()
 
+    @property
+    def browsing_valid(self):
+        """Whether the app is in front, still in the process whose account was verified."""
+        if self.verified_account is None:
+            return False
+        try:
+            self.snapshot()
+        except PlatformError:
+            return False
+        return True
+
+    def recover(self):
+        """Open the app again, check its account and return to the workflow at a new position."""
+        if self._expected is None:
+            raise PlatformError(
+                f"Start {self.display_name} and verify its account first."
+            )
+        self.start(self._expected, self.workflow, self.target)
+
+    def _open_account(self, account):
+        """Open the app on its profile tab, once that names the account."""
+        self.verified_account = None
+        self.expanded = self.caption_open = False
+        self.launch()
+        self.go_tab("profile_tab")
+        if self._profile_handle().casefold() != account.casefold():
+            raise PlatformError(
+                f"The active {self.display_name} username does not match the configured "
+                "account mapping."
+            )
+        self.verified_account = self._expected = account
+
     def launch(self):
         """Open the app, then wait until a snapshot of its screen reads."""
+        self._process = None
         self.phone.command("launch", self.package).require()
         for attempt in range(LAUNCH_READS):
             try:
                 self.snapshot()
-                return
+                break
             except PlatformError:
                 if attempt == LAUNCH_READS - 1:
                     raise
                 self.sleep(0.3)
+        self._process = self.phone.app_process(self.package)
+
+    def _require_same_process(self):
+        """Refuse an app that closed since `launch`, even one Android opened again."""
+        if self._process is None:
+            return
+        if self.phone.app_process(self.package) == self._process:
+            return
+        if self.verified_account is not None:
+            self.verified_account = None
+            self.phone.record_app_exit(self.package, self._process)
+        raise PlatformError(f"{self.display_name} closed during the session.")
+
+    def press_back(self):
+        """Press Back, but not in an app that closed: Back leaves the screen Android opened it on."""
+        self._require_same_process()
+        self.phone.command("back").require()
 
     def snapshot(self):
         """The root of the app's screen hierarchy."""
@@ -66,6 +124,8 @@ class NativeAppBrowser(PlatformBrowser, abstract=True):
             raise PlatformError(
                 f"Cannot read {self.display_name}'s screen ({type(error).__name__})."
             ) from error
+        # Checked after the read, during which the app can close and open again.
+        self._require_same_process()
         if not in_foreground:
             raise PlatformError(f"{self.display_name} is not the foreground app.")
         return root

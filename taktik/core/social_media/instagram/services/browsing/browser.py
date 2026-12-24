@@ -112,7 +112,7 @@ class GridWorkflow:
             if self._tiles(app, app.snapshot()):
                 self.open_next(app)
                 return
-            app.phone.command("back").require()
+            app.press_back()
             app.sleep(0.5)
         raise PlatformError("Cannot return to the workflow's post grid.")
 
@@ -237,7 +237,7 @@ class Instagram(NativeAppBrowser):
                     self.sleep(0.3)
             else:
                 previous_bounds = None
-                self.phone.command("back").require()
+                self.press_back()
                 self.sleep(0.4)
         raise PlatformError(f"Cannot open the Instagram {name} navigation tab.")
 
@@ -258,12 +258,7 @@ class Instagram(NativeAppBrowser):
         )
 
     def start(self, account, workflow, target=""):
-        self.launch()
-        self.go_tab("profile_tab")
-        if self._profile_handle().casefold() != account.casefold():
-            raise PlatformError(
-                "The active Instagram username does not match the configured account mapping."
-            )
+        self._open_account(account)
         self.transition(workflow, target)
 
     def transition(self, workflow, target=""):
@@ -278,7 +273,7 @@ class Instagram(NativeAppBrowser):
             raise PlatformError(
                 f"Workflow navigation failed ({type(error).__name__})."
             ) from error
-        self.workflow = workflow
+        self.workflow, self.target = workflow, target
         self.expanded = False
 
     def _view(self):
@@ -464,7 +459,7 @@ class Instagram(NativeAppBrowser):
         finally:
             if opened:
                 with self.phone.cleanup():
-                    self.phone.command("back").require()
+                    self.press_back()
 
     def _menu_action(self, name, view):
         labels = MENU_ROWS[name]
@@ -482,7 +477,7 @@ class Instagram(NativeAppBrowser):
             if len(choices) != 1:
                 raise PlatformError(f"{name} is unavailable in the current post menu.")
             if text_of(choices[0]) in MENU_ROWS_DONE:
-                self.phone.command("back").require()
+                self.press_back()
                 return
             submitted = True
             self.tap(choices[0])
@@ -504,7 +499,7 @@ class Instagram(NativeAppBrowser):
             self._verify_menu_change(name, view)
         except Exception as error:
             with self.phone.cleanup(), suppress(Exception):
-                self.phone.command("back").require()
+                self.press_back()
             if (
                 isinstance(error, PlatformError)
                 and error.result.status != Status.FAILED
@@ -660,7 +655,7 @@ class Instagram(NativeAppBrowser):
                 self._committed("unfollow") if following is not None else nullcontext()
             )
             with self.phone.cleanup(), outcome:
-                self.phone.command("back").require()
+                self.press_back()
                 self.sleep(0.5)
                 self.observed_view(observation)
 
@@ -704,7 +699,7 @@ class Instagram(NativeAppBrowser):
                 return
             if attempt == 0:
                 try:
-                    self.phone.command("back").require()
+                    self.press_back()
                 except PlatformError:
                     raise
                 except Exception as error:
@@ -715,6 +710,8 @@ class Instagram(NativeAppBrowser):
         raise PlatformError("The save sheet did not close.")
 
     def advance(self):
+        # Home and Reels move on without a snapshot, which would refuse an app that closed.
+        self._require_same_process()
         self.expanded = False
         self.close_caption()
         if self.auto_advanced:
@@ -742,7 +739,7 @@ class Instagram(NativeAppBrowser):
     def close_caption(self):
         if self.caption_open:
             try:
-                self.phone.command("back").require()
+                self.press_back()
             except PlatformError:
                 raise
             except Exception as error:

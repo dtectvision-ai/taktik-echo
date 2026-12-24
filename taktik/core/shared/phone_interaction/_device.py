@@ -217,6 +217,16 @@ class TaktikDevice(ReadsByKind):
 
         return app_info(self, package)
 
+    def app_process(self, package):
+        # pidof answers with exit code 1 while the app has no process.
+        reply = self._call("shell", ["pidof", package], timeout=10)
+        return reply.output.strip() or None
+
+    def app_exit(self, package, process):
+        from ._apps import app_exit
+
+        return app_exit(self, package, process)
+
     def shell(self, args):
         reply = self._call("shell", args, timeout=10)
         if reply.exit_code != 0:
