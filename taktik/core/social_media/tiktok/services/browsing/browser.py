@@ -81,15 +81,6 @@ class TikTok(NativeAppBrowser):
             raise PlatformError("The TikTok control is missing or ambiguous.")
         return choices[0]
 
-    def _await_one(self, selectors):
-        """Find one control on the screen a navigation tap is still opening."""
-        for _ in range(6):
-            choices = nodes(self.snapshot(), selectors, (0, 0, self.width, self.height))
-            if len(choices) == 1:
-                return choices[0]
-            self.sleep(0.4)
-        raise PlatformError("The TikTok control is missing or ambiguous.")
-
     def _position(self, view):
         previous = getattr(self, "photo_position", None)
         if view.media_type == "photo":

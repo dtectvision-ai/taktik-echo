@@ -135,6 +135,13 @@ class NavigationSelectors:
         """
         return self._explore_search_bar_base
 
+    # The field of the typing screen. Explore's bar has its ID as a button (447), and the bar over
+    # the results of a query cannot take the focus.
+    search_field: List[str] = field(default_factory=lambda: [
+        '//android.widget.EditText[@focusable="true"]'
+        '[@resource-id="com.instagram.android:id/action_bar_search_edit_text"]',
+    ])
+
     # === Search result selectors (use .format(username=...) for dynamic parts) ===
     search_result_container_resource_id: str = 'com.instagram.android:id/row_search_user_container'
     search_result_username_resource_id: str = 'com.instagram.android:id/row_search_user_username'
