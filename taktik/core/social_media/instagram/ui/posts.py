@@ -11,6 +11,10 @@ from taktik.core.shared.ui.post_time import post_time_utc
 from taktik.core.social_media.instagram.ui.selectors.shell.navigation import (
     NAVIGATION_SELECTORS,
 )
+from taktik.core.social_media.instagram.ui.selectors.surfaces.feed import (
+    FEED_SCROLL_SELECTORS,
+    FEED_SELECTORS,
+)
 from taktik.core.social_media.instagram.ui.selectors.surfaces.post.detail import (
     POST_SELECTORS,
 )
@@ -145,6 +149,19 @@ def read_post(root, width, height, *, captured_at=None):
         root,
         like_count,
         post_time,
+    )
+
+
+def is_ad(view):
+    """Whether the label under the framed post's author says it is an ad.
+
+    A caption can hold the same words, and the ad above or below has its own label.
+    """
+    label_id = f":id/{FEED_SCROLL_SELECTORS.secondary_label_id}"
+    return any(
+        node.get("resource-id", "").endswith(label_id)
+        for selector in FEED_SELECTORS.sponsored_indicators
+        for node in nodes(view.root, [selector], view.crop)
     )
 
 

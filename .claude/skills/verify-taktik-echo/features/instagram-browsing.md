@@ -41,6 +41,7 @@ Preconditions:
 - `like_count` comes from the media's accessibility label first. On 2026-12-13 a post showed 224 likes on screen while its label read `0 likes`, so the observation said `like_count: 0`. Compare counts against the screenshot before trusting them.
 - One `advance()` on Home can pass several posts. In the proven run it passed two posts and a "Suggested for you" carousel in three flicks, and the second run passed a video post. Assert a new identity, not the immediate next post, and report skipped posts if the caller needs every post.
 - An observation can have an empty caption when the caption is below the fold or under Instagram's floating tab bar. That is expected, not a reader failure.
+- An ad is observed with `excluded: true` and no frame. The label is known from feed posts only: no Reels ad has been captured yet.
 - The `started` checkpoint can show the observed post's header clipped under the status bar. Match the author by the observation and the post below the header.
 - `go_tab` presses Back up to ten times when it cannot find exactly one tab. On a composer or draft screen that can discard work, so look at the phone before a run if the doctor's `foreground` is Instagram.
 - `search` types the query for real, so it lands in the account's recent searches. Use neutral, persona-consistent queries.

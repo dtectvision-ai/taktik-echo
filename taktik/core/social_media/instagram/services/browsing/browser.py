@@ -16,6 +16,7 @@ from taktik.core.social_media.instagram.ui.posts import (
     MENU_ROWS_DONE,
     NOT_FOLLOWING_LABELS,
     PACKAGE,
+    is_ad,
     read_post,
     read_scrolled_post_time,
     same_content,
@@ -299,6 +300,14 @@ class Instagram(NativeAppBrowser):
             if previous and not same_content(view, previous, self.expanded):
                 raise PlatformError(
                     "The post changed while gathering additional observations."
+                )
+            if is_ad(view):
+                return PostObservation(
+                    view.username,
+                    view.caption,
+                    view.identity,
+                    self.workflow,
+                    excluded=True,
                 )
             frames = list(previous.frames) if previous else []
             frames += self.capture_frames(view.crop, frame_count, interval)
