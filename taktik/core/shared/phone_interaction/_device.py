@@ -12,6 +12,7 @@ from taktik.core.shared.behavior.tap import (
 from taktik.core.shared.device.app_inspection import ForegroundApp, current_app
 from taktik.core.shared.device.facade import BaseDeviceFacade
 
+from ._autofill import turn_off_autofill
 from ._in_front import read_in_front
 from ._reads import ReadsByKind
 from ._session import ExecutionAborted, InteractionError, Result, Status
@@ -55,6 +56,7 @@ class TaktikDevice(ReadsByKind):
         from ._keyboard import Keyboard
 
         Keyboard.require_installed(serial)
+        turn_off_autofill(serial)
 
         from taktik.core.shared.device.manager import DeviceManager
 
