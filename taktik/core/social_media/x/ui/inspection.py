@@ -297,19 +297,15 @@ def read_gallery(scope, area, overlays):
     image = _one(
         media_host.xpath('.//*[@content-desc!=""]'), "gallery image description"
     )
-    visibility = _visibility(image, area, overlays)
-    crop = visibility.visible_bounds
-    if crop is None or not visibility.accessible or visibility.overlaps:
-        raise _Unsupported("Gallery image is obscured.")
+    crop = _visibility(image, area).visible_bounds
+    if crop is None:
+        raise _Unsupported("Gallery image is not visible.")
     controls = [n for n in chrome.iter() if n.get("clickable") == "true"]
-    # Some X versions report a full-screen image underneath the gallery chrome.
+    # X can report a full-screen image underneath the gallery chrome and status bar.
     # Keep its verified Back target even if no image area is safe to capture.
+    chrome_rects = (_rect(n) for n in (*controls, *captions, header, actions, bottom))
     safe_crop = max(
-        free_regions(
-            crop,
-            tuple(_rect(n) for n in (*controls, *captions, header, actions, bottom)),
-            1,
-        ),
+        free_regions(crop, (*overlays, *chrome_rects), 1),
         key=lambda r: (r[2] - r[0]) * (r[3] - r[1]),
         default=None,
     )

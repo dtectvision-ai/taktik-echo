@@ -440,15 +440,15 @@ def test_physical_thread_sequence_has_two_verified_scrolls_then_header_restorati
 
 
 def full_screen_gallery():
-    # X on Android 16 advertises its image as the full-screen media host, even
-    # when the Back/options, author, caption and actions overlay that image.
+    # X advertises a tall image as the full-screen media host, even when the
+    # status bar, Back/options, author, caption and actions overlay that image.
     root = etree.fromstring(document("image-gallery").encode())
     scope = root.xpath('.//*[@resource-id="MediaGallery"]')[0]
     image = scope.xpath('.//*[@content-desc!=""]')[0]
     assert image.get("content-desc").startswith("An artist's concept")
     node = image
     while node is not scope:
-        node.set("bounds", "[0,136][1080,2230]")
+        node.set("bounds", "[0,0][1080,2340]")
         node = node.getparent()
     return etree.tostring(root, encoding="unicode")
 
