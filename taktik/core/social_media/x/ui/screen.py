@@ -3616,6 +3616,10 @@ def _fragment(container, viewport, overlays, *, collapsed=False):
 
 
 def _collapsed_home(scope, landing, area, system_bars):
+    outer = _one(scope.xpath('./node[@scrollable="true"]'), "Home scroll surface")
+    posts = _one(outer.xpath('./node[@scrollable="true"]'), "Home post list")
+    # An avatar carries its author's name, which can match a control: @grok is "Grok".
+    in_posts = set(posts.iter())
     for label in (
         "Home",
         "Explore",
@@ -3623,10 +3627,8 @@ def _collapsed_home(scope, landing, area, system_bars):
         "Show navigation drawer",
         "Scroll to top",
     ):
-        if _desc(landing, label):
+        if not in_posts.issuperset(_desc(landing, label)):
             raise _Unsupported("Incomplete expanded Home controls.")
-    outer = _one(scope.xpath('./node[@scrollable="true"]'), "Home scroll surface")
-    _one(outer.xpath('./node[@scrollable="true"]'), "Home post list")
     bar = _one(system_bars, "collapsed Home status bar")
     if bar[:3] != area[:3] or bar[3] > area[3] * 0.1:
         raise _Unsupported("Unrecognized collapsed Home system inset.")
